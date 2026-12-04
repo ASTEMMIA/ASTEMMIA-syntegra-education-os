@@ -95,6 +95,7 @@ CREATE TABLE iam.email_sign_in_code (
 	attempts INTEGER NOT NULL, 
 	used_at DATETIME(6), 
 	ip VARCHAR(45), 
+	channel VARCHAR(5) NOT NULL, 
 	CONSTRAINT pk_email_sign_in_code PRIMARY KEY (id), 
 	CONSTRAINT fk_email_sign_in_code_user_id_app_user FOREIGN KEY(user_id) REFERENCES iam.app_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

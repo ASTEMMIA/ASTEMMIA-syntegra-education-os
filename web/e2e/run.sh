@@ -18,3 +18,4 @@ BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db FIXTURES=web/e2e/fixtures SHOTS=${SH
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/monitoring node web/e2e/monitoring.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/exams node web/e2e/exams.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/fees node web/e2e/fees.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/notifications node web/e2e/notifications.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }

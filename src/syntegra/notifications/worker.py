@@ -1,0 +1,72 @@
+"""The notifications worker (ADR-034), run as ``syntegra notify``: sends broadcasts that are due,
+dispatches due notifications (push now; email and SMS into their queues), sends queued texts, and
+scans documents held while the malware scanner was down."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from syntegra.messaging import api as msg
+from syntegra.messaging import broadcasts
+from syntegra.notifications import api as ntf
+from syntegra.platform.blobstore import BlobStore, build_blob_store
+from syntegra.platform.crypto import build_field_crypto, build_protected_cipher
+from syntegra.platform.push import PushSender, build_push_sender
+from syntegra.platform.scanning import Scanner, build_scanner
+from syntegra.platform.settings import Settings
+from syntegra.platform.sms import SmsSender, build_sms_sender, dispatch_sms_once
+
+
+@dataclass
+class Deps:
+    keys: msg.Keys
+    push: PushSender | None
+    sms: SmsSender | None
+    scanner: Scanner
+    store: BlobStore
+    public_base_url: str
+
+
+def build(settings: Settings) -> Deps:
+    crypto = build_field_crypto(
+        env=settings.env,
+        kek_b64=settings.field_kek_b64.get_secret_value() if settings.field_kek_b64 else None,
+        previous_keks_b64=settings.field_previous_keks_b64,
+        blind_index_key_b64=(
+            settings.blind_index_key_b64.get_secret_value()
+            if settings.blind_index_key_b64
+            else None
+        ),
+    )
+    protected = build_protected_cipher(
+        env=settings.env,
+        kek_b64=(
+            settings.message_protected_kek_b64.get_secret_value()
+            if settings.message_protected_kek_b64
+            else None
+        ),
+    )
+    return Deps(
+        msg.Keys(institutional=crypto.cipher, protected=protected),
+        build_push_sender(settings),
+        build_sms_sender(settings),
+        build_scanner(settings),
+        build_blob_store(settings),
+        settings.public_base_url,
+    )
+
+
+async def run_once(sessionmaker: async_sessionmaker[AsyncSession], deps: Deps) -> dict[str, int]:
+    out = {"broadcasts": await broadcasts.send_due(sessionmaker, deps.keys)}
+    d = await ntf.dispatch_once(
+        sessionmaker,
+        push=deps.push,
+        sms_enabled=deps.sms is not None,
+        public_base_url=deps.public_base_url,
+    )
+    out |= {"sent": d.sent, "skipped": d.skipped, "failed": d.failed}
+    out["sms"] = await dispatch_sms_once(sessionmaker, deps.sms) if deps.sms else 0
+    out["scanned"] = await msg.scan_pending(sessionmaker, deps.store, deps.scanner)
+    return out

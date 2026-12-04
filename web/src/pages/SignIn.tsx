@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { devLogin, emailCode, finishSso, mfa, providers, verifyEmailCode, type MfaChallenge, type Provider, type Tokens } from "../api";
+import { devLogin, emailCode, finishSso, mfa, providers, smsCode, verifyEmailCode, verifySmsCode, type MfaChallenge, type Provider, type Tokens } from "../api";
 import { useSession } from "../session";
 import { Button, ErrorNote, Field, Loading, useAction } from "../components/ui";
 import { Emblem } from "../components/Emblem";
@@ -83,18 +83,22 @@ export function SignIn() {
   );
 }
 
-/** Parents sign in with their email address and a 6-digit code sent to it (ADR-030). */
+/** Parents sign in with a 6-digit code sent to their email address (ADR-030) or, where text
+ * messages are switched on, to their phone (ADR-034). */
 function ParentSignIn({ tenant }: { tenant: string }) {
   const s = useSession();
   const [open, setOpen] = useState(false);
+  const [by, setBy] = useState<"email" | "sms">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const ask = useAction(async () => {
-    await emailCode(tenant, email);
+    await (by === "email" ? emailCode(tenant, email) : smsCode(tenant, email));
     setSent(true);
   });
-  const verify = useAction(async () => s.signedIn(await verifyEmailCode(tenant, email, code)));
+  const verify = useAction(async () =>
+    s.signedIn(await (by === "email" ? verifyEmailCode(tenant, email, code) : verifySmsCode(tenant, email, code))),
+  );
   if (!open)
     return (
       <Button kind="secondary" onClick={() => setOpen(true)}>
@@ -110,15 +114,33 @@ function ParentSignIn({ tenant }: { tenant: string }) {
       }}
     >
       <h2>Parents and guardians</h2>
-      <Field label="Your email address" hint="The one you gave your child's school.">
-        {(id) => (
-          <input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required readOnly={sent} />
-        )}
-      </Field>
+      {!sent && (
+        <div className="row wrap small" role="group" aria-label="Send the code by">
+          <label>
+            <input type="radio" name="by" checked={by === "email"} onChange={() => (setBy("email"), setEmail(""))} /> Email
+          </label>
+          <label>
+            <input type="radio" name="by" checked={by === "sms"} onChange={() => (setBy("sms"), setEmail(""))} /> Text message
+          </label>
+        </div>
+      )}
+      {by === "email" ? (
+        <Field label="Your email address" hint="The one you gave your child's school.">
+          {(id) => (
+            <input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required readOnly={sent} />
+          )}
+        </Field>
+      ) : (
+        <Field label="Your phone number" hint="The one you gave your child's school, e.g. 0803 123 4567.">
+          {(id) => (
+            <input id={id} type="tel" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="tel" required readOnly={sent} />
+          )}
+        </Field>
+      )}
       {sent && (
         <>
           <p className="note-info" role="status">
-            If this address has a parent account, a 6-digit code is on its way. It works once, for 10 minutes.
+            If this {by === "email" ? "address" : "number"} has a parent account, a 6-digit code is on its way. It works once, for 10 minutes.
           </p>
           <Field label="6-digit code">
             {(id) => (
@@ -129,7 +151,7 @@ function ParentSignIn({ tenant }: { tenant: string }) {
       )}
       <ErrorNote error={ask.error ?? verify.error} />
       <Button busy={ask.busy || verify.busy} type="submit">
-        {sent ? "Sign in with the code" : "Email me a code"}
+        {sent ? "Sign in with the code" : by === "email" ? "Email me a code" : "Text me a code"}
       </Button>
       {sent && (
         <button
@@ -140,7 +162,7 @@ function ParentSignIn({ tenant }: { tenant: string }) {
             setCode("");
           }}
         >
-          Use a different address, or send a new code
+          Use a different {by === "email" ? "address" : "number"}, or send a new code
         </button>
       )}
     </form>

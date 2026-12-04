@@ -60,6 +60,7 @@ from syntegra.hr.models import Staff, StaffPost
 from syntegra.institutions.models import Institution
 from syntegra.learners.models import Enrolment, Learner, LearnerGuardian
 from syntegra.mdm.models import Person
+from syntegra.notifications import api as notifications
 from syntegra.platform.outbox import publish
 from syntegra.platform.sequence import next_value
 from syntegra.platform.session import PLATFORM_BYPASS
@@ -904,6 +905,7 @@ async def issue_run(session: AsyncSession, run_id: uuid.UUID) -> RunView:
     if r.status != "approved":
         raise Conflict("a run is approved before it is issued")
     issued = 0
+    told: list[Invoice] = []
     for p in r.preview:
         lid = uuid.UUID(p["learner_id"])
         if (
@@ -958,10 +960,20 @@ async def issue_run(session: AsyncSession, run_id: uuid.UUID) -> RunView:
                 journal.append((f"{A_FUNDING}:{f['source']}", f["amount"], 0))
         await _post(session, r.scope_node_id, f"Invoice {inv.number}", journal, invoice_id=inv.id)
         issued += 1
+        if inv.liability_minor > 0:
+            told.append(inv)
     r.status, r.issued_at = "issued", utcnow()
     r.totals = {**r.totals, "issued": issued}
     await session.flush()
     _emit(session, r, "billing_run", events.RUN_ISSUED, invoices=issued)
+    families = await notifications.guardian_users(session, {i.learner_id for i in told})
+    for i in told:
+        await notifications.notify(
+            session, families.get(i.learner_id, set()), category="fees",
+            title=f"School fees: invoice {i.number}",
+            body=f"{naira(i.liability_minor)} to pay by {i.due_on:%d %b %Y}.",
+            link="/app/fees", source=("invoice", i.id),
+        )  # fmt: skip
     return _runview(r)
 
 
@@ -1395,6 +1407,14 @@ async def _confirm(session: AsyncSession, p: Payment) -> None:
     await session.flush()
     _emit(session, p, "payment", events.PAYMENT_RECEIVED, channel=p.channel, amount=p.amount_minor)
     await _apply(session, p)
+    if p.learner_id:
+        families = await notifications.guardian_users(session, {p.learner_id})
+        await notifications.notify(
+            session, families.get(p.learner_id, set()), category="fees",
+            title=f"Payment received: receipt {p.receipt_number}",
+            body=f"{naira(p.amount_minor)} received. Thank you.",
+            link="/app/fees", source=("payment", p.id),
+        )  # fmt: skip
 
 
 async def record_payment(

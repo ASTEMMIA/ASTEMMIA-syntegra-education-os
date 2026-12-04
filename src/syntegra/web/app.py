@@ -28,7 +28,10 @@ from syntegra.platform.crypto import build_field_crypto, build_protected_cipher
 from syntegra.platform.db import make_engine, make_sessionmaker
 from syntegra.platform.email import build_sender
 from syntegra.platform.payments import build_gateway
+from syntegra.platform.push import build_push_sender
+from syntegra.platform.scanning import build_scanner
 from syntegra.platform.settings import Settings, get_settings
+from syntegra.platform.sms import build_sms_sender
 from syntegra.web import problems
 from syntegra.web.auth import build_keys, token_policy
 from syntegra.web.routers import (
@@ -47,6 +50,7 @@ from syntegra.web.routers import (
     learners,
     messaging,
     monitoring,
+    notifications,
     persons,
     private_schools,
     records,
@@ -100,6 +104,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.email_sender = build_sender(settings)
     app.state.document_store = build_blob_store(settings)  # refuses local outside dev/test
     app.state.payment_gateway = build_gateway(settings)  # refuses the dev gateway outside dev/test
+    # Notifications and scanning (ADR-034): each refuses its dev stand-in outside dev/test.
+    app.state.scanner = build_scanner(settings)
+    app.state.push_sender = build_push_sender(settings)
+    app.state.sms_sender = build_sms_sender(settings)
     app.state.sso = SsoConfig(
         client=OidcClient(),
         cipher=field_crypto.cipher,
@@ -127,6 +135,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(learners.router)
     app.include_router(learners.public)
     app.include_router(messaging.router)
+    app.include_router(notifications.router)
     app.include_router(monitoring.router)
     app.include_router(attendance.router)
     app.include_router(assessment.router)

@@ -16,8 +16,10 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import Field, ValidationError
 
+from syntegra.core.errors import Conflict
 from syntegra.core.errors import ValidationFailed as DomainValidation
 from syntegra.platform.blobstore import BlobStore
+from syntegra.platform.scanning import ScannerUnavailable
 from syntegra.records import api as rec
 from syntegra.records.domain import DOC_TYPES, PLAN_NAMES, model_plan
 from syntegra.web.deps import UowDep, remember, replay
@@ -54,6 +56,17 @@ async def _guarded(
 
 
 # --------------------------------------------------------------------------- file plan
+
+
+async def _scan(request: Request, content: bytes, name: str | None) -> None:
+    """Malware scanning before a file enters the repository (ADR-034). A record is evidence, so
+    nothing is held unscanned: if the scanner is down, the upload waits for it."""
+    try:
+        result = await request.app.state.scanner.scan(content)
+    except ScannerUnavailable as exc:
+        raise Conflict("the malware scanner is not available; try again in a few minutes") from exc
+    if not result.clean:
+        raise DomainValidation(f"{name or 'the file'} contains malware ({result.signature})")
 
 
 @router.get("/model-file-plans/{plan}", summary="A model file plan (primary, secondary, tertiary)")
@@ -406,6 +419,7 @@ async def _capture(
     if replayed:
         return replayed
     await uow.require("document:capture")
+    await _scan(request, content, upload.filename)
     m = meta.model_dump()
     file = rec.ContentIn(
         content=content,
@@ -632,6 +646,7 @@ async def add_version(
     if replayed:
         return replayed
     await uow.require("document:capture")
+    await _scan(request, data, file.filename)
     d = await rec.add_version(
         uow.session,
         _store(request),

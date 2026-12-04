@@ -28,10 +28,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from syntegra.academic.models import ClassGroup
+from syntegra.academic.models import ClassGroup, Offering, Subject, TeachingAssignment
 from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
 from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
@@ -54,8 +54,10 @@ from syntegra.messaging.models import (
     MessageReaction,
     MessageReport,
 )
+from syntegra.notifications import api as notifications
 from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.crypto import FieldCipher
+from syntegra.platform.scanning import Scanner, ScannerUnavailable
 from syntegra.platform.session import PLATFORM_BYPASS
 
 BYPASS: dict[str, Any] = {PLATFORM_BYPASS: True}
@@ -236,6 +238,7 @@ class AttachmentView:
     name: str
     mime: str
     size_bytes: int
+    scan_status: str  # clean · pending (being checked) · infected · not_scanned (before ADR-034)
 
 
 @dataclass(frozen=True, slots=True)
@@ -559,19 +562,62 @@ async def _derive(session: AsyncSession, c: Conversation) -> dict[uuid.UUID, str
                 .execution_options(**BYPASS)
             )
         ).scalar_one()
-        heads = (
-            await session.execute(
-                select(AccessGrant.user_id)
-                .join(Role, Role.id == AccessGrant.role_id)
-                .where(
-                    AccessGrant.scope_node_id == inst.scope_node_id,
-                    Role.code == "HEAD",
-                    AccessGrant.revoked_at.is_(None),
-                )
-            )
-        ).scalars()
-        for uid in heads:
+        for uid in await _heads(session, inst.scope_node_id):
             want[uid] = "admin" if want.get(uid) != "owner" else "owner"
+    elif c.kind == "year_group" and c.institution_id and c.year_code:
+        # Everyone teaching or parenting a class in this year at the school.
+        inst = await _institution(session, c.institution_id)
+        classes = list(
+            (
+                await session.execute(
+                    select(ClassGroup)
+                    .join(ClassMembership, ClassMembership.class_group_id == ClassGroup.id)
+                    .where(
+                        ClassGroup.institution_id == inst.id,
+                        ClassGroup.year_code == c.year_code,
+                        ClassGroup.status == "active",
+                        ClassMembership.valid_to.is_(None),
+                    )
+                    .distinct()
+                    .execution_options(**BYPASS)
+                )
+            ).scalars()
+        )
+        teachers = {
+            s for k in classes for s in (k.class_teacher_staff_id, k.assistant_staff_id) if s
+        }
+        teacher_people = await _staff_people(session, teachers)
+        for uid in (await _users_of_people(session, teacher_people)).values():
+            want[uid] = "owner"
+        for uid in (
+            await _users_of_people(session, await _guardians(session, {k.id for k in classes}))
+        ).values():
+            want.setdefault(uid, "member")
+        for uid in await _heads(session, inst.scope_node_id):
+            want[uid] = "admin" if want.get(uid) != "owner" else "owner"
+    elif c.kind == "department" and c.institution_id and c.department:
+        # The school's teachers assigned to a subject in the department (or subject group).
+        inst = await _institution(session, c.institution_id)
+        staff = set(
+            (
+                await session.execute(
+                    select(TeachingAssignment.staff_id)
+                    .join(Offering, Offering.id == TeachingAssignment.offering_id)
+                    .join(Subject, Subject.id == Offering.subject_id)
+                    .where(
+                        Offering.institution_id == inst.id,
+                        Offering.active.is_(True),
+                        TeachingAssignment.valid_to.is_(None),
+                        or_(Subject.department == c.department, Subject.group_name == c.department),
+                    )
+                    .execution_options(**BYPASS)
+                )
+            ).scalars()
+        )
+        for uid in (await _users_of_people(session, await _staff_people(session, staff))).values():
+            want[uid] = "member"
+        for uid in await _heads(session, inst.scope_node_id):
+            want[uid] = "admin"
     elif c.kind == "staff" and c.institution_id:
         inst = (
             await session.execute(
@@ -599,6 +645,65 @@ async def _derive(session: AsyncSession, c: Conversation) -> dict[uuid.UUID, str
             if await governance.is_within(session, c.scope_node_id, scope):
                 want.setdefault(uid, "member")
     return want
+
+
+async def _institution(session: AsyncSession, institution_id: uuid.UUID) -> Institution:
+    return (
+        await session.execute(
+            select(Institution).where(Institution.id == institution_id).execution_options(**BYPASS)
+        )
+    ).scalar_one()
+
+
+async def _heads(session: AsyncSession, scope_id: uuid.UUID) -> set[uuid.UUID]:
+    return set(
+        (
+            await session.execute(
+                select(AccessGrant.user_id)
+                .join(Role, Role.id == AccessGrant.role_id)
+                .where(
+                    AccessGrant.scope_node_id == scope_id,
+                    Role.code == "HEAD",
+                    AccessGrant.revoked_at.is_(None),
+                )
+            )
+        ).scalars()
+    )
+
+
+async def _staff_people(session: AsyncSession, staff_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    if not staff_ids:
+        return set()
+    return set(
+        (
+            await session.execute(
+                select(Staff.person_id).where(Staff.id.in_(staff_ids)).execution_options(**BYPASS)
+            )
+        ).scalars()
+    )
+
+
+async def _guardians(session: AsyncSession, class_ids: set[uuid.UUID]) -> set[uuid.UUID]:
+    """Guardians with parental responsibility (and no court order) of the classes' learners."""
+    if not class_ids:
+        return set()
+    return set(
+        (
+            await session.execute(
+                select(LearnerGuardian.guardian_person_id)
+                .join(Learner, Learner.id == LearnerGuardian.learner_id)
+                .join(ClassMembership, ClassMembership.learner_id == Learner.id)
+                .where(
+                    ClassMembership.class_group_id.in_(class_ids),
+                    ClassMembership.valid_to.is_(None),
+                    LearnerGuardian.parental_responsibility.is_(True),
+                    LearnerGuardian.court_order_flag.is_(False),
+                    LearnerGuardian.valid_to.is_(None),
+                )
+                .execution_options(**BYPASS)
+            )
+        ).scalars()
+    )
 
 
 async def sync_members(session: AsyncSession, c: Conversation) -> int:
@@ -704,6 +809,91 @@ async def open_staff_room(
     return await _cview(session, keys, c, ctx.user_id, with_members=True)
 
 
+async def open_year_group(
+    session: AsyncSession, keys: Keys, institution_id: uuid.UUID, year_code: str
+) -> ConversationView:
+    """A year's conversation at one school: its class teachers, the head, and its parents."""
+    ctx = current_context()
+    assert ctx.user_id is not None
+    await _staff_only(session)
+    inst = (
+        await session.execute(select(Institution).where(Institution.id == institution_id))
+    ).scalar_one_or_none()
+    if inst is None:
+        raise NotFound("institution not found")
+    year = year_code.strip().upper()
+    known = (
+        await session.execute(
+            select(ClassGroup.id)
+            .where(ClassGroup.institution_id == inst.id, ClassGroup.year_code == year)
+            .limit(1)
+        )
+    ).first()
+    if known is None:
+        raise NotFound(f"{inst.name} has no {year} classes")
+    c = (
+        await session.execute(
+            select(Conversation).where(
+                Conversation.tenant_id == ctx.tenant_id,
+                Conversation.kind == "year_group",
+                Conversation.institution_id == inst.id,
+                Conversation.year_code == year,
+            )
+        )
+    ).scalar_one_or_none()
+    if c is None:
+        c = _new_conversation(
+            "year_group", inst.scope_node_id, title=f"{inst.name} {year} parents",
+            institution_id=inst.id, year_code=year,
+        )  # fmt: skip
+        session.add(c)
+        await session.flush()
+    await sync_members(session, c)
+    if ctx.user_id not in {m.user_id for m in await _members(session, c.id)}:
+        _add_member(session, c, ctx.user_id, "admin", derived=False)
+        await session.flush()
+    return await _cview(session, keys, c, ctx.user_id, with_members=True)
+
+
+async def open_department(
+    session: AsyncSession, keys: Keys, institution_id: uuid.UUID, department: str
+) -> ConversationView:
+    """A department's staff conversation: the teachers of its subjects, and the head."""
+    ctx = current_context()
+    assert ctx.user_id is not None
+    await _staff_only(session)
+    inst = (
+        await session.execute(select(Institution).where(Institution.id == institution_id))
+    ).scalar_one_or_none()
+    if inst is None:
+        raise NotFound("institution not found")
+    name = " ".join(department.split())
+    if not 2 <= len(name) <= 100:
+        raise ValidationFailed("name the department")
+    c = (
+        await session.execute(
+            select(Conversation).where(
+                Conversation.tenant_id == ctx.tenant_id,
+                Conversation.kind == "department",
+                Conversation.institution_id == inst.id,
+                Conversation.department == name,
+            )
+        )
+    ).scalar_one_or_none()
+    if c is None:
+        c = _new_conversation(
+            "department", inst.scope_node_id, title=f"{name} department, {inst.name}",
+            institution_id=inst.id, department=name,
+        )  # fmt: skip
+        session.add(c)
+        await session.flush()
+    await sync_members(session, c)
+    if not any(m.role == "member" for m in await _members(session, c.id)):
+        raise NotFound(f"nobody at {inst.name} teaches a {name} subject yet")
+    await _membership(session, c)  # only the department's teachers and the head are in it
+    return await _cview(session, keys, c, ctx.user_id, with_members=True)
+
+
 async def open_authority_channel(session: AsyncSession, keys: Keys) -> ConversationView:
     """The active office's channel with the heads of every institution beneath it."""
     ctx = current_context()
@@ -761,23 +951,30 @@ async def announce(
     session.add(c)
     await session.flush()
     _add_member(session, c, ctx.user_id, "owner", derived=False)
+    for uid in await audience_users(session, scope, audience) - {ctx.user_id}:
+        _add_member(session, c, uid, "read_only", derived=True)
+    await session.flush()
+    return await _cview(session, keys, c, ctx.user_id, with_members=False)
+
+
+async def audience_users(session: AsyncSession, scope: uuid.UUID, audience: str) -> set[uuid.UUID]:
+    """Staff, parents, or everyone (not students) with a role at or beneath this scope."""
+    ctx = current_context()
     rows = await session.execute(
         select(AccessGrant.user_id, AccessGrant.scope_node_id, Role.code)
         .join(Role, Role.id == AccessGrant.role_id)
         .where(AccessGrant.tenant_id == ctx.tenant_id, AccessGrant.revoked_at.is_(None))
     )
-    added = {ctx.user_id}
+    out: set[uuid.UUID] = set()
     for uid, s, code in rows.all():
-        if uid in added:
+        if uid in out or code == "STU":
             continue
         is_parent = code in PARENT_ROLES
-        if (audience == "parents") != is_parent or code == "STU":
+        if audience != "everyone" and (audience == "parents") != is_parent:
             continue
         if s == scope or await governance.is_within(session, scope, s):
-            _add_member(session, c, uid, "read_only", derived=True)
-            added.add(uid)
-    await session.flush()
-    return await _cview(session, keys, c, ctx.user_id, with_members=False)
+            out.add(uid)
+    return out
 
 
 async def my_conversations(session: AsyncSession, keys: Keys) -> list[ConversationView]:
@@ -867,6 +1064,7 @@ async def _post(
     files: list[FileIn],
     reply_to: uuid.UUID | None,
     store: BlobStore | None,
+    scans: list[tuple[str, str | None]] | None = None,
 ) -> Message:
     locked = (
         await session.execute(select(Conversation).where(Conversation.id == c.id).with_for_update())
@@ -890,8 +1088,9 @@ async def _post(
     )
     session.add(m)
     await session.flush()
-    for f in files:
+    for i, f in enumerate(files):
         assert store is not None
+        status, found = (scans or [])[i] if scans and i < len(scans) else ("not_scanned", None)
         sha = hashlib.sha256(f.content).hexdigest()
         att_id = uuid7()
         key = f"{c.tenant_id}/messages/{c.id}/{att_id}"
@@ -906,6 +1105,9 @@ async def _post(
                 size_bytes=len(f.content),
                 mime=f.mime,
                 name_enc=_seal(keys, c, "message_attachment", "name", att_id, f.name[:200]),
+                scan_status=status,
+                scan_signature=found,
+                scanned_at=now if status != "pending" else None,
             )
         )
     if sender is not None:
@@ -931,6 +1133,7 @@ async def send(
     text: str | None,
     files: list[FileIn] | None = None,
     reply_to_id: uuid.UUID | None = None,
+    scanner: Scanner | None = None,
 ) -> MessageView:
     ctx = current_context()
     assert ctx.user_id is not None
@@ -954,11 +1157,58 @@ async def send(
         ).scalar_one_or_none()
         if parent is None or parent.conversation_id != c.id:
             raise ValidationFailed("you can only reply to a message in this conversation")
+    if files and scanner is None:
+        raise ValueError("documents are scanned for malware before release: pass a scanner")
+    scans = [await _scan(scanner, f) for f in files] if scanner else None
     msg = await _post(
         session, keys, c, sender=ctx.user_id, text=body or None, kind="file" if files else "text",
-        files=files, reply_to=reply_to_id, store=store,
+        files=files, reply_to=reply_to_id, store=store, scans=scans,
     )  # fmt: skip
+    await notify_members(session, c, ctx.user_id)
     return (await _views(session, keys, c, [msg], ctx.user_id))[0]
+
+
+async def _scan(scanner: Scanner, f: FileIn) -> tuple[str, str | None]:
+    """Scan before release. Malware is refused outright; if the scanner cannot be reached the
+    document is kept as pending and nobody can open it until a later scan finds it clean."""
+    try:
+        result = await scanner.scan(f.content)
+    except ScannerUnavailable:
+        return "pending", None
+    if not result.clean:
+        raise ValidationFailed(f"{f.name} contains malware ({result.signature}) and was not sent")
+    return "clean", None
+
+
+async def notify_members(
+    session: AsyncSession, c: Conversation, sender: uuid.UUID | None, *, emergency: bool = False
+) -> None:
+    """Tell the other members (not those who muted it). While someone has an unread notification
+    for the conversation, new messages fold into it rather than notifying again."""
+    others = {
+        m.user_id for m in await _members(session, c.id) if m.user_id != sender and not m.muted
+    }
+    if not others:
+        return
+    source = ("conversation", c.id)
+    unread = await notifications.unread_for_source(session, others, source)
+    for n in unread.values():
+        count = int(n.body.split()[0]) + 1 if n.body[:1].isdigit() else 2
+        n.body = f"{count} new messages"
+    fresh = others - unread.keys()
+    if not fresh:
+        return
+    who = (await _names(session, {sender})).get(sender, "Someone") if sender else "Syntegra"
+    if c.kind == "announcement":
+        category, title = ("emergency" if emergency else "announcement"), f"{c.title}"
+    elif c.kind == "direct":
+        category, title = "message", f"New message from {who}"
+    else:
+        category, title = "message", f"{who} in {c.title or 'a conversation'}"
+    await notifications.notify(
+        session, fresh, category=category, title=title, link=f"/app/messages/{c.id}",
+        emergency=emergency, source=source,
+    )  # fmt: skip
 
 
 async def _views(
@@ -979,6 +1229,7 @@ async def _views(
                 _open(keys, c, "message_attachment", "name", a.id, a.name_enc),
                 a.mime,
                 a.size_bytes,
+                a.scan_status,
             )
         )
     reacts: dict[uuid.UUID, dict[str, list[uuid.UUID]]] = {}
@@ -1080,6 +1331,8 @@ async def messages(
     if mark_read and rows and rows[-1].seq > me.last_read_seq:
         me.last_read_seq = rows[-1].seq
         await session.flush()
+    if mark_read and rows:
+        await notifications.mark_source_read(session, ctx.user_id, ("conversation", c.id))
     return await _views(session, keys, c, rows, ctx.user_id)
 
 
@@ -1206,6 +1459,10 @@ async def attachment(
         await _review_access(session, c, purpose)
     if m.deleted_at and purpose is None:
         raise NotFound("document not found")
+    if a.scan_status == "infected":
+        raise Conflict("this document was found to contain malware and cannot be opened")
+    if a.scan_status != "clean":
+        raise Conflict("this document is still being checked for malware; try again shortly")
     data = await store.get(a.blob_key)
     if hashlib.sha256(data).hexdigest() != a.sha256:
         raise Conflict("the stored document does not match its checksum")
@@ -1441,3 +1698,68 @@ async def updates(session: AsyncSession, keys: Keys, since: datetime | None) -> 
         ).scalars()
         changed = [await _cview(session, keys, c, ctx.user_id) for c in rows]
     return Updates(now, int(unread or 0), changed)
+
+
+# --------------------------------------------------------------------------- delivery, scanning
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveryView:
+    user_id: uuid.UUID
+    name: str
+    read: bool
+    notified_at: datetime | None
+    channels: dict[str, str]
+
+
+async def deliveries(session: AsyncSession, message_id: uuid.UUID) -> list[DeliveryView]:
+    """For the sender: who has read the message, and how each member was told (CEDA §26.1)."""
+    ctx = current_context()
+    m, c = await _message(session, message_id)
+    if m.sender_user_id != ctx.user_id:
+        raise Forbidden("only the sender sees who has read a message")
+    members = [x for x in await _members(session, c.id) if x.user_id != ctx.user_id]
+    names = await _names(session, {x.user_id for x in members})
+    told = await notifications.deliveries_for(session, ("conversation", c.id))
+    out = []
+    for x in members:
+        d = told.get(x.user_id)
+        out.append(
+            DeliveryView(
+                x.user_id, names.get(x.user_id, "Member"), x.last_read_seq >= m.seq,
+                d.notified_at if d else None, d.channels if d else {},
+            )
+        )  # fmt: skip
+    return sorted(out, key=lambda v: (v.read, v.name))
+
+
+async def scan_pending(
+    sessionmaker: async_sessionmaker[AsyncSession],
+    store: BlobStore,
+    scanner: Scanner,
+    *,
+    batch: int = 50,
+) -> int:
+    """Scan documents held as pending (the scanner was down) or sent before scanning began.
+    Returns how many were scanned; stops quietly while the scanner is unavailable."""
+    done = 0
+    async with sessionmaker() as session, session.begin():
+        rows = (
+            await session.execute(
+                select(MessageAttachment)
+                .where(MessageAttachment.scan_status.in_(("pending", "not_scanned")))
+                .order_by(MessageAttachment.id)
+                .limit(batch)
+                .execution_options(**BYPASS)
+            )
+        ).scalars()
+        for a in rows:
+            data = await store.get(a.blob_key)
+            try:
+                result = await scanner.scan(data)
+            except ScannerUnavailable:
+                break
+            a.scan_status = "clean" if result.clean else "infected"
+            a.scan_signature, a.scanned_at = result.signature, utcnow()
+            done += 1
+    return done

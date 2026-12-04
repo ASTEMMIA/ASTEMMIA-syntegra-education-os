@@ -16,6 +16,8 @@ import { ImportPage, LearnerPage, LearnersPage } from "./pages/Learners";
 import { CalendarPage } from "./pages/Calendar";
 import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
+import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
+import { BroadcastsPage } from "./pages/Broadcasts";
 import { AttendancePage, StaffAttendancePage } from "./pages/Attendance";
 import { DevPayPage, FeesPage } from "./pages/Fees";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
@@ -33,6 +35,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const me = s.me!;
   const loc = useLocation();
   const unread = useUnread();
+  const notices = useNotificationCount();
   const parentOnly = me.grants.length > 0 && me.grants.every((g) => g.role === "PAR");
   const inRecords = !parentOnly && RECORDS.some((p) => (p === "/" ? loc.pathname === "/" : loc.pathname.startsWith(p)));
   const teacher = me.grants.some((g) => g.role === "TCH");
@@ -106,6 +109,14 @@ function Shell({ children }: { children: React.ReactNode }) {
                 </option>
               ))}
             </select>
+            <NavLink to="/notifications" className="bell" aria-label={notices > 0 ? `Notifications, ${notices} unread` : "Notifications"}>
+              <span aria-hidden="true">🔔</span>
+              {notices > 0 && (
+                <span className="nav-count" aria-hidden="true">
+                  {notices > 99 ? "99+" : notices}
+                </span>
+              )}
+            </NavLink>
             <span className="me">{me.display_name}</span>
             <button className="link" onClick={() => void s.signOut()}>
               Sign out
@@ -175,6 +186,8 @@ export function App() {
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/messages/:id" element={<MessagesPage />} />
         <Route path="/moderation" element={<ModerationPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/broadcasts" element={<BroadcastsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
         <Route path="/staff-attendance" element={<StaffAttendancePage />} />

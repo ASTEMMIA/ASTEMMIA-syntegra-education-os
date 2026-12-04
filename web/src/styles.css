@@ -126,6 +126,7 @@ input[type="checkbox"], input[type="radio"] { width: auto; }
 .overdue { color: var(--bad); font-weight: 700; }
 .note-error { border: 1px solid var(--bad); border-left-width: 4px; background: var(--panel); padding: 10px 12px; border-radius: 6px; }
 .note-error ul { margin: 6px 0 0; padding-left: 18px; }
+.note-warn { border-left: 4px solid var(--warn); background: var(--panel); padding: 10px 12px; border-radius: 6px; }
 .note-info { border-left: 4px solid var(--info); background: var(--panel); padding: 10px 12px; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .loading { color: var(--muted); padding: 24px 0; }
 .empty { border: 1px dashed var(--line); border-radius: var(--r); padding: 24px; display: grid; gap: 4px; background: var(--panel); }
@@ -397,6 +398,22 @@ form.row { border-top: 1px solid var(--line); padding-top: 12px; }
 .rc-facts dt { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
 .rc-facts dd { margin: 0; font-weight: 600; }
 .rc-comments p { margin: 4px 0; }
+/* Notifications, broadcasts, scanning (ADR-034) */
+.bell { position: relative; text-decoration: none; color: inherit; padding: 2px 4px; border-radius: 6px; }
+.bell.active { background: #ffffff20; }
+.notices { list-style: none; padding: 0; margin: 0 0 20px; display: grid; gap: 6px; }
+.notice { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel, #fff); }
+.notice.unread { border-left: 4px solid var(--accent); }
+.notice.emergency { border-color: var(--bad); border-left: 4px solid var(--bad); }
+.notice-open { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px; color: var(--ink); cursor: pointer; }
+.notice.unread strong { font-weight: 700; }
+.prefs td, .prefs th { text-align: center; }
+.prefs th[scope="row"] { text-align: left; }
+li.panel.emergency { border-left: 4px solid var(--bad); }
+.badge.bad { background: var(--bad); color: #fff; }
+.pre { white-space: pre-wrap; margin: 0; }
+.attachment.held { cursor: not-allowed; opacity: .75; }
+.deliveries { list-style: none; padding: 6px 0 0; margin: 0; display: grid; gap: 2px; max-width: 320px; }
 @media print {
   .bar, .subnav, .inst-bar, .no-print, .skip { display: none !important; }
   body { background: #fff; }

@@ -18,3 +18,24 @@ python -m syntegra.cli pilot-demo deploy/pilot/pilot-institutions.csv --tenant-c
 * `pilot-demo` adds made-up learners, guardians, teachers and classes, all marked as
   **demonstration data** on screen and on the dashboard. It refuses to run in production
   (`SYNTEGRA_ENV=prod`) and refuses to run twice.
+
+## Notifications, SMS, push and malware scanning (ADR-034)
+
+Run the worker beside the API; it sends due broadcasts, notifications, queued texts and rescans
+held attachments (several can run at once):
+
+```bash
+python -m syntegra.cli notify
+```
+
+In production (`SYNTEGRA_ENV=prod`) the API and the worker refuse to start with the development
+stand-ins. Set:
+
+* `SYNTEGRA_MALWARE_SCANNER=clamd`, `SYNTEGRA_CLAMD_HOST` (and `SYNTEGRA_CLAMD_PORT`, default
+  3310): a clamd sidecar with freshclam updating its signatures. Required: records uploads are
+  refused while it is down, and message attachments are held until it is back.
+* `SYNTEGRA_SMS_PROVIDER=termii` with `SYNTEGRA_TERMII_API_KEY` and `SYNTEGRA_SMS_SENDER_ID` (the
+  sender ID registered with the NCC through Termii), or `none` to switch texts and the SMS
+  sign-in off.
+* `SYNTEGRA_PUSH_PROVIDER=webpush` with `SYNTEGRA_VAPID_PRIVATE_KEY` (a P-256 private key,
+  base64url) and `SYNTEGRA_VAPID_SUBJECT` (`mailto:` an operations address), or `none`.

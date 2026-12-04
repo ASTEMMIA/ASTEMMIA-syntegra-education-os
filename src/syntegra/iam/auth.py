@@ -261,6 +261,7 @@ EMAIL_CODE_ATTEMPTS = 5
 EMAIL_CODES_PER_HOUR = 5
 EMAIL_CODE_ROLES = frozenset({"PAR"})  # who may sign in this way: parents and guardians
 CODE_SENT = "If that address belongs to a parent account, a sign-in code is on its way."
+SMS_CODE_SENT = "If that number belongs to a parent account, a sign-in code is on its way."
 
 
 def _code_hash(row_id: uuid.UUID, code: str) -> bytes:
@@ -296,17 +297,66 @@ async def _email_user(session: AsyncSession, tenant_code: str, email: str) -> Ap
     return user if roles and roles <= EMAIL_CODE_ROLES else None
 
 
-async def request_email_code(
-    session: AsyncSession, *, tenant_code: str, email: str, ip: str | None = None
-) -> None:
-    """Send a 6-digit code to a parent's email. Says nothing about whether the account exists,
-    and sends at most a few codes an hour."""
-    from syntegra.iam.models import EmailSignInCode
-    from syntegra.platform.email import queue_email
+async def _phone_user(session: AsyncSession, tenant_code: str, phone: str) -> AppUser | None:
+    """The one parent account whose Person 360 record has this phone number (ADR-034). A number
+    shared by two accounts signs neither in: they use their email codes."""
+    from syntegra.iam.models import AccessGrant, Role
+    from syntegra.mdm.models import PersonContact
+    from syntegra.platform.session import PLATFORM_BYPASS
+    from syntegra.platform.sms import normalise_phone
 
-    user = await _email_user(session, tenant_code, email)
-    if user is None:
-        return
+    tenant = await governance.tenant_by_code(session, tenant_code.strip().upper())
+    number = normalise_phone(phone)
+    if tenant is None or number is None:
+        return None
+    persons = set(
+        (
+            await session.execute(
+                select(PersonContact.person_id)
+                .where(
+                    PersonContact.tenant_id == tenant.id,
+                    PersonContact.kind == "phone",
+                    PersonContact.value == number,
+                    PersonContact.valid_to.is_(None),
+                )
+                .execution_options(**{PLATFORM_BYPASS: True})
+            )
+        ).scalars()
+    )
+    if not persons:
+        return None
+    users = list(
+        (
+            await session.execute(
+                select(AppUser).where(
+                    AppUser.tenant_id == tenant.id,
+                    AppUser.person_id.in_(persons),
+                    AppUser.status == "active",
+                )
+            )
+        ).scalars()
+    )
+    if len(users) != 1:
+        return None
+    user = users[0]
+    roles = set(
+        (
+            await session.execute(
+                select(Role.code)
+                .join(AccessGrant, AccessGrant.role_id == Role.id)
+                .where(AccessGrant.user_id == user.id, AccessGrant.revoked_at.is_(None))
+            )
+        ).scalars()
+    )
+    return user if roles and roles <= EMAIL_CODE_ROLES else None
+
+
+async def _new_code(
+    session: AsyncSession, user: AppUser, channel: str, ip: str | None
+) -> str | None:
+    """A fresh 6-digit code for this account, or None when it has had enough this hour."""
+    from syntegra.iam.models import EmailSignInCode
+
     since = utcnow() - timedelta(hours=1)
     recent = (
         await session.execute(
@@ -316,7 +366,7 @@ async def request_email_code(
         )
     ).all()
     if len(recent) >= EMAIL_CODES_PER_HOUR:
-        return
+        return None
     code = f"{secrets.randbelow(10**6):06d}"
     row = EmailSignInCode(
         tenant_id=user.tenant_id,
@@ -324,10 +374,64 @@ async def request_email_code(
         code_hash=b"",
         expires_at=utcnow() + timedelta(minutes=EMAIL_CODE_MINUTES),
         ip=ip,
+        channel=channel,
     )
     session.add(row)
     await session.flush()
     row.code_hash = _code_hash(row.id, code)
+    return code
+
+
+async def request_sms_code(
+    session: AsyncSession, *, tenant_code: str, phone: str, ip: str | None = None
+) -> None:
+    """Text a 6-digit code to a parent's phone (CEDA §8.3 SMS fallback). Says nothing about
+    whether the number is known; the same hourly limit as email codes."""
+    from syntegra.platform.sms import normalise_phone, queue_sms
+
+    user = await _phone_user(session, tenant_code, phone)
+    if user is None:
+        return
+    code = await _new_code(session, user, "sms", ip)
+    if code is None:
+        return
+    queue_sms(
+        session,
+        tenant_id=user.tenant_id,
+        purpose="sign-in-code",
+        to=normalise_phone(phone) or phone,
+        text=f"Your Syntegra sign-in code is {code}. It works once, for "
+        f"{EMAIL_CODE_MINUTES} minutes. Do not share it.",
+    )
+
+
+async def verify_sms_code(
+    session: AsyncSession,
+    policy: TokenPolicy,
+    *,
+    tenant_code: str,
+    phone: str,
+    code: str,
+    ip: str | None = None,
+    user_agent: str | None = None,
+) -> TokenPair | CodeRejected:
+    user = await _phone_user(session, tenant_code, phone)
+    return await _check_code(session, policy, user, "sms", code, ip, user_agent)
+
+
+async def request_email_code(
+    session: AsyncSession, *, tenant_code: str, email: str, ip: str | None = None
+) -> None:
+    """Send a 6-digit code to a parent's email. Says nothing about whether the account exists,
+    and sends at most a few codes an hour."""
+    from syntegra.platform.email import queue_email
+
+    user = await _email_user(session, tenant_code, email)
+    if user is None:
+        return
+    code = await _new_code(session, user, "email", ip)
+    if code is None:
+        return
     queue_email(
         session,
         tenant_id=user.tenant_id,
@@ -359,9 +463,21 @@ async def verify_email_code(
 ) -> TokenPair | CodeRejected:
     """Exchange a code for a session. A wrong code counts towards the limit; the caller
     commits before answering, so the count sticks."""
+    user = await _email_user(session, tenant_code, email)
+    return await _check_code(session, policy, user, "email", code, ip, user_agent)
+
+
+async def _check_code(
+    session: AsyncSession,
+    policy: TokenPolicy,
+    user: AppUser | None,
+    channel: str,
+    code: str,
+    ip: str | None,
+    user_agent: str | None,
+) -> TokenPair | CodeRejected:
     from syntegra.iam.models import EmailSignInCode
 
-    user = await _email_user(session, tenant_code, email)
     if user is None:
         return CodeRejected("that code is not right")
     row = (
@@ -369,6 +485,7 @@ async def verify_email_code(
             select(EmailSignInCode)
             .where(
                 EmailSignInCode.user_id == user.id,
+                EmailSignInCode.channel == channel,
                 EmailSignInCode.used_at.is_(None),
                 EmailSignInCode.expires_at > utcnow(),
             )
@@ -386,5 +503,5 @@ async def verify_email_code(
         return CodeRejected("that code is not right")
     row.used_at = utcnow()
     return await _open_session(
-        session, policy, user, method="email_code", amr=["otp"], ip=ip, user_agent=user_agent
+        session, policy, user, method=f"{channel}_code", amr=["otp"], ip=ip, user_agent=user_agent
     )

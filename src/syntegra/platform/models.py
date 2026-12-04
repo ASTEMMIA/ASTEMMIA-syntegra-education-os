@@ -211,6 +211,28 @@ class OutboundEmail(Base):
     delivery_status: Mapped[str | None] = mapped_column(String(16))
 
 
+class OutboundSms(Base):
+    """A text message queued in the same transaction as the change that needs it, then sent by
+    the SMS dispatcher (ADR-034). Like email, the text is wiped once sent: it may hold a code."""
+
+    __tablename__ = "outbound_sms"
+    __table_args__ = (Index(None, "sent_at", "id"), {"schema": "ops"})
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    purpose: Mapped[str] = mapped_column(String(48), nullable=False)
+    to_number: Mapped[str] = mapped_column(String(20), nullable=False)  # E.164
+    body: Mapped[str] = mapped_column(String(320), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    sent_at: Mapped[datetime | None]
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    next_attempt_at: Mapped[datetime | None]
+    provider_message_id: Mapped[str | None] = mapped_column(String(128))
+    ref: Mapped[str | None] = mapped_column(String(64), index=True)  # e.g. a notification delivery
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="queued")  # sent|failed
+
+
 class EmailEvent(Base):
     """What SES reported about one message to one recipient (ADR-018): delivery, bounce,
     complaint, delay or reject. Kept as evidence of delivery; written once per event."""

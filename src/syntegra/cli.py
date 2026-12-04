@@ -27,6 +27,7 @@ import syntegra.institutions.models
 import syntegra.learners.models
 import syntegra.mdm.models
 import syntegra.messaging.models
+import syntegra.notifications.models
 import syntegra.records.models  # noqa: F401
 from syntegra.core.audit import ChainBreak
 from syntegra.core.context import RequestContext, use_context
@@ -255,6 +256,23 @@ async def send_email(once: bool) -> None:
         if once:
             break
         await asyncio.sleep(1 if n else 5)
+    await engine.dispose()
+
+
+async def notify(once: bool) -> None:
+    """Broadcasts, notifications, texts and pending scans (ADR-034)."""
+    from syntegra.notifications import worker
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    sm = make_sessionmaker(engine)
+    deps = worker.build(settings)
+    while True:
+        counts = await worker.run_once(sm, deps)
+        print(json.dumps(counts))
+        if once:
+            break
+        await asyncio.sleep(2 if any(counts.values()) else 15)
     await engine.dispose()
 
 
@@ -534,6 +552,8 @@ def main() -> None:
     pa.add_argument("--days", type=int, default=10)
     em = sub.add_parser("send-email", help="deliver queued email (dev: printed)")
     em.add_argument("--once", action="store_true")
+    nt = sub.add_parser("notify", help="send broadcasts, notifications and texts; scan uploads")
+    nt.add_argument("--once", action="store_true")
     et = sub.add_parser("email-test", help="send one test message through the configured sender")
     et.add_argument("--to", required=True)
     sc = sub.add_parser("seed-curriculum", help="load the national school curriculum")
@@ -606,6 +626,8 @@ def main() -> None:
             ) from None
     elif args.cmd == "send-email":
         asyncio.run(send_email(args.once))
+    elif args.cmd == "notify":
+        asyncio.run(notify(args.once))
     elif args.cmd == "email-test":
         asyncio.run(email_test(args.to))
     elif args.cmd == "seed-curriculum":

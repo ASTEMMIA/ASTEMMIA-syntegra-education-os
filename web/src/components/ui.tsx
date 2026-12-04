@@ -92,7 +92,7 @@ export function Button({
   busy, children, kind = "primary", ...rest
 }: { busy?: boolean; kind?: "primary" | "secondary" | "danger" | "quiet" } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button className={`btn btn-${kind}`} disabled={busy || rest.disabled} aria-busy={busy} {...rest}>
+    <button className={`btn btn-${kind}`} aria-busy={busy} {...rest} disabled={busy || rest.disabled}>
       {busy ? "Working…" : children}
     </button>
   );

@@ -64,6 +64,19 @@ class Settings(BaseSettings):
     payment_gateway: Literal["dev", "paystack"] = "dev"
     paystack_secret_key: SecretStr | None = None
     paystack_base_url: str = "https://api.paystack.co"
+    # Notifications (ADR-034). SMS through Termii from an NCC-registered sender ID; push through
+    # Web Push with a VAPID key (both secrets from Secrets Manager); "none" turns a channel off.
+    # Uploads are scanned by ClamAV (clamd) before anyone can download them.
+    sms_provider: Literal["dev", "termii", "none"] = "dev"
+    termii_api_key: SecretStr | None = None
+    termii_base_url: str = "https://api.ng.termii.com"
+    sms_sender_id: str | None = None
+    push_provider: Literal["dev", "webpush", "none"] = "dev"
+    vapid_private_key: SecretStr | None = None  # base64url P-256 private value
+    vapid_subject: str | None = None  # mailto: or https: contact for push services
+    malware_scanner: Literal["dev", "clamd"] = "dev"
+    clamd_host: str | None = None
+    clamd_port: int = 3310
     idempotency_ttl_hours: int = 24
 
     # Single sign-on (ADR-016). Identity providers are configured per organisation in
