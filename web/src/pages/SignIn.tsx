@@ -40,6 +40,7 @@ export function SignIn() {
       <div className="signin-card">
         <Emblem code={tenant} size={120} className="signin-emblem" />
         <span className="eyebrow">Syntegra Education</span>
+        <span className="brand-line signin-line">Engage EdTech</span>
         <h1>Sign in</h1>
         {s.ended && <p className="note-info">Your session ended. Sign in again to carry on.</p>}
         <Field label="Organisation code" hint="For Abia State this is NG-AB.">

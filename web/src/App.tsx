@@ -71,7 +71,10 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="bar-inner">
           <span className="brand">
             <Emblem code={me.tenant_code} size={34} />
-            Syntegra Education
+            <span className="brand-name">
+              Syntegra Education
+              <span className="brand-line">Engage EdTech</span>
+            </span>
           </span>
           <nav aria-label="Main">
             {parentOnly && <NavLink to="/children">My children</NavLink>}
