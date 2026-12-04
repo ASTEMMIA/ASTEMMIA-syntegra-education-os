@@ -19,6 +19,7 @@ from datetime import date
 import syntegra.academic.models
 import syntegra.assessment.models
 import syntegra.attendance.models
+import syntegra.billing.models
 import syntegra.governance.models
 import syntegra.hr.models
 import syntegra.iam.models

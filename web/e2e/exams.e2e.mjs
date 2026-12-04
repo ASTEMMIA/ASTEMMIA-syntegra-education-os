@@ -57,7 +57,7 @@ await as("head@central.example", async (p) => {
   await p.getByRole("link", { name: "Attendance", exact: true }).click();
   await p.getByLabel("Class", { exact: true }).selectOption({ label: "Primary 4A" });
   await p.getByLabel("Date").fill(DAY);
-  await p.getByLabel("Register").selectOption("am");
+  await p.getByLabel("Register", { exact: true }).selectOption("am");
   await p.getByRole("button", { name: "Mark everyone present" }).click();
   await p.getByRole("radiogroup", { name: /Ibe, Uchenna/ }).getByRole("radio", { name: "Late" }).click();
   await p.getByText(/· 1 late · 0 absent · 0 excused, of \d+/).waitFor();

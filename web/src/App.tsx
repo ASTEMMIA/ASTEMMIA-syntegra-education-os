@@ -17,6 +17,7 @@ import { CalendarPage } from "./pages/Calendar";
 import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
 import { AttendancePage, StaffAttendancePage } from "./pages/Attendance";
+import { DevPayPage, FeesPage } from "./pages/Fees";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
 const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight"];
@@ -45,6 +46,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/admissions", label: "Admissions", show: s.can("learner:register", "admission:decide") },
     { to: "/classes", label: "Classes", show: s.can("class:manage", "teaching:assign", "learner:register") },
     { to: "/my-classes", label: "My classes", show: me.grants.some((g) => g.role === "TCH") },
+    { to: "/fees", label: "Fees", show: s.can("payment:record", "fee_rules:publish", "invoice:view_pay") && s.cell("invoice:view_pay") !== "A" },
     { to: "/calendar", label: "Calendar", show: s.can("calendar:manage", "curriculum:publish", "class:manage") },
   ];
   const records: NavItem[] = [
@@ -70,6 +72,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           </span>
           <nav aria-label="Main">
             {parentOnly && <NavLink to="/children">My children</NavLink>}
+            {parentOnly && <NavLink to="/fees">Fees</NavLink>}
             <NavLink to="/messages">
               Messages
               {unread > 0 && (
@@ -181,6 +184,8 @@ export function App() {
         <Route path="/report-cards/:id" element={<ReportCardPage />} />
         <Route path="/transcripts/:id" element={<TranscriptPage />} />
         <Route path="/children" element={<MyChildrenPage />} />
+        <Route path="/fees" element={<FeesPage />} />
+        <Route path="/pay/dev/:ref" element={<DevPayPage />} />
         <Route path="/documents/:id" element={<DocumentPage />} />
         <Route path="/files" element={<FilesPage />} />
         <Route path="/files/:id" element={<FilePage />} />

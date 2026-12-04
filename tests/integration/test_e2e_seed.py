@@ -75,17 +75,32 @@ async def test_seed_for_browser_run(sm, world, engine):
     from tests.integration.test_staff import CRYPTO as crypto
 
     async with sm() as s, s.begin(), as_(a, a.reg, a.school):
+        first = None
         for given, family, phone in (
             ("Uchenna", "Ibe", "08036660001"),
             ("Ngozi", "Amadi", "08036660002"),
         ):
-            await lrn.register_direct(
+            e = await lrn.register_direct(
                 s,
                 crypto,
                 a.aba.id,
                 pupil(given, family, guardian_name=f"Parent {family}", guardian_phone=phone),
                 lrn.EnrolIn(a.s1.id, "P4", class_id=a.p4a.id, starts_on=day(2026, 9, 14)),
             )
+            first = first or e.learner_id
+        # Uchenna's parent has an account, for the fees walk-through (ADR-033).
+        parent = (await lrn.get_learner(s, first)).guardians[0].person_id
+        await lrn.give_guardian_account(s, first, parent, "parent.ibe@example.com", sign_in_url="x")
+    # The bursar, and the school's published tuition (ADR-033).
+    from syntegra.billing import api as bil
+
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        await _user(s, a, "bursar@central.example", "FINO", a.school)
+    async with sm() as s, s.begin(), as_(a, a.head, a.school):
+        tuition = await bil.create_rule(
+            s, bil.RuleIn("TUITION", "Tuition", 2_500_000, day(2026, 9, 1))
+        )
+        await bil.publish_rule(s, tuition.id)
     # Primary 4A's other first-term subjects are marked and approved already, so once Ada's
     # Mathematics is approved in the walk-through the head can publish the report cards.
     from decimal import Decimal

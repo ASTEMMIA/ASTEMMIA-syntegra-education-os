@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     # SQS queue that receives the configuration set's events through SNS (ADR-018).
     ses_events_queue_url: str | None = None
     public_base_url: str = "http://localhost:8000"  # links in emails point here
+    # Fees (ADR-033). Payers are sent to the gateway's hosted page; only its signed webhook
+    # confirms a payment. The secret key comes from Secrets Manager.
+    payment_gateway: Literal["dev", "paystack"] = "dev"
+    paystack_secret_key: SecretStr | None = None
+    paystack_base_url: str = "https://api.paystack.co"
     idempotency_ttl_hours: int = 24
 
     # Single sign-on (ADR-016). Identity providers are configured per organisation in

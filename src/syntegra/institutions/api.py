@@ -503,6 +503,7 @@ async def list_institutions(
 
 
 __all__ = [
+    "TYPE_LABEL",
     "InstitutionView",
     "RowResult",
     "commit_import",
