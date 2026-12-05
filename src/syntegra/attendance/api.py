@@ -199,6 +199,7 @@ class MarkView:
     status: str | None
     reason: str | None
     demo: bool
+    request: str | None = None  # an absence request covering the day: "Illness (approved)"
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,10 +246,13 @@ async def get_register(
             )
         ).scalars():
             marks[m.learner_id] = m
+    from syntegra.attendance import absence
     from syntegra.mdm.api import is_demo
 
+    people = await members_on(session, c.id, on)
+    requests = await absence.covering(session, {lid for lid, _, _ in people}, on)
     views = []
-    for lid, _eid, p in await members_on(session, c.id, on):
+    for lid, _eid, p in people:
         mk = marks.get(lid)
         views.append(
             MarkView(
@@ -258,6 +262,7 @@ async def get_register(
                 mk.status if mk else None,
                 mk.reason if mk else None,
                 is_demo(p.source_system),
+                absence.note_for(requests.get(lid)),
             )
         )
     counts = {s: sum(1 for v in views if v.status == s) for s in LEARNER_STATUSES}
@@ -283,7 +288,11 @@ async def take_register(
     may_amend: bool = False,
     amend_reason: str | None = None,
 ) -> RegisterView:
-    """Take (or retake on the day) a class's register. Every learner in the class is marked."""
+    """Take (or retake on the day) a class's register. Every learner in the class is marked.
+    An absence covered by an approved request is recorded as excused; parents of learners absent
+    at a register taken on the day are told (ADR-035)."""
+    from syntegra.attendance import absence
+
     ctx = current_context()
     if sess not in ("am", "pm"):
         raise ValidationFailed("session is am or pm")
@@ -313,6 +322,17 @@ async def take_register(
             raise ValidationFailed(f"status is one of {', '.join(LEARNER_STATUSES)}")
         if mi.status == "excused" and not (mi.reason or "").strip():
             raise ValidationFailed("an excused absence needs a reason (sick, bereavement, …)")
+    approved = {
+        lid: r
+        for lid, r in (await absence.covering(session, set(given), on)).items()
+        if r.status == "approved"
+    }
+    given = {
+        lid: MarkIn(lid, "excused", absence.excuse_reason(approved[lid]))
+        if g.status == "absent" and lid in approved
+        else g
+        for lid, g in given.items()
+    }
     reg = (
         await session.execute(
             select(Register)
@@ -399,6 +419,9 @@ async def take_register(
     if not past:
         reg.taken_by, reg.taken_at = ctx.user_id, utcnow()
     await session.flush()
+    await absence.alert_absences(
+        session, reg, {lid: p for lid, _e, p in members if given[lid].status == "absent"}
+    )
     return await get_register(session, c.id, on, sess)
 
 

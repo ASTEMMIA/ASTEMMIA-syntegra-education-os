@@ -2,7 +2,7 @@
  * Attendance (ADR-032): the class register (morning and afternoon), the day across the school,
  * a class's term attendance, and staff attendance (sign in and out, or recorded by the head).
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../api";
 import { useAcademicSession, useClasses } from "../academic";
 import { useLoad, useSession } from "../session";
@@ -10,8 +10,8 @@ import { Button, DemoBadge, Empty, ErrorNote, Field, Loading, PageHead, useActio
 import { NeedInstitution } from "../App";
 import type { ClassRef, Items, Period } from "../types";
 
-type Status = "present" | "late" | "absent" | "excused";
-const STATUS: { value: Status; label: string; short: string }[] = [
+export type Status = "present" | "late" | "absent" | "excused";
+export const STATUS: { value: Status; label: string; short: string }[] = [
   { value: "present", label: "Present", short: "P" },
   { value: "late", label: "Late", short: "L" },
   { value: "absent", label: "Absent", short: "A" },
@@ -25,6 +25,7 @@ interface Mark {
   status: Status | null;
   reason: string | null;
   demo: boolean;
+  request: string | null;
 }
 
 interface Register {
@@ -149,12 +150,12 @@ export function AttendancePage() {
 
 function RegisterSheet({ classId, on, sess, amend, onSaved }: { classId: string; on: string; sess: "am" | "pm"; amend: boolean; onSaved: () => void }) {
   const r = useLoad(() => api<Register>(`/v1/classes/${classId}/register`, { query: { on, session: sess } }), [classId, on, sess]);
-  const [marks, setMarks] = useState<Record<string, { status: Status; reason: string }>>({});
+  const [marks, setMarks] = useState<Marks>({});
   const [why, setWhy] = useState("");
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     if (!r.data) return;
-    setMarks(Object.fromEntries(r.data.marks.map((m) => [m.learner_id, { status: m.status ?? "present", reason: m.reason ?? "" }])));
+    setMarks(Object.fromEntries(r.data.marks.map((m) => [m.learner_id, initialMark(m)])));
   }, [r.data]);
   const past = on < localToday();
   const save = useAction(
@@ -195,46 +196,14 @@ function RegisterSheet({ classId, on, sess, amend, onSaved }: { classId: string;
       <p className="small muted" role="status">
         {counts.present} present · {counts.late} late · {counts.absent} absent · {counts.excused} excused, of {x.marks.length}
       </p>
-      <ol className="register">
-        {x.marks.map((m) => {
-          const cur = marks[m.learner_id] ?? { status: "present" as Status, reason: "" };
-          return (
-            <li key={m.learner_id}>
-              <span className="reg-name">
-                {m.name} <DemoBadge demo={m.demo} />
-              </span>
-              <span className="seg-buttons" role="radiogroup" aria-label={`${m.name}: attendance`}>
-                {STATUS.map((st) => (
-                  <button
-                    key={st.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={cur.status === st.value}
-                    aria-label={st.label}
-                    title={st.label}
-                    className={`seg seg-${st.value} ${cur.status === st.value ? "on" : ""}`}
-                    onClick={() => {
-                      setSaved(false);
-                      setMarks({ ...marks, [m.learner_id]: { ...cur, status: st.value } });
-                    }}
-                  >
-                    {st.short}
-                  </button>
-                ))}
-              </span>
-              {cur.status === "excused" && (
-                <input
-                  aria-label={`${m.name}: reason for absence`}
-                  placeholder="Reason (sick, bereavement…)"
-                  value={cur.reason}
-                  maxLength={200}
-                  onChange={(e) => setMarks({ ...marks, [m.learner_id]: { ...cur, reason: e.target.value } })}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <MarkRows
+        rows={x.marks.map((m) => ({ ...m, note: m.request ? <RequestNote text={m.request} /> : null }))}
+        marks={marks}
+        onChange={(next) => {
+          setSaved(false);
+          setMarks(next);
+        }}
+      />
       {past && x.taken && amend && (
         <Field label="Why are you correcting this register?" hint="Kept with the correction.">
           {(id) => <input id={id} value={why} onChange={(e) => setWhy(e.target.value)} maxLength={200} />}
@@ -258,6 +227,70 @@ function RegisterSheet({ classId, on, sess, amend, onSaved }: { classId: string;
         </Button>
       </div>
     </section>
+  );
+}
+
+export type Marks = Record<string, { status: Status; reason: string }>;
+
+/** A mark to start from: what was recorded, else excused if an approved request covers the day. */
+export function initialMark(m: { status: Status | null; reason: string | null; request?: string | null }): { status: Status; reason: string } {
+  if (m.status) return { status: m.status, reason: m.reason ?? "" };
+  if (m.request?.endsWith("(approved)")) return { status: "excused", reason: m.request.replace(" (approved)", "") };
+  return { status: "present", reason: "" };
+}
+
+export function RequestNote({ text }: { text: string }) {
+  return <span className={`badge ${text.endsWith("(approved)") ? "good" : "warn"}`}>Absence request: {text}</span>;
+}
+
+/** One row per learner: present, late, absent, excused (with a reason). */
+export function MarkRows({
+  rows,
+  marks,
+  onChange,
+}: {
+  rows: { learner_id: string; name: string; demo: boolean; note?: ReactNode }[];
+  marks: Marks;
+  onChange: (next: Marks) => void;
+}) {
+  return (
+    <ol className="register">
+      {rows.map((m) => {
+        const cur = marks[m.learner_id] ?? { status: "present" as Status, reason: "" };
+        return (
+          <li key={m.learner_id}>
+            <span className="reg-name">
+              {m.name} <DemoBadge demo={m.demo} /> {m.note}
+            </span>
+            <span className="seg-buttons" role="radiogroup" aria-label={`${m.name}: attendance`}>
+              {STATUS.map((st) => (
+                <button
+                  key={st.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={cur.status === st.value}
+                  aria-label={st.label}
+                  title={st.label}
+                  className={`seg seg-${st.value} ${cur.status === st.value ? "on" : ""}`}
+                  onClick={() => onChange({ ...marks, [m.learner_id]: { ...cur, status: st.value } })}
+                >
+                  {st.short}
+                </button>
+              ))}
+            </span>
+            {cur.status === "excused" && (
+              <input
+                aria-label={`${m.name}: reason for absence`}
+                placeholder="Reason (sick, bereavement…)"
+                value={cur.reason}
+                maxLength={200}
+                onChange={(e) => onChange({ ...marks, [m.learner_id]: { ...cur, reason: e.target.value } })}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

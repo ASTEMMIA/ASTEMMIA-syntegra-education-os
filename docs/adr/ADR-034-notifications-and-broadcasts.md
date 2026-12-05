@@ -14,7 +14,7 @@ left open (SMS provider, malware scanning).
   its signatures update (freshclam hourly);
 * the categories' default channels and the 21:00 to 07:00 quiet hours, for the State to confirm;
 * WhatsApp as a channel (needs a Meta business account and approved templates);
-* SMS reminders of overdue invoices (with ADR-033) and absence alerts by text (ADR-035).
+* SMS reminders of overdue invoices (with ADR-033); absence alerts by text are built in ADR-035.
 
 ## Context
 CEDA §26.1 asks for notifications by in-app, push, email and SMS, with each person choosing their

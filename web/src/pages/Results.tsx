@@ -11,6 +11,7 @@ import { useLoad, useSession } from "../session";
 import { Button, DemoBadge, Empty, ErrorNote, Field, Loading, PageHead, useAction } from "../components/ui";
 import { NeedInstitution } from "../App";
 import { localToday, termOn } from "./Attendance";
+import { ParentAbsence, type AbsenceRequest } from "./Absence";
 import type { Items, Period } from "../types";
 
 interface Part {
@@ -960,6 +961,7 @@ interface Child {
 
 export function MyChildrenPage() {
   const d = useLoad(() => api<Items<Child>>("/v1/my/children"), []);
+  const req = useLoad(() => api<Items<AbsenceRequest>>("/v1/me/absence-requests"), []);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorNote error={d.error} />;
   return (
@@ -981,6 +983,12 @@ export function MyChildrenPage() {
                 {c.attendance.rate !== null && ` (${Math.round(c.attendance.rate * 100)}%)`}; absent {c.attendance.absent}.
               </p>
             )}
+            <ParentAbsence
+              learnerId={c.learner_id}
+              name={c.name.split(" ")[0]!}
+              requests={(req.data?.items ?? []).filter((r) => r.learner_id === c.learner_id)}
+              onChange={req.reload}
+            />
             <h3 className="small">Report cards</h3>
             {!c.report_cards.length && <p className="small muted">None published yet.</p>}
             <ul className="plain">

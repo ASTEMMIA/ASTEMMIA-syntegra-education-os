@@ -19,6 +19,7 @@ import { MonitoringPage } from "./pages/Monitoring";
 import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
 import { BroadcastsPage } from "./pages/Broadcasts";
 import { AttendancePage, StaffAttendancePage } from "./pages/Attendance";
+import { AbsenceRequestsPage, LessonsPage } from "./pages/Absence";
 import { DevPayPage, FeesPage } from "./pages/Fees";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
@@ -41,6 +42,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const teacher = me.grants.some((g) => g.role === "TCH");
   const school: NavItem[] = [
     { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend") },
+    { to: "/lessons", label: "Lesson register", show: teacher && s.can("attendance:mark") },
+    { to: "/absence-requests", label: "Absence requests", show: s.can("attendance:mark", "attendance:amend") },
     { to: "/staff-attendance", label: "Staff attendance", show: s.can("staff_attendance:record") },
     { to: "/markbook", label: "Markbook", show: teacher || s.can("markbook:edit") },
     { to: "/results", label: "Results", show: s.can("results:approve") },
@@ -194,6 +197,8 @@ export function App() {
         <Route path="/monitoring" element={<MonitoringPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
         <Route path="/staff-attendance" element={<StaffAttendancePage />} />
+        <Route path="/lessons" element={<LessonsPage />} />
+        <Route path="/absence-requests" element={<AbsenceRequestsPage />} />
         <Route path="/markbook" element={<MarkbookPage />} />
         <Route path="/results" element={<ResultsPage />} />
         <Route path="/exam-timetable" element={<ExamTimetablePage />} />
