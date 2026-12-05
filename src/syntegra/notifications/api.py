@@ -445,7 +445,7 @@ async def _push(
         _finish(d, "skipped", "no browser accepts push", out)
         return
     message = PushMessage(n.title, n.body, n.link, urgent=n.emergency)
-    ok, retry, last = 0, False, ""
+    ok, retry, last = 0, "", ""
     for s in subs:
         try:
             await sender.send(PushTarget(s.endpoint, s.p256dh, s.auth), message)
@@ -457,7 +457,7 @@ async def _push(
             last = str(exc)
             continue
         except Exception as exc:  # temporary (throttled, network): try again shortly
-            retry, last = True, repr(exc)
+            retry = repr(exc)
             continue
         s.last_used_at = utcnow()
         ok += 1
@@ -465,9 +465,9 @@ async def _push(
         _finish(d, "sent", f"{ok} device(s)", out)
     elif retry and d.attempts + 1 < MAX_PUSH_ATTEMPTS:
         d.attempts += 1
-        d.detail, d.due_at = last[:200], utcnow() + timedelta(minutes=2**d.attempts)
+        d.detail, d.due_at = retry[:200], utcnow() + timedelta(minutes=2**d.attempts)
     else:
-        _finish(d, "failed", last or "no device accepted it", out)
+        _finish(d, "failed", retry or last or "no device accepted it", out)
 
 
 # --------------------------------------------------------------------------- my notifications
