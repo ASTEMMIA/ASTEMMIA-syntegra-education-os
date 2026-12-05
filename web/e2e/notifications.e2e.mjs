@@ -83,7 +83,7 @@ await as("parent.ibe@example.com", async (p) => {
   await shot(p, "parent-notifications");
   await p.getByRole("button", { name: /Open day on Saturday/ }).click();
   await p.waitForURL(/\/app\/messages\//);
-  await p.getByText("Parents are welcome from 10am").waitFor();
+  await p.locator(".bubble").getByText("Parents are welcome from 10am").waitFor();
   await p.getByRole("link", { name: "Notifications" }).waitFor(); // read: no unread count now
   await shot(p, "parent-announcement");
 });
@@ -98,7 +98,7 @@ await as("teacher@central.example", async (p) => {
   await p.locator(".thread-title").getByText(/P4 parents/).waitFor();
   await p.getByLabel("Message", { exact: true }).fill("Sports day is next Friday. Please send trainers.");
   await p.getByRole("button", { name: "Send" }).click();
-  await p.getByText("Sports day is next Friday.").waitFor();
+  await p.locator(".bubble").getByText("Sports day is next Friday.").waitFor();
   await shot(p, "teacher-year-group");
 });
 
