@@ -24,3 +24,4 @@ BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/external-exams node web/
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/curriculum node web/e2e/curriculum.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/daybook node web/e2e/daybook.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db SHOTS=${SHOTS:-$WORK/shots}/portal node web/e2e/portal.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/infrastructure node web/e2e/infrastructure.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }

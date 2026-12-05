@@ -26,10 +26,11 @@ for (const [width, name] of [[1360, "desktop"], [390, "phone"]]) {
   await p.getByText("Includes demonstration data.").waitFor();
   await p.getByText(/60 of [0-9,]+ learners/).waitFor();
   await p.getByRole("cell", { name: /TEST Pilot Girls Secondary School/ }).waitFor();
-  await p.getByText("Not recorded yet").waitFor();
-  for (const area of ["Infrastructure", "Inspection reports"]) {
-    await p.locator(".not-yet").getByText(area, { exact: true }).waitFor();
-  }
+  // Infrastructure (ADR-040): the seed's broadband and solar at one school, no surveys yet.
+  const infra = p.getByRole("region", { name: "Infrastructure" });
+  await infra.getByText("No site surveys yet").waitFor();
+  await infra.getByText("1 of 1", { exact: true }).first().waitFor();
+  await p.getByRole("region", { name: "Inspections" }).getByText("No published reports yet.").waitFor();
   assert.equal(await p.locator(".dot").count(), 4, "the four pilot institutions with coordinates are placed");
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   assert.ok(overflow <= 0, `no sideways scroll at ${width}px (${overflow}px)`);

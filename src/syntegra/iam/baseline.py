@@ -173,6 +173,25 @@ PERMISSIONS: dict[str, PermissionDef] = {
         PermissionDef("transcript:issue", "Transcripts — issue", T.CONFIDENTIAL),
         # Government Monitoring Dashboard (ADR-031): counts only, no personal details
         PermissionDef("monitoring:view", "Monitoring dashboard — view", T.INTERNAL),
+        # Infrastructure register and telemetry (infra, CEDA §28, ADR-040)
+        PermissionDef(
+            "infrastructure:view", "Infrastructure — sites, status, incidents", T.INTERNAL
+        ),
+        PermissionDef(
+            "infrastructure:record", "Infrastructure — site surveys and outages", T.INTERNAL
+        ),
+        PermissionDef(
+            "infrastructure:install",
+            "Infrastructure — broadband and solar installations",
+            T.INTERNAL,
+        ),
+        # Inspections (gov, CEDA §29.2, ADR-040)
+        PermissionDef("inspection:configure", "Inspection — publish frameworks", T.INTERNAL),
+        PermissionDef("inspection:conduct", "Inspection — plan, run and publish", T.CONFIDENTIAL),
+        PermissionDef("inspection:view", "Inspection — read published reports", T.INTERNAL),
+        PermissionDef(
+            "inspection:respond", "Inspection — act on a school's improvement actions", T.INTERNAL
+        ),
         # Messaging (msg, ADR-030)
         PermissionDef("message:moderate", "Messaging — handle reported messages", T.CONFIDENTIAL),
         PermissionDef(
@@ -418,6 +437,17 @@ def _parse() -> dict[str, dict[str, Cell]]:
     for role in ("HEAD", "IADM"):
         roles[role]["daybook:announce"] = Cell.YES
         roles[role]["daybook:supervise"] = Cell.YES
+    # Infrastructure and inspections (ADR-040).
+    for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
+        roles[role]["infrastructure:view"] = Cell.YES
+        roles[role]["inspection:view"] = Cell.YES
+    for role in ("STA", "HEAD", "IADM"):
+        roles[role]["infrastructure:record"] = Cell.YES
+    roles["STA"]["infrastructure:install"] = Cell.YES
+    roles["STA"]["inspection:configure"] = Cell.YES
+    roles["INSP"]["inspection:conduct"] = Cell.YES
+    for role in ("HEAD", "IADM"):
+        roles[role]["inspection:respond"] = Cell.YES
     return roles
 
 

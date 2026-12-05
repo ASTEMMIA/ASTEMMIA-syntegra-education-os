@@ -370,8 +370,6 @@ form.row { border-top: 1px solid var(--line); padding-top: 12px; }
 .dot { fill: var(--accent); fill-opacity: .85; cursor: pointer; }
 .dot:hover { fill-opacity: 1; }
 .dot-ring { fill: var(--panel); }
-.not-yet { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
-.not-yet li { border: 1px dashed var(--line); border-radius: var(--r); padding: 10px 12px; display: grid; gap: 4px; }
 @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
 
 /* Attendance and results (ADR-032). */
@@ -443,3 +441,17 @@ li.panel.emergency { border-left: 4px solid var(--bad); }
 .lesson-week > summary { cursor: pointer; font-weight: 600; }
 .lesson-note { margin: 8px 0; }
 .lesson-note p { margin: 2px 0; }
+
+/* Infrastructure and inspections (ADR-040) */
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px 16px; align-items: start; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hours { list-style: none; margin: 0; padding: 0; display: flex; align-items: flex-end; gap: 3px; height: 80px; }
+.hours li { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.hour-bar { display: block; width: 100%; border-radius: 2px; background: var(--muted); }
+.hour-bar.src-grid { background: var(--info); }
+.hour-bar.src-solar { background: var(--good); }
+.hour-bar.src-battery { background: var(--warn); }
+.hour-bar.src-none { background: var(--bad); }
+.finding { border-top: 1px solid var(--line); padding-top: 10px; }
+.finding h3 { margin: 0 0 4px; font-size: 1rem; }
+.report-summary { margin: 0; padding: 10px 12px; background: var(--soft); border-radius: var(--r); }

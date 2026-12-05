@@ -50,6 +50,8 @@ from syntegra.web.routers import (
     governance,
     health,
     iam,
+    infrastructure,
+    inspection,
     institutions,
     learners,
     messaging,
@@ -149,6 +151,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(curriculum.router)
     app.include_router(daybook.router)
     app.include_router(portal.router)
+    app.include_router(infrastructure.router)
+    app.include_router(infrastructure.telemetry)
+    app.include_router(inspection.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():

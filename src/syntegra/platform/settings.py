@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     payment_gateway: Literal["dev", "paystack"] = "dev"
     paystack_secret_key: SecretStr | None = None
     paystack_base_url: str = "https://api.paystack.co"
+    # Infrastructure telemetry (ADR-040): the operator's pipeline signs its hourly summaries with
+    # this shared secret (HMAC-SHA256). Unset, the telemetry endpoint does not exist.
+    telemetry_secret: SecretStr | None = None
     # Notifications (ADR-034). SMS through Termii from an NCC-registered sender ID; push through
     # Web Push with a VAPID key (both secrets from Secrets Manager); "none" turns a channel off.
     # Uploads are scanned by ClamAV (clamd) before anyone can download them.

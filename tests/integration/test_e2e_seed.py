@@ -204,6 +204,35 @@ async def test_seed_for_browser_run(sm, world, engine):
         await lrn.register_subjects(
             s, nneka.id, [offered[c] for c in ("BIO", "CHE", "PHY", "AGR", "DPR")]
         )
+    # Infrastructure and inspections (ADR-040): the State's infrastructure officer, an inspector,
+    # and broadband and solar at the central school with three hours of telemetry.
+    from datetime import timedelta
+
+    from syntegra.core.clock import today, utcnow
+    from syntegra.infrastructure import api as infra
+
+    root = a.tenant.root_scope_node_id
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        a.infra = await _user(s, a, "infra@abia.example", "STA", root)
+        await _user(s, a, "inspector@abia.example", "INSP", root)
+    async with sm() as s, s.begin(), as_(a, a.infra, root):
+        ten_days = today() - timedelta(days=10)
+        await infra.install_link(s, a.aba.id, infra.LinkIn("fibre", 100, 4, ten_days))
+        await infra.install_power(s, a.aba.id, infra.PowerIn(5000, 10000, 5000, ten_days))
+    top = utcnow().replace(minute=0, second=0, microsecond=0)
+    hours = [
+        {
+            "site": a.aba.institution_code,
+            "hour": (top - timedelta(hours=n)).isoformat() + "Z",
+            "link_up_minutes": 60,
+            "latency_ms": 35,
+            "solar_minutes": 60,
+            "battery_soc_min": 90,
+        }
+        for n in (3, 2, 1)
+    ]
+    async with sm() as s, s.begin(), as_(a, None, root):
+        assert (await infra.ingest(s, hours)).accepted == 3
     # Made-up pilot institutions with demonstration learners, for the monitoring walk-through.
     from syntegra.pilot import api as pilot
     from tests.integration.test_pilot import PILOT

@@ -17,6 +17,8 @@ import { ImportPage, LearnerPage, LearnersPage } from "./pages/Learners";
 import { CalendarPage } from "./pages/Calendar";
 import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
+import { InfrastructurePage, SitePage } from "./pages/Infrastructure";
+import { InspectionPage, InspectionsPage } from "./pages/Inspections";
 import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
 import { BroadcastsPage } from "./pages/Broadcasts";
 import { AttendancePage, StaffAttendancePage } from "./pages/Attendance";
@@ -101,6 +103,8 @@ function Shell({ children }: { children: React.ReactNode }) {
               )}
             </NavLink>
             {s.can("monitoring:view") && <NavLink to="/monitoring">Monitoring</NavLink>}
+            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure">Infrastructure</NavLink>}
+            {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">Inspections</NavLink>}
             {s.can("message:moderate") && <NavLink to="/moderation">Reports</NavLink>}
             {!parentOnly &&
               school.filter((n) => n.show).map((n) => (
@@ -206,6 +210,10 @@ export function App() {
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/broadcasts" element={<BroadcastsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
+        <Route path="/infrastructure" element={<InfrastructurePage />} />
+        <Route path="/infrastructure/:id" element={<SitePage />} />
+        <Route path="/inspections" element={<InspectionsPage />} />
+        <Route path="/inspections/:id" element={<InspectionPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
         <Route path="/staff-attendance" element={<StaffAttendancePage />} />
         <Route path="/lessons" element={<LessonsPage />} />
