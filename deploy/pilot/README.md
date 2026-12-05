@@ -19,6 +19,15 @@ python -m syntegra.cli pilot-demo deploy/pilot/pilot-institutions.csv --tenant-c
   **demonstration data** on screen and on the dashboard. It refuses to run in production
   (`SYNTEGRA_ENV=prod`) and refuses to run twice.
 
+## Daybook repeats (ADR-038)
+
+Run the Daybook worker beside the API; every five minutes it issues the repeating tasks that have
+fallen due (repeat re-authorisations, weekly requests). One copy is enough; more do no harm.
+
+```bash
+python -m syntegra.cli daybook
+```
+
 ## Notifications, SMS, push and malware scanning (ADR-034)
 
 Run the worker beside the API; it sends due broadcasts, notifications, queued texts and rescans

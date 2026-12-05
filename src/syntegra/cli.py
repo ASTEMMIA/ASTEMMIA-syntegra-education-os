@@ -276,6 +276,22 @@ async def notify(once: bool) -> None:
     await engine.dispose()
 
 
+async def daybook(once: bool) -> None:
+    """Issue repeating Daybook tasks when they fall due (ADR-038)."""
+    from syntegra.daybook import api as daybook_api
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    sm = make_sessionmaker(engine)
+    while True:
+        counts = await daybook_api.issue_due(sm)
+        print(json.dumps(counts))
+        if once:
+            break
+        await asyncio.sleep(300)
+    await engine.dispose()
+
+
 async def email_test(to: str) -> None:
     """Send one message straight through the configured sender, to prove the SES set-up
     (verified identity, region, IAM permission, sandbox) before real email depends on it."""
@@ -554,6 +570,8 @@ def main() -> None:
     em.add_argument("--once", action="store_true")
     nt = sub.add_parser("notify", help="send broadcasts, notifications and texts; scan uploads")
     nt.add_argument("--once", action="store_true")
+    db = sub.add_parser("daybook", help="issue repeating Daybook tasks when they fall due")
+    db.add_argument("--once", action="store_true")
     et = sub.add_parser("email-test", help="send one test message through the configured sender")
     et.add_argument("--to", required=True)
     sc = sub.add_parser("seed-curriculum", help="load the national school curriculum")
@@ -628,6 +646,8 @@ def main() -> None:
         asyncio.run(send_email(args.once))
     elif args.cmd == "notify":
         asyncio.run(notify(args.once))
+    elif args.cmd == "daybook":
+        asyncio.run(daybook(args.once))
     elif args.cmd == "email-test":
         asyncio.run(email_test(args.to))
     elif args.cmd == "seed-curriculum":

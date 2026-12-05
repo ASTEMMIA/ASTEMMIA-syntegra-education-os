@@ -56,6 +56,36 @@ CREATE TABLE msg.push_subscription (
 
 CREATE INDEX ix_push_subscription_tenant_id_user_id ON msg.push_subscription (tenant_id, user_id);
 
+CREATE TABLE msg.daybook_template (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	name VARCHAR(120) NOT NULL, 
+	kind VARCHAR(12) NOT NULL, 
+	priority VARCHAR(6) NOT NULL, 
+	subject VARCHAR(200) NOT NULL, 
+	body VARCHAR(4000), 
+	needs_acceptance BOOL NOT NULL, 
+	learner_id BINARY(16), 
+	assignees TEXT NOT NULL, 
+	group_code VARCHAR(20), 
+	due_in_days INTEGER, 
+	repeat_days INTEGER, 
+	next_on DATE, 
+	active BOOL NOT NULL, 
+	created_by BINARY(16), 
+	created_at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_daybook_template PRIMARY KEY (id), 
+	CONSTRAINT ck_daybook_template_kind CHECK (kind IN ('learner','personal','announcement')), 
+	CONSTRAINT ck_daybook_template_priority CHECK (priority IN ('low','normal','high','urgent')), 
+	CONSTRAINT ck_daybook_template_repeat CHECK (repeat_days IS NULL OR repeat_days BETWEEN 1 AND 366), 
+	CONSTRAINT fk_daybook_template_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_daybook_template_active_next_on ON msg.daybook_template (active, next_on);
+
+CREATE INDEX ix_daybook_template_tenant_id_scope_node_id_active ON msg.daybook_template (tenant_id, scope_node_id, active);
+
 CREATE TABLE msg.notification_delivery (
 	id BINARY(16) NOT NULL, 
 	tenant_id BINARY(16) NOT NULL, 
@@ -75,6 +105,41 @@ CREATE TABLE msg.notification_delivery (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_notification_delivery_status_due_at ON msg.notification_delivery (status, due_at);
+
+CREATE TABLE msg.daybook_task (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	kind VARCHAR(12) NOT NULL, 
+	priority VARCHAR(6) NOT NULL, 
+	subject VARCHAR(200) NOT NULL, 
+	body VARCHAR(4000), 
+	due_on DATE, 
+	remind_on DATE, 
+	needs_acceptance BOOL NOT NULL, 
+	learner_id BINARY(16), 
+	history TEXT, 
+	group_label VARCHAR(60), 
+	template_id BINARY(16), 
+	about_task_id BINARY(16), 
+	status VARCHAR(10) NOT NULL, 
+	created_by BINARY(16), 
+	created_at DATETIME(6) NOT NULL, 
+	closed_by BINARY(16), 
+	closed_at DATETIME(6), 
+	CONSTRAINT pk_daybook_task PRIMARY KEY (id), 
+	CONSTRAINT ck_daybook_task_kind CHECK (kind IN ('learner','personal','announcement','notification')), 
+	CONSTRAINT ck_daybook_task_priority CHECK (priority IN ('low','normal','high','urgent')), 
+	CONSTRAINT ck_daybook_task_status CHECK (status IN ('open','done','cancelled')), 
+	CONSTRAINT ck_daybook_task_learner CHECK (kind <> 'learner' OR learner_id IS NOT NULL), 
+	CONSTRAINT fk_daybook_task_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id), 
+	CONSTRAINT fk_daybook_task_template_id_daybook_template FOREIGN KEY(template_id) REFERENCES msg.daybook_template (id), 
+	CONSTRAINT fk_daybook_task_about_task_id_daybook_task FOREIGN KEY(about_task_id) REFERENCES msg.daybook_task (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_daybook_task_tenant_id_created_by_status ON msg.daybook_task (tenant_id, created_by, status);
+
+CREATE INDEX ix_daybook_task_tenant_id_scope_node_id_status ON msg.daybook_task (tenant_id, scope_node_id, status);
 
 CREATE TABLE msg.conversation (
 	id BINARY(16) NOT NULL, 
@@ -103,6 +168,36 @@ CREATE TABLE msg.conversation (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_conversation_tenant_id_last_message_at ON msg.conversation (tenant_id, last_message_at);
+
+CREATE TABLE msg.daybook_assignee (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	task_id BINARY(16) NOT NULL, 
+	user_id BINARY(16) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	note VARCHAR(500), 
+	updated_at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_daybook_assignee PRIMARY KEY (id), 
+	CONSTRAINT uq_daybook_assignee_task_id_user_id UNIQUE (task_id, user_id), 
+	CONSTRAINT ck_daybook_assignee_status CHECK (status IN ('new','accepted','declined','done')), 
+	CONSTRAINT fk_daybook_assignee_task_id_daybook_task FOREIGN KEY(task_id) REFERENCES msg.daybook_task (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_daybook_assignee_tenant_id_user_id_status ON msg.daybook_assignee (tenant_id, user_id, status);
+
+CREATE TABLE msg.daybook_event (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	task_id BINARY(16) NOT NULL, 
+	action VARCHAR(12) NOT NULL, 
+	note VARCHAR(500), 
+	by_user BINARY(16), 
+	at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_daybook_event PRIMARY KEY (id), 
+	CONSTRAINT fk_daybook_event_task_id_daybook_task FOREIGN KEY(task_id) REFERENCES msg.daybook_task (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_daybook_event_tenant_id_task_id ON msg.daybook_event (tenant_id, task_id);
 
 CREATE TABLE msg.broadcast (
 	id BINARY(16) NOT NULL, 

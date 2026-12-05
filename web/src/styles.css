@@ -422,3 +422,16 @@ li.panel.emergency { border-left: 4px solid var(--bad); }
   body { background: #fff; }
   .report-card { border: 0; padding: 0; max-width: none; }
 }
+
+/* The Daybook (ADR-038): the yellow Reminder box, and lists of people to tick. */
+.reminder-box { background: #fff6c7; color: #3d3300; border: 1px solid #e5cf5c; border-radius: var(--r); padding: 12px 16px; }
+.reminder-box h2 { margin: 0; font-size: 1.05rem; }
+.reminder-box .link { color: #4a3d00; }
+.reminder-box .muted { color: #6b5d1a; }
+@media (prefers-color-scheme: dark) {
+  .reminder-box { background: #3a3310; color: #fbeeb0; border-color: #7a6a1c; }
+  .reminder-box .link { color: #fbeeb0; }
+  .reminder-box .muted { color: #d8c983; }
+}
+.checks { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; display: grid; gap: 4px; }
+.checks legend { font-weight: 600; padding: 0 4px; }

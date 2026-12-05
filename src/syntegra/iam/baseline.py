@@ -163,6 +163,12 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "Curriculum oversight — coverage, findings, term sign-off, untaught exam subjects",
             T.CONFIDENTIAL,
         ),
+        # The Daybook (ADR-038)
+        PermissionDef("daybook:use", "Daybook — create, allocate and complete tasks", T.INTERNAL),
+        PermissionDef("daybook:announce", "Daybook — staff announcements", T.INTERNAL),
+        PermissionDef(
+            "daybook:supervise", "Daybook — see and manage every task at the school", T.CONFIDENTIAL
+        ),
         PermissionDef("assessment:configure", "Assessment — set the parts and grading", T.INTERNAL),
         PermissionDef("transcript:issue", "Transcripts — issue", T.CONFIDENTIAL),
         # Government Monitoring Dashboard (ADR-031): counts only, no personal details
@@ -392,6 +398,10 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
 }
 
 
+# Every member of a school's staff keeps a Daybook (ADR-038).
+DAYBOOK_STAFF = ("TCH", "PAST", "DSL", "SENCO", "REG", "FINO", "IADM", "HEAD", "REC", "HRO")
+
+
 def _parse() -> dict[str, dict[str, Cell]]:
     roles: dict[str, dict[str, Cell]] = {r: {} for r in ROLES}
     for line in _MATRIX.strip().splitlines():
@@ -403,6 +413,11 @@ def _parse() -> dict[str, dict[str, Cell]]:
                 roles[role][perm] = Cell(cell)
     for role, perms in _EXTENSIONS.items():
         roles[role].update(perms)
+    for role in DAYBOOK_STAFF:
+        roles[role]["daybook:use"] = Cell.YES
+    for role in ("HEAD", "IADM"):
+        roles[role]["daybook:announce"] = Cell.YES
+        roles[role]["daybook:supervise"] = Cell.YES
     return roles
 
 
