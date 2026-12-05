@@ -109,11 +109,11 @@ await as("teacher@central.example", async (p) => {
   p.on("pageerror", (e) => errors.push(`sms sign-in: ${e.message}`));
   await p.goto(`${BASE}/app/`);
   await p.getByLabel("Organisation code").fill("NG-AB");
-  await p.getByRole("button", { name: "I am a parent or guardian" }).click();
+  await p.getByRole("button", { name: "I am a parent, guardian or student" }).click();
   await p.getByLabel("Text message").check();
   await p.getByLabel("Your phone number").fill("0803 000 0000");
   await p.getByRole("button", { name: "Text me a code" }).click();
-  await p.getByText(/If this number has a parent account/).waitFor();
+  await p.getByText(/If this number has a parent or student account/).waitFor();
   await shot(p, "sms-sign-in");
   await ctx.close();
 }

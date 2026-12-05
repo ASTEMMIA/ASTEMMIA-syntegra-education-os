@@ -965,6 +965,7 @@ CREATE TABLE acad.learner_transfer (
 	year_code VARCHAR(8) NOT NULL, 
 	effective_on DATE NOT NULL, 
 	reason VARCHAR(255) NOT NULL, 
+	handover_note VARCHAR(2000), 
 	status VARCHAR(10) NOT NULL, 
 	requested_by BINARY(16), 
 	decided_by BINARY(16), 
@@ -1140,6 +1141,27 @@ CREATE TABLE acad.exam_paper (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_exam_paper_tenant_id_institution_id_starts_at ON acad.exam_paper (tenant_id, institution_id, starts_at);
+
+CREATE TABLE acad.learner_transfer_record (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	transfer_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	from_institution_id BINARY(16) NOT NULL, 
+	to_institution_id BINARY(16) NOT NULL, 
+	content JSON NOT NULL, 
+	content_sha256 VARCHAR(64) NOT NULL, 
+	compiled_by BINARY(16), 
+	compiled_at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_learner_transfer_record PRIMARY KEY (id), 
+	CONSTRAINT uq_learner_transfer_record_transfer_id UNIQUE (transfer_id), 
+	CONSTRAINT fk_learner_transfer_record_transfer_id_learner_transfer FOREIGN KEY(transfer_id) REFERENCES acad.learner_transfer (id), 
+	CONSTRAINT fk_learner_transfer_record_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id), 
+	CONSTRAINT fk_learner_transfer_record_from_institution_id_institution FOREIGN KEY(from_institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_learner_transfer_record_to_institution_id_institution FOREIGN KEY(to_institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_learner_transfer_record_tenant_id_learner_id ON acad.learner_transfer_record (tenant_id, learner_id);
 
 CREATE TABLE acad.lesson_plan (
 	institution_id BINARY(16) NOT NULL, 

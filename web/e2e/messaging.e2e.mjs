@@ -66,7 +66,7 @@ function latestCode() {
 }
 
 const mother = async (p) => {
-  await p.getByRole("button", { name: "I am a parent or guardian" }).click();
+  await p.getByRole("button", { name: "I am a parent, guardian or student" }).click();
   await p.getByLabel("Your email address").fill(MOTHER);
   await p.getByRole("button", { name: "Email me a code" }).click();
   await p.getByText(/a 6-digit code is on its way/).waitFor();

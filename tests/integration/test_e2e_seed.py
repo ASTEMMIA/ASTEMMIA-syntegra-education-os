@@ -187,6 +187,23 @@ async def test_seed_for_browser_run(sm, world, engine):
         await lrn.give_guardian_account(
             s, first, parent, "parent.okafor@example.com", sign_in_url="x"
         )
+    # The learner portal (ADR-039): Nneka in SSS 1 Science at the secondary school, and its
+    # registrar, who gives her a student account in the walk-through.
+    async with sm() as s, s.begin(), as_(a, scope=a.tenant.root_scope_node_id):
+        reg_sec = await _user(s, a, "registrar@secondary.example", "REG", a.sec.scope_node_id)
+    async with sm() as s, s.begin(), as_(a, reg_sec, a.sec.scope_node_id):
+        ss1 = await acad.create_class(s, a.sec.id, acad.ClassIn(a.s1.id, "SSS1", "Science"))
+        nneka = await lrn.register_direct(
+            s,
+            crypto,
+            a.sec.id,
+            pupil("Nneka", "Agu", day(2011, 4, 4), sex="F", guardian_phone="08035550001"),
+            lrn.EnrolIn(a.s1.id, "SSS1", class_id=ss1.id, starts_on=day(2026, 9, 14)),
+        )
+        offered = {o.subject.code: o.id for o in await acad.class_offerings(s, ss1.id)}
+        await lrn.register_subjects(
+            s, nneka.id, [offered[c] for c in ("BIO", "CHE", "PHY", "AGR", "DPR")]
+        )
     # Made-up pilot institutions with demonstration learners, for the monitoring walk-through.
     from syntegra.pilot import api as pilot
     from tests.integration.test_pilot import PILOT

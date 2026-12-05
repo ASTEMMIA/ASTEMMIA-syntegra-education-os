@@ -259,8 +259,9 @@ async def check_session(session: AsyncSession, claims: AccessClaims) -> None:
 EMAIL_CODE_MINUTES = 10
 EMAIL_CODE_ATTEMPTS = 5
 EMAIL_CODES_PER_HOUR = 5
-EMAIL_CODE_ROLES = frozenset({"PAR"})  # who may sign in this way: parents and guardians
-CODE_SENT = "If that address belongs to a parent account, a sign-in code is on its way."
+# Who may sign in this way: parents and guardians (ADR-030) and students (ADR-039).
+EMAIL_CODE_ROLES = frozenset({"PAR", "STU"})
+CODE_SENT = "If that address belongs to a parent or student account, a sign-in code is on its way."
 SMS_CODE_SENT = "If that number belongs to a parent account, a sign-in code is on its way."
 
 

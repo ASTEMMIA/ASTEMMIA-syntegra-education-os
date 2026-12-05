@@ -1,6 +1,35 @@
 // Push notifications for Syntegra (ADR-034). The server encrypts each message for this browser
 // (RFC 8291); the browser decrypts it and hands us the JSON: {title, body, link, urgent}.
-// Nothing is cached here: the app itself always comes from the network.
+// The app itself always comes from the network. Only a plain offline page and the app icons are
+// cached, so an installed app opened without a connection says so instead of failing (ADR-039).
+// No record, message or result is ever kept on the device.
+const CACHE = "syntegra-offline-v1";
+const OFFLINE = "/app/offline.html";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((c) => c.addAll([OFFLINE, "/app/offline.css", "/app/icons/icon-192.png"]))
+      .then(() => self.skipWaiting()),
+  );
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET" || req.mode !== "navigate") return; // the API and assets: straight to the network
+  event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+});
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {

@@ -463,6 +463,63 @@ async def get_plan(session: AsyncSession, plan_id: uuid.UUID) -> PlanView:
     return v
 
 
+@dataclass(frozen=True, slots=True)
+class LessonNote:
+    """An approved lesson plan as learners and parents see it (ADR-039): what the lesson is
+    about and what to bring or read. The teacher's activities and checks stay with staff."""
+
+    plan_id: uuid.UUID
+    offering_id: uuid.UUID
+    subject: str
+    topic: str
+    outcomes: str | None
+    term_no: int
+    week_no: int
+    objectives: str
+    resources: str | None
+    teacher: str | None
+    approved_at: datetime | None
+
+
+async def published_lessons(
+    session: AsyncSession, offering_ids: list[uuid.UUID], term_id: uuid.UUID
+) -> list[LessonNote]:
+    """The approved plans of these subjects in a term, by week."""
+    if not offering_ids:
+        return []
+    plans = list(
+        (
+            await session.execute(
+                select(LessonPlan)
+                .where(
+                    LessonPlan.offering_id.in_(offering_ids),
+                    LessonPlan.term_id == term_id,
+                    LessonPlan.status == "approved",
+                )
+                .execution_options(**BYPASS)
+            )
+        ).scalars()
+    )
+    views = await _views(session, plans, events=False)
+    notes = [
+        LessonNote(
+            v.id,
+            v.offering_id,
+            v.subject,
+            v.topic,
+            v.outcomes,
+            v.term_no,
+            v.week_no,
+            v.objectives,
+            v.resources,
+            v.author,
+            v.decided_at,
+        )
+        for v in views
+    ]
+    return sorted(notes, key=lambda n: (n.week_no, n.subject, n.topic))
+
+
 # --------------------------------------------------------------------------- lesson plans
 
 

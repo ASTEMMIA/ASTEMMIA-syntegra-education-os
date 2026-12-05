@@ -103,7 +103,7 @@ function ParentSignIn({ tenant }: { tenant: string }) {
   if (!open)
     return (
       <Button kind="secondary" onClick={() => setOpen(true)}>
-        I am a parent or guardian
+        I am a parent, guardian or student
       </Button>
     );
   return (
@@ -114,7 +114,7 @@ function ParentSignIn({ tenant }: { tenant: string }) {
         void (sent ? verify.run() : ask.run());
       }}
     >
-      <h2>Parents and guardians</h2>
+      <h2>Parents, guardians and students</h2>
       {!sent && (
         <div className="row wrap small" role="group" aria-label="Send the code by">
           <label>
@@ -126,13 +126,13 @@ function ParentSignIn({ tenant }: { tenant: string }) {
         </div>
       )}
       {by === "email" ? (
-        <Field label="Your email address" hint="The one you gave your child's school.">
+        <Field label="Your email address" hint="The one you gave the school.">
           {(id) => (
             <input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required readOnly={sent} />
           )}
         </Field>
       ) : (
-        <Field label="Your phone number" hint="The one you gave your child's school, e.g. 0803 123 4567.">
+        <Field label="Your phone number" hint="The one you gave the school, e.g. 0803 123 4567.">
           {(id) => (
             <input id={id} type="tel" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="tel" required readOnly={sent} />
           )}
@@ -141,7 +141,7 @@ function ParentSignIn({ tenant }: { tenant: string }) {
       {sent && (
         <>
           <p className="note-info" role="status">
-            If this {by === "email" ? "address" : "number"} has a parent account, a 6-digit code is on its way. It works once, for 10 minutes.
+            If this {by === "email" ? "address" : "number"} has a parent or student account, a 6-digit code is on its way. It works once, for 10 minutes.
           </p>
           <Field label="6-digit code">
             {(id) => (

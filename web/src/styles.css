@@ -435,3 +435,11 @@ li.panel.emergency { border-left: 4px solid var(--bad); }
 }
 .checks { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; display: grid; gap: 4px; }
 .checks legend { font-weight: 600; padding: 0 4px; }
+
+/* Learner portal and transfer records (ADR-039) */
+.handover { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 4px; }
+.handover p { margin: 4px 0 0; white-space: pre-wrap; }
+.lesson-week { border-top: 1px solid var(--line); padding: 6px 0; }
+.lesson-week > summary { cursor: pointer; font-weight: 600; }
+.lesson-note { margin: 8px 0; }
+.lesson-note p { margin: 2px 0; }

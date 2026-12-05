@@ -39,7 +39,7 @@ from syntegra.core.events import EventEnvelope
 from syntegra.core.ids import global_learner_id
 from syntegra.governance import api as governance
 from syntegra.institutions.models import Institution
-from syntegra.learners import events
+from syntegra.learners import events, record
 from syntegra.learners.models import (
     AdmissionApplication,
     ClassMembership,
@@ -1519,6 +1519,7 @@ class TransferView:
     status: str
     decision_note: str | None
     new_enrolment_id: uuid.UUID | None
+    handover_note: str | None = None
 
 
 async def _tview(session: AsyncSession, t: LearnerTransfer) -> TransferView:
@@ -1552,6 +1553,7 @@ async def _tview(session: AsyncSession, t: LearnerTransfer) -> TransferView:
         t.status,
         t.decision_note,
         t.new_enrolment_id,
+        t.handover_note,
     )
 
 
@@ -1562,8 +1564,10 @@ async def request_transfer(
     *,
     reason: str,
     effective_on: date | None = None,
+    handover_note: str | None = None,
 ) -> TransferView:
-    """The sending school asks another school on the platform to take a learner."""
+    """The sending school asks another school on the platform to take a learner, with a note
+    of what the receiving school should know (ADR-039)."""
     e = await _enrolment(session, enrolment_id)
     if e.status != "active":
         raise Conflict("only an enrolled learner is transferred")
@@ -1584,6 +1588,9 @@ async def request_transfer(
     why = " ".join(reason.split())
     if not why:
         raise ValidationFailed("give the reason (e.g. the family is moving)")
+    note = (handover_note or "").strip() or None
+    if note and len(note) > 2000:
+        raise ValidationFailed("keep the handover note to 2,000 characters")
     open_one = (
         await session.execute(
             select(LearnerTransfer.id)
@@ -1605,6 +1612,7 @@ async def request_transfer(
         year_code=e.year_code,
         effective_on=effective_on or today(),
         reason=why[:255],
+        handover_note=note,
         status="requested",
         requested_by=ctx.user_id,
     )
@@ -1724,6 +1732,8 @@ async def decide_transfer(
     # Both schools' records change together: work at the office above both, for this purpose only.
     shared = await governance.lowest_common_ancestor(session, old.scope_node_id, to.scope_node_id)
     with use_context(replace(ctx, scope_node_id=shared, purpose="learner-transfer")):
+        # The record follows the learner (ADR-039): sealed as the sending school holds it.
+        await record.seal(session, t)
         old.status, old.valid_to, old.active_key = (
             "transferred_out",
             max(old.valid_from, t.effective_on),
@@ -1766,10 +1776,73 @@ async def decide_transfer(
         session.add(new)
         await session.flush()
         await _settle(session, t, status="accepted", note=text, new_enrolment=new.id)
+        await _move_accounts(session, learner, old, to.scope_node_id)
     if class_id:
         await _place(session, new, class_id, on=t.effective_on)
     _publish(session, new, "enrolment", events.ENROLMENT_STARTED, source="transfer")
     return await _tview(session, t)
+
+
+async def _move_accounts(
+    session: AsyncSession, learner: Learner, old: Enrolment, new_scope: uuid.UUID
+) -> None:
+    """Parents' and the learner's own accounts follow the child to the new school (ADR-039). A
+    parent keeps the old school while another of their children is still enrolled there."""
+    from syntegra.iam import api as iam
+    from syntegra.iam.models import AppUser
+
+    people = {learner.person_id: "STU"} | {
+        g.guardian_person_id: "PAR"
+        for g in (
+            await session.execute(
+                select(LearnerGuardian).where(
+                    LearnerGuardian.learner_id == learner.id,
+                    LearnerGuardian.valid_to.is_(None),
+                    LearnerGuardian.parental_responsibility.is_(True),
+                    LearnerGuardian.court_order_flag.is_(False),
+                )
+            )
+        ).scalars()
+    }
+    users = (
+        await session.execute(
+            select(AppUser).where(
+                AppUser.tenant_id == learner.tenant_id, AppUser.person_id.in_(list(people))
+            )
+        )
+    ).scalars()
+    for u in users:
+        role = people[u.person_id]  # type: ignore[index]
+        grants = [g for g in await iam.grants_for(session, u.id) if g.role_code == role]
+        if not any(g.scope_node_id == old.scope_node_id for g in grants):
+            continue
+        if not any(g.scope_node_id == new_scope for g in grants):
+            await iam.grant_role(session, user_id=u.id, role_code=role, scope_node_id=new_scope)
+        if role == "PAR" and await _other_child_at(session, u.person_id, learner.id, old):  # type: ignore[arg-type]
+            continue
+        for g in grants:
+            if g.scope_node_id == old.scope_node_id:
+                await iam.revoke_grant(session, g.grant_id)
+
+
+async def _other_child_at(
+    session: AsyncSession, guardian: uuid.UUID, learner_id: uuid.UUID, old: Enrolment
+) -> bool:
+    row = (
+        await session.execute(
+            select(Enrolment.id)
+            .join(LearnerGuardian, LearnerGuardian.learner_id == Enrolment.learner_id)
+            .where(
+                LearnerGuardian.guardian_person_id == guardian,
+                LearnerGuardian.valid_to.is_(None),
+                Enrolment.learner_id != learner_id,
+                Enrolment.institution_id == old.institution_id,
+                Enrolment.status == "active",
+            )
+            .execution_options(**_bypass())
+        )
+    ).first()
+    return row is not None
 
 
 async def _settle(
@@ -1831,6 +1904,8 @@ class LearnerView:
     history: list[EnrolmentView]
     guardians: list[GuardianView]
     demo: bool = False
+    student_login: str | None = None  # the learner's own account (ADR-039)
+    student_account_allowed: bool = False
 
 
 async def _learner(session: AsyncSession, learner_id: uuid.UUID) -> Learner:
@@ -1909,6 +1984,14 @@ async def get_learner(session: AsyncSession, learner_id: uuid.UUID) -> LearnerVi
                 gp.id in with_accounts,
             )
         )
+    student = (
+        await session.execute(
+            select(AppUser.login).where(
+                AppUser.tenant_id == ln.tenant_id, AppUser.person_id == p.id
+            )
+        )
+    ).scalar_one_or_none()
+    current = next((v for v in views if v.status == "active"), None)
     return LearnerView(
         ln.id,
         ln.learner_number,
@@ -1920,10 +2003,12 @@ async def get_learner(session: AsyncSession, learner_id: uuid.UUID) -> LearnerVi
         p.date_of_birth,
         ln.status,
         ln.first_enrolled_on,
-        next((v for v in views if v.status == "active"), None),
+        current,
         views,
         guardians,
         mdm.is_demo(p.source_system),
+        student,
+        current is not None and year(current.year_code).level in STUDENT_ACCOUNT_LEVELS,
     )
 
 
@@ -2051,6 +2136,84 @@ async def give_guardian_account(
                 "your child's learning and to message the school.\n\n"
                 f"Sign in at {sign_in_url} with this email address; a one-time code is sent to "
                 "you each time.\n"
+            ),
+        )
+    return ParentAccount(user.id, user.login, user.display_name, created)
+
+
+# --------------------------------------------------------------------------- student accounts
+
+# From junior secondary up a learner may have their own account (ADR-039); a younger child's
+# record is followed by their parents.
+STUDENT_ACCOUNT_LEVELS = frozenset({"jss", "sss", "adult"}) | TERTIARY_LEVELS
+
+
+async def give_student_account(
+    session: AsyncSession, learner_id: uuid.UUID, email: str, *, sign_in_url: str
+) -> ParentAccount:
+    """Give a learner in junior secondary or above their own account: the Student role at their
+    school, which shows only their own learning, and sign-in by a code sent to this email."""
+    from email_validator import EmailNotValidError, validate_email
+
+    from syntegra.iam import api as iam
+    from syntegra.iam.models import AppUser
+    from syntegra.platform.email import queue_email
+
+    ln = await _learner(session, learner_id)
+    e = await _active(session, ln.id)
+    if e is None:
+        raise Conflict("the learner is not enrolled anywhere")
+    if year(e.year_code).level not in STUDENT_ACCOUNT_LEVELS:
+        raise ValidationFailed(
+            "learners get their own account from JSS 1; a younger child's parents follow their "
+            "learning with a parent account"
+        )
+    try:
+        address = validate_email(email.strip(), check_deliverability=False).normalized.lower()
+    except EmailNotValidError as exc:
+        raise ValidationFailed(f"the email address is not valid: {exc}") from exc
+    school = (
+        await session.execute(
+            select(Institution)
+            .where(Institution.id == e.institution_id)
+            .execution_options(**_bypass())
+        )
+    ).scalar_one()
+    ctx = current_context()
+    p = await _person(session, ln.person_id)
+    user = (
+        await session.execute(
+            select(AppUser).where(AppUser.tenant_id == ctx.tenant_id, AppUser.person_id == p.id)
+        )
+    ).scalar_one_or_none()
+    created = user is None
+    if user is None:
+        if await iam.user_by_login(session, ctx.tenant_id, address):
+            raise Conflict("that email address already belongs to another account")
+        view = await iam.create_user(
+            session, tenant_id=ctx.tenant_id, login=address, display_name=_full(p)
+        )
+        user = (await session.execute(select(AppUser).where(AppUser.id == view.id))).scalar_one()
+        user.person_id = p.id
+        user.mfa_required = False  # the emailed one-time code is the factor (ADR-030)
+    grants = {(g.role_code, g.scope_node_id) for g in await iam.grants_for(session, user.id)}
+    if ("STU", school.scope_node_id) not in grants:
+        await iam.grant_role(
+            session, user_id=user.id, role_code="STU", scope_node_id=school.scope_node_id
+        )
+    await session.flush()
+    if created:
+        queue_email(
+            session,
+            tenant_id=ctx.tenant_id,
+            purpose="student-account",
+            to=user.login,
+            subject=f"Your student account at {school.name}",
+            body=(
+                f"Dear {user.display_name},\n\n{school.name} has given you an account to see "
+                "your attendance, results, examinations and lessons, and to message your "
+                f"teachers.\n\nSign in at {sign_in_url} with this email address; a one-time "
+                "code is sent to you each time.\n"
             ),
         )
     return ParentAccount(user.id, user.login, user.display_name, created)

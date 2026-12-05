@@ -24,6 +24,7 @@ import { AbsenceRequestsPage, LessonsPage } from "./pages/Absence";
 import { DevPayPage, FeesPage } from "./pages/Fees";
 import { CurriculumOversightPage, LessonPlansPage, SchemesPage } from "./pages/Curriculum";
 import { DaybookPage } from "./pages/Daybook";
+import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
 const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight"];
@@ -40,7 +41,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
   const unread = useUnread();
   const notices = useNotificationCount();
-  const parentOnly = me.grants.length > 0 && me.grants.every((g) => g.role === "PAR");
+  const { familyOnly: parentOnly, parent, student } = family(me.grants);
   const inRecords = !parentOnly && RECORDS.some((p) => (p === "/" ? loc.pathname === "/" : loc.pathname.startsWith(p)));
   const teacher = me.grants.some((g) => g.role === "TCH");
   const school: NavItem[] = [
@@ -88,8 +89,9 @@ function Shell({ children }: { children: React.ReactNode }) {
             </span>
           </span>
           <nav aria-label="Main">
-            {parentOnly && <NavLink to="/children">My children</NavLink>}
-            {parentOnly && <NavLink to="/fees">Fees</NavLink>}
+            {parentOnly && student && <NavLink to="/learning">My learning</NavLink>}
+            {parentOnly && parent && <NavLink to="/children">My children</NavLink>}
+            {parentOnly && parent && <NavLink to="/fees">Fees</NavLink>}
             <NavLink to="/messages">
               Messages
               {unread > 0 && (
@@ -192,11 +194,12 @@ export function App() {
   if (loc.pathname.startsWith("/sso/callback")) return <SsoCallback />;
   if (s.status === "loading") return <Loading what="Signing you in" />;
   if (s.status === "signedout") return <SignIn />;
-  const parentOnly = !!s.me && s.me.grants.length > 0 && s.me.grants.every((g) => g.role === "PAR");
+  const home = s.me ? family(s.me.grants) : null;
+  const landing = !home?.familyOnly ? null : home.parent ? "/children" : "/learning";
   return (
     <Shell>
       <Routes>
-        <Route path="/" element={parentOnly ? <Navigate to="/children" replace /> : <SearchPage />} />
+        <Route path="/" element={landing ? <Navigate to={landing} replace /> : <SearchPage />} />
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/messages/:id" element={<MessagesPage />} />
         <Route path="/moderation" element={<ModerationPage />} />
@@ -219,6 +222,8 @@ export function App() {
         <Route path="/report-cards/:id" element={<ReportCardPage />} />
         <Route path="/transcripts/:id" element={<TranscriptPage />} />
         <Route path="/children" element={<MyChildrenPage />} />
+        <Route path="/learning" element={<MyLearningPage />} />
+        <Route path="/transfer-records/:id" element={<TransferRecordPage />} />
         <Route path="/fees" element={<FeesPage />} />
         <Route path="/pay/dev/:ref" element={<DevPayPage />} />
         <Route path="/documents/:id" element={<DocumentPage />} />

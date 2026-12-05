@@ -4,6 +4,7 @@
  * transcript, and what parents see.
  */
 import { ChildExams } from "./ExternalExams";
+import { InstallApp, LessonNotes, TransferRecords } from "./Portal";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api";
@@ -967,7 +968,9 @@ export function MyChildrenPage() {
   if (d.error) return <ErrorNote error={d.error} />;
   return (
     <div className="page">
-      <PageHead title="My children" />
+      <PageHead title="My children">
+        <InstallApp />
+      </PageHead>
       {!d.data!.items.length && <Empty title="No children linked to your account" />}
       <div className="panels">
         {d.data!.items.map((c) => (
@@ -991,6 +994,8 @@ export function MyChildrenPage() {
               onChange={req.reload}
             />
             <ChildExams learnerId={c.learner_id} name={c.name.split(" ")[0]!} />
+            <LessonNotes learnerId={c.learner_id} name={c.name.split(" ")[0]!} />
+            <TransferRecords learnerId={c.learner_id} />
             <h3 className="small">Report cards</h3>
             {!c.report_cards.length && <p className="small muted">None published yet.</p>}
             <ul className="plain">
