@@ -42,6 +42,22 @@ interface Lesson {
   closed_reason: string | null;
   marks: LessonMark[];
   counts: Record<Mark, number>;
+  topic_id: string | null;
+  topic: string | null;
+  cover_reason: string | null;
+  assigned: boolean;
+  week_now: number | null;
+  scheme: SchemeTopic[];
+}
+
+export interface SchemeTopic {
+  id: string;
+  entry_id: string;
+  term_no: number;
+  week_no: number;
+  position: number;
+  title: string;
+  outcomes: string | null;
 }
 
 export const PERIODS = Array.from({ length: 12 }, (_, i) => i + 1);
@@ -118,9 +134,15 @@ function LessonSheet({ offeringId, on, period, amend, onSaved }: { offeringId: s
   const r = useLoad(() => api<Lesson>(`/v1/offerings/${offeringId}/lesson-register`, { query: { on, period } }), [offeringId, on, period]);
   const [marks, setMarks] = useState<Marks>({});
   const [why, setWhy] = useState("");
+  const [topic, setTopic] = useState("");
+  const [cover, setCover] = useState("");
   const [saved, setSaved] = useState(false);
   useEffect(() => {
-    if (r.data) setMarks(Object.fromEntries(r.data.marks.map((m) => [m.learner_id, initialMark(m)])));
+    if (r.data) {
+      setMarks(Object.fromEntries(r.data.marks.map((m) => [m.learner_id, initialMark(m)])));
+      setTopic(r.data.topic_id ?? "");
+      setCover(r.data.cover_reason ?? "");
+    }
   }, [r.data]);
   const save = useAction(
     () =>
@@ -131,6 +153,8 @@ function LessonSheet({ offeringId, on, period, amend, onSaved }: { offeringId: s
           period,
           marks: Object.entries(marks).map(([learner_id, m]) => ({ learner_id, status: m.status, reason: m.reason || null })),
           amend_reason: why || null,
+          topic_id: topic || null,
+          cover_reason: cover.trim() || null,
         },
       }),
     () => {
@@ -161,6 +185,25 @@ function LessonSheet({ offeringId, on, period, amend, onSaved }: { offeringId: s
       <p className="small muted" role="status">
         {counts.present} present · {counts.late} late · {counts.absent} absent · {counts.excused} excused, of {x.marks.length}
       </p>
+      {x.scheme.length > 0 && (
+        <Field label="Topic taught" hint={x.week_now ? `Week ${x.week_now} of the term. From the scheme of work.` : "From the scheme of work."}>
+          {(id) => (
+            <select id={id} value={topic} onChange={(e) => setTopic(e.target.value)}>
+              <option value="">Choose the topic</option>
+              {x.scheme.map((t) => (
+                <option key={t.id} value={t.id}>
+                  Week {t.week_no}: {t.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      {!x.assigned && (
+        <Field label="Why are you taking this lesson?" hint="You are not this subject's teacher. The head sees the reason.">
+          {(id) => <input id={id} value={cover} onChange={(e) => setCover(e.target.value)} maxLength={200} />}
+        </Field>
+      )}
       <MarkRows
         rows={x.marks.map((m) => ({
           ...m,

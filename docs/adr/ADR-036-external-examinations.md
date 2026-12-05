@@ -73,4 +73,5 @@ allows `results:approve`. Parents see only their own children (`may_view_learner
 ## Consequences
 * Another country or body is a catalogue entry, with a grading scheme if it needs a new one.
 * The learner's record now carries external results next to the school's own report cards,
-  ready for transcripts and the transfer record (ADR-037).
+  ready for transcripts and the transfer record (ADR-039).
+* Each entered subject is checked against what the learner was taught (ADR-037).

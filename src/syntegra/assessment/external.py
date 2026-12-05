@@ -46,7 +46,7 @@ from syntegra.assessment.models import (
 )
 from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
-from syntegra.core.errors import Conflict, NotFound, ValidationFailed
+from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.institutions.bodies import CURRENT, body_spec
 from syntegra.institutions.body_rules import (
     GRADINGS,
@@ -418,6 +418,7 @@ async def close_entries(session: AsyncSession, series_id: uuid.UUID) -> SeriesVi
 class SubjectIn:
     code: str | None = None
     name: str | None = None
+    untaught_reason: str | None = None  # ADR-037: the head's reason for entering an untaught one
 
 
 @dataclass(frozen=True, slots=True)
@@ -427,6 +428,8 @@ class SubjectResult:
     grade: str | None
     score: Decimal | None
     standing: str | None  # credit, pass, fail, scored; None until released
+    taught: bool | None = None  # ADR-037: None when the school has no such subject
+    untaught_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -519,6 +522,8 @@ async def _entry_views(
                 x.grade if released else None,
                 x.score if released else None,
                 grading.standing(x.grade, x.score) if released and grading else None,
+                True if x.offering_id else (False if x.untaught_reason else None),
+                x.untaught_reason,
             )
             for x in subjects[e.id]
         ]
@@ -583,8 +588,13 @@ async def enter_candidate(
     subjects: list[SubjectIn],
     *,
     candidate_number: str | None = None,
+    may_override: bool = False,
 ) -> EntryView:
-    """Enter a learner, or change their subjects, while the series is open."""
+    """Enter a learner, or change their subjects, while the series is open.
+
+    Every subject the school itself teaches must have been taught to the learner here (ADR-037):
+    in one of their classes, or as an elective they registered for. Otherwise only someone with
+    curriculum oversight (``may_override``) may enter it, giving the reason."""
     s = await _series(session, series_id)
     if s.status != "open":
         raise Conflict("entries for this series are closed")
@@ -599,6 +609,12 @@ async def enter_candidate(
             f"{exam.name} is for learners in {' or '.join(exam.years)}, not {enrolment.year_code}"
         )
     chosen = _subjects(exam, subjects)
+    reasons = {
+        c: (x.untaught_reason or "").strip()
+        for (c, _n), x in zip(chosen, subjects, strict=True)
+        if (x.untaught_reason or "").strip()
+    }
+    links = await _curriculum_links(session, s, enrolment, chosen, reasons, may_override)
     entry = (
         await session.execute(
             select(ExamEntry).where(ExamEntry.series_id == s.id, ExamEntry.learner_id == learner_id)
@@ -655,19 +671,121 @@ async def enter_candidate(
     for code, row in have.items():
         if code not in {c for c, _ in chosen}:
             await session.delete(row)
+    by = current_context().user_id
     for code, name in chosen:
-        if code not in have:
-            session.add(
-                ExamEntrySubject(
-                    tenant_id=s.tenant_id,
-                    scope_node_id=s.scope_node_id,
-                    entry_id=entry.id,
-                    subject_code=code,
-                    subject_name=name,
-                )
+        found = have.get(code)
+        if found is None:
+            row = ExamEntrySubject(
+                tenant_id=s.tenant_id,
+                scope_node_id=s.scope_node_id,
+                entry_id=entry.id,
+                subject_code=code,
+                subject_name=name,
             )
+            session.add(row)
+        else:
+            row = found
+        offering_id, reason = links[code]
+        if reason != row.untaught_reason:
+            row.untaught_by = by if reason else None
+        row.offering_id, row.untaught_reason = offering_id, reason
     await session.flush()
     return (await _entry_views(session, s, exam, [entry]))[0]
+
+
+FILLER = frozenset({"general", "and", "the", "of", "language", "studies"})
+
+
+def _words(name: str) -> frozenset[str]:
+    text = re.sub(r"[^a-z0-9 ]+", " ", name.lower().replace("&", " and "))
+    return frozenset(w for w in text.split() if w not in FILLER)
+
+
+def same_subject(code: str, name: str, other_code: str, other_name: str) -> bool:
+    """Whether an examination's subject is the school's subject: the same code, or the same
+    name once words such as "General" and "Language" are set aside ("General Mathematics" is
+    "Mathematics"; "Further Mathematics" is not)."""
+    if code.strip().upper() == other_code.strip().upper():
+        return True
+    words = _words(name)
+    return bool(words) and words == _words(other_name)
+
+
+async def _curriculum_links(
+    session: AsyncSession,
+    s: ExamSeries,
+    enrolment: Enrolment,
+    chosen: list[tuple[str, str]],
+    reasons: dict[str, str],
+    may_override: bool,
+) -> dict[str, tuple[uuid.UUID | None, str | None]]:
+    """For each subject: (the offering that taught it, or the head's reason it was not taught).
+
+    Subjects the school does not have at all (aptitude papers, a General Paper) are not checked.
+    """
+    from syntegra.academic.models import Offering, Subject
+    from syntegra.learners.models import ClassMembership, SubjectRegistration
+
+    classes = select(ClassMembership.class_group_id).where(
+        ClassMembership.enrolment_id == enrolment.id
+    )
+    core = (
+        select(Offering.id, Subject.code, Subject.name)
+        .join(Subject, Subject.id == Offering.subject_id)
+        .where(
+            Offering.class_group_id.in_(classes),
+            Offering.kind == "core",
+            Offering.active.is_(True),
+        )
+    )
+    registered = (
+        select(Offering.id, Subject.code, Subject.name)
+        .join(Subject, Subject.id == Offering.subject_id)
+        .join(SubjectRegistration, SubjectRegistration.offering_id == Offering.id)
+        .where(
+            SubjectRegistration.enrolment_id == enrolment.id,
+            SubjectRegistration.status == "registered",
+        )
+    )
+    taught = [
+        *(await session.execute(core.execution_options(**BYPASS))).all(),
+        *(await session.execute(registered.execution_options(**BYPASS))).all(),
+    ]
+    school = (
+        await session.execute(
+            select(Subject.code, Subject.name)
+            .where(
+                Subject.tenant_id == s.tenant_id,
+                Subject.institution_key.in_((str(s.institution_id), "state")),
+            )
+            .execution_options(**BYPASS)
+        )
+    ).all()
+    out: dict[str, tuple[uuid.UUID | None, str | None]] = {}
+    missing: list[str] = []
+    for code, name in chosen:
+        hit = next((o for o, c, n in taught if same_subject(code, name, c, n)), None)
+        if hit is not None or not any(same_subject(code, name, c, n) for c, n in school):
+            out[code] = (hit, None)
+            continue
+        reason = reasons.get(code)
+        if reason is None:
+            missing.append(name)
+            continue
+        if not may_override:
+            raise Forbidden(
+                "only the head can enter a subject the learner was not taught here",
+                next_action="Ask the head to enter it, with the reason.",
+            )
+        if len(reason) < 5:
+            raise ValidationFailed(f"say why {name} was not taught here (at least 5 characters)")
+        out[code] = (None, reason[:200])
+    if missing:
+        raise ValidationFailed(
+            f"the learner was not taught {', '.join(missing)} here",
+            next_action="Enter the subjects they took, or the head adds these with a reason.",
+        )
+    return out
 
 
 async def withdraw_entry(session: AsyncSession, entry_id: uuid.UUID) -> EntryView:

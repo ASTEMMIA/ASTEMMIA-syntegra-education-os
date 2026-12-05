@@ -152,6 +152,10 @@ class LessonRegister(Base, TenantScoped):
     period_no: Mapped[int] = mapped_column(nullable=False)
     taken_by: Mapped[uuid.UUID | None]
     taken_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    # ADR-037: the topic of the scheme of work taught, and why someone other than the subject's
+    # teacher took the lesson (cover). Empty on registers taken before ADR-037.
+    topic_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.scheme_topic.id"))
+    cover_reason: Mapped[str | None] = mapped_column(String(200))
 
 
 class LessonMark(Base, TenantScoped):

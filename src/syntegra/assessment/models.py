@@ -271,6 +271,11 @@ class ExamEntrySubject(Base, TenantScoped):
     subject_name: Mapped[str] = mapped_column(String(120), nullable=False)
     grade: Mapped[str | None] = mapped_column(String(12))
     score: Mapped[Decimal | None] = mapped_column(Numeric(7, 2))
+    # ADR-037: the subject as taught to the candidate at the school, or why the head entered them
+    # for a subject the school does not teach them.
+    offering_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.offering.id"))
+    untaught_reason: Mapped[str | None] = mapped_column(String(200))
+    untaught_by: Mapped[uuid.UUID | None]
 
 
 class ExamResultImport(Base, Evidential):

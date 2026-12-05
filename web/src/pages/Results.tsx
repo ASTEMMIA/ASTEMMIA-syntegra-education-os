@@ -308,7 +308,7 @@ interface SheetSummary {
   teachers: string[];
 }
 
-function useTerm() {
+export function useTerm() {
   const acad = useAcademicSession();
   const [term, setTerm] = useState("");
   const parts: Period[] = acad.session?.parts ?? [];
@@ -318,7 +318,7 @@ function useTerm() {
   return { acad, parts, term, setTerm };
 }
 
-function TermPicker({ parts, term, setTerm }: { parts: Period[]; term: string; setTerm: (t: string) => void }) {
+export function TermPicker({ parts, term, setTerm }: { parts: Period[]; term: string; setTerm: (t: string) => void }) {
   return (
     <Field label="Term">
       {(id) => (

@@ -152,6 +152,17 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "External examinations — series, candidate entries and results",
             T.CONFIDENTIAL,
         ),
+        # Curriculum delivery (ADR-037)
+        PermissionDef("scheme:manage", "Scheme of work — topics by term and week", T.INTERNAL),
+        PermissionDef(
+            "lesson_plan:write", "Lesson plans — write and submit for own subjects", T.INTERNAL
+        ),
+        PermissionDef("lesson_plan:approve", "Lesson plans — approve or return", T.INTERNAL),
+        PermissionDef(
+            "curriculum:oversee",
+            "Curriculum oversight — coverage, findings, term sign-off, untaught exam subjects",
+            T.CONFIDENTIAL,
+        ),
         PermissionDef("assessment:configure", "Assessment — set the parts and grading", T.INTERNAL),
         PermissionDef("transcript:issue", "Transcripts — issue", T.CONFIDENTIAL),
         # Government Monitoring Dashboard (ADR-031): counts only, no personal details
@@ -216,6 +227,8 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "monitoring:view": Cell.YES,
     },
     "STA": {
+        "scheme:manage": Cell.YES,
+        "curriculum:oversee": Cell.YES,
         "assessment:configure": Cell.YES,
         "monitoring:view": Cell.YES,
         "message:oversee": Cell.YES,
@@ -245,7 +258,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "audit:view": Cell.YES,
     },
     "CAPT": {"document:capture": Cell.YES},
-    "CURA": {"assessment:configure": Cell.YES},
+    "CURA": {"assessment:configure": Cell.YES, "scheme:manage": Cell.YES},
     "REC": {
         "document:view_internal": Cell.YES,
         "document:view_confidential": Cell.YES,
@@ -271,6 +284,9 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "document:view_restricted": Cell.YES,  # HR casework
     },
     "IADM": {
+        "scheme:manage": Cell.YES,
+        "lesson_plan:approve": Cell.YES,
+        "curriculum:oversee": Cell.YES,
         "attendance:amend": Cell.YES,
         "staff_attendance:record": Cell.YES,
         "results:approve": Cell.YES,
@@ -302,6 +318,9 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "records:admin": Cell.YES,
     },
     "HEAD": {
+        "lesson_plan:write": Cell.YES,
+        "lesson_plan:approve": Cell.YES,
+        "curriculum:oversee": Cell.YES,
         "attendance:amend": Cell.YES,
         "staff_attendance:record": Cell.YES,
         "results:approve": Cell.YES,
@@ -330,6 +349,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
     },
     # Inspectors observe lessons (§29) and may appraise where the state assigns them.
     "INSP": {
+        "curriculum:oversee": Cell.YES,
         "monitoring:view": Cell.YES,
         "appraisal:view": Cell.YES,
         "appraisal:conduct": Cell.YES,
@@ -348,7 +368,11 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "document:view_confidential": Cell.YES,
         "document:capture": Cell.YES,
     },
-    "TCH": {"person:view": Cell.OWN, "document:view_internal": Cell.YES},
+    "TCH": {
+        "person:view": Cell.OWN,
+        "document:view_internal": Cell.YES,
+        "lesson_plan:write": Cell.YES,
+    },
     "DPO": {  # subject access requests (§8.4)
         "message:oversee": Cell.YES,
         "message:oversee_protected": Cell.YES,

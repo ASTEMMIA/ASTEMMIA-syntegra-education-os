@@ -90,6 +90,7 @@ await as("teacher@central.example", async (p) => {
   await p.getByLabel("Period").selectOption("2");
   await p.getByRole("heading", { name: /Mathematics · Primary 4A · Period 2/ }).waitFor();
   await p.getByText("at registration").first().waitFor(); // the morning register was taken
+  await p.getByLabel("Topic taught").selectOption({ index: 1 }); // from the scheme of work (ADR-037)
   await p.getByRole("button", { name: "Mark everyone present" }).click();
   const ibe = p.getByRole("radiogroup", { name: /Ibe, Uchenna/ });
   await ibe.getByRole("radio", { name: "Absent" }).click();

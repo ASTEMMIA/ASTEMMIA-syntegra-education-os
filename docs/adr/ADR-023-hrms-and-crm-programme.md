@@ -1,6 +1,8 @@
 # ADR-023: Full HRMS and CRM for the education platform: scope and phases
 
 **Status:** Accepted 2026-11-22 (the programme). Each phase gets its own ADR as it is built.
+W1 (lesson planning): schemes of work and lesson plans approved by the head are built in ADR-037;
+publishing lesson notes to students and the lesson library are open.
 
 ## Context
 The platform must manage educational staff in full depth: every teacher and non-teaching staff member in

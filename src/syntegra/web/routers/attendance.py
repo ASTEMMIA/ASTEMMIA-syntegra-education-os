@@ -214,6 +214,8 @@ class LessonBody(Model):
     period: int = Field(ge=1, le=12)
     marks: list[MarkBody] = Field(min_length=1, max_length=300)
     amend_reason: str | None = Field(default=None, max_length=200)
+    topic_id: uuid.UUID | None = None  # ADR-037: the topic of the scheme of work taught
+    cover_reason: str | None = Field(default=None, max_length=200)
 
 
 @router.put(
@@ -229,6 +231,8 @@ async def take_lesson(offering_id: uuid.UUID, body: LessonBody, uow: UowDep) -> 
         [att.MarkIn(m.learner_id, m.status, m.reason) for m in body.marks],
         may_amend=amend,
         amend_reason=body.amend_reason,
+        topic_id=body.topic_id,
+        cover_reason=body.cover_reason,
     )
     return JSONResponse(dump(v))
 

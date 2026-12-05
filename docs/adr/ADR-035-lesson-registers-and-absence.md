@@ -5,6 +5,9 @@
 requests and "My children" absence screens. Closes the items ADR-032 left open (lesson-by-lesson
 registers, SMS alerts to parents for absence) and the absence alerts ADR-034 named.
 
+Since ADR-037 a register names the topic taught (where the subject has a scheme of work) and
+whoever is not the subject's teacher gives the reason for taking the lesson.
+
 **Open:**
 * whether alerts should also go for lateness, and from what time (the State to say);
 * the wording of the alert text and the school's telephone number in it (needs the institution

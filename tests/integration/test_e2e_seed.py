@@ -67,6 +67,29 @@ async def test_seed_for_browser_run(sm, world, engine):
             o.id for o in await acad.class_offerings(s, a.p4a.id) if o.subject.code == "MTH"
         )
         await acad.assign_teacher(s, maths, a.t1.id)
+    # The State's curriculum authority, and a scheme of work for Primary 4 Mathematics in every
+    # term, for the curriculum walk-through (ADR-037). Lesson registers then name a topic.
+    from sqlalchemy import select
+
+    from syntegra.academic import scheme
+    from syntegra.academic.models import Offering
+
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        cura = await _user(s, a, "curriculum@abia.example", "CURA", root)
+    async with sm() as s, s.begin(), as_(a, cura, root):
+        o = (await s.execute(select(Offering).where(Offering.id == maths))).scalar_one()
+        entry = await scheme.entry_for_offering(s, o)
+        assert entry is not None
+        for term in (1, 2, 3):
+            for week, title in (
+                (1, "Whole numbers to 10,000"),
+                (3, "Addition and subtraction"),
+                (5, "Multiplication"),
+                (7, "Fractions"),
+                (9, "Measurement of length"),
+                (11, "Money"),
+            ):
+                await scheme.add_topic(s, entry.id, term, week, f"{title} ({term})")
     # Two pupils in Primary 4A from the start of term, so registers for past days have them.
     from datetime import date as day
 

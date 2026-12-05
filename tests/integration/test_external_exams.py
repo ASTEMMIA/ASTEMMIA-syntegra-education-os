@@ -4,15 +4,16 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from syntegra.academic import api as acad
 from syntegra.assessment import external as ext
 from syntegra.assessment.models import ExamResultImport
-from syntegra.core.errors import Conflict, NotFound, ValidationFailed
+from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.institutions import bodies as eb
 from syntegra.institutions.body_rules import load_catalogue
 from syntegra.learners import api as lrn
+from syntegra.learners.models import SubjectRegistration
 from syntegra.notifications.models import Notification
 from syntegra.platform.exam_exchange import DevExchange, NoExchange
 from tests.integration.test_learners import _setup, _user, pupil
@@ -56,7 +57,7 @@ async def _secondary(sm, world, *, kids=3):
     async with sm() as s, s.begin(), as_(a, a.sec_head, a.sec_scope):
         a.ss3 = await acad.create_class(s, a.sec.id, acad.ClassIn(a.s1.id, "SSS3", "A"))
         a.ss2 = await acad.create_class(s, a.sec.id, acad.ClassIn(a.s1.id, "SSS2", "A"))
-        a.kids = []
+        a.kids, enrolments = [], []
         names = [("Amaka", "Obi"), ("Bayo", "Adeyemi"), ("Chinedu", "Okafor"), ("Dami", "Bello")]
         for i, (given, family) in enumerate(names[:kids]):
             e = await lrn.register_direct(
@@ -73,6 +74,8 @@ async def _secondary(sm, world, *, kids=3):
                 lrn.EnrolIn(a.s1.id, "SSS3", class_id=a.ss3.id, starts_on=date(2026, 9, 14)),
             )
             a.kids.append(e.learner_id)
+            enrolments.append(e.id)
+        await teach_all(s, a, a.ss3.id, enrolments)
         e = await lrn.register_direct(
             s,
             CRYPTO,
@@ -97,6 +100,27 @@ async def _secondary(sm, world, *, kids=3):
         )
         a.elsewhere = e.learner_id  # at the primary school
     return a
+
+
+async def teach_all(s, a, class_id, enrolment_ids):
+    """Every school subject is taught to the class, and its learners take every elective
+    (ADR-037: exam entries are checked against what was taught)."""
+    have = {o.subject.id for o in await acad.class_offerings(s, class_id)}
+    for x in await acad.subjects(s, a.sec.id):
+        if x.id not in have:
+            await acad.add_class_subject(s, class_id, x.id, kind="elective")
+    for o in await acad.class_offerings(s, class_id):
+        if o.kind != "core":
+            for eid in enrolment_ids:
+                s.add(
+                    SubjectRegistration(
+                        tenant_id=a.tenant.id,
+                        scope_node_id=a.sec_scope,
+                        enrolment_id=eid,
+                        offering_id=o.id,
+                    )
+                )
+    await s.flush()
 
 
 def at_sec(a):
@@ -421,6 +445,74 @@ async def test_a_centre_number_that_is_not_all_digits(sm, world):
         assert entry.summary == "2 credits and 2 passes in 2 subjects"
 
 
+def test_subject_names_match():
+    assert ext.same_subject("MTH", "General Mathematics", "MTH", "Maths")
+    assert ext.same_subject("MATH", "General Mathematics", "MTH", "Mathematics")
+    assert ext.same_subject("ENGL", "English Language", "ENG", "English")
+    assert ext.same_subject("CRS", "Christian Religious Studies", "CRK", "Christian Religious")
+    assert not ext.same_subject("FMTH", "Further Mathematics", "MTH", "Mathematics")
+    assert not ext.same_subject("GP", "General", "GS", "General Studies")
+
+
+async def test_entries_follow_what_was_taught(sm, world):
+    """A subject the school teaches is entered only if the learner was taught it here, unless
+    the head gives the reason (ADR-037); the head sees those entries on the oversight."""
+    from syntegra.academic.models import Offering, Subject
+    from syntegra.curriculum import api as cur
+    from syntegra.learners.models import Enrolment
+
+    a = await _secondary(sm, world, kids=2)
+    async with sm() as s, s.begin(), at_sec(a):
+        enrol = (
+            await s.execute(select(Enrolment.id).where(Enrolment.learner_id == a.kids[1]))
+        ).scalar_one()
+        bio = (
+            await s.execute(
+                select(Offering.id)
+                .join(Subject, Subject.id == Offering.subject_id)
+                .where(Offering.class_group_id == a.ss3.id, Subject.name == "Biology")
+            )
+        ).scalar_one()
+        await s.execute(
+            update(SubjectRegistration)
+            .where(
+                SubjectRegistration.enrolment_id == enrol,
+                SubjectRegistration.offering_id == bio,
+            )
+            .values(status="dropped")
+        )
+    reason = "Took Biology at his previous school to SS2"
+    async with sm() as s, s.begin(), at_sec(a):
+        sv = await ext.create_series(
+            s, ext.SeriesIn(a.sec.id, "WAEC", "WASSCE-SC", 2027, "May/June", CLOSE)
+        )
+        first = await ext.enter_candidate(s, sv.id, a.kids[0], subj(*WASSCE))
+        assert {x.code: x.taught for x in first.subjects}["BIO"] is True
+        with pytest.raises(ValidationFailed, match="was not taught Biology here"):
+            await ext.enter_candidate(s, sv.id, a.kids[1], subj(*WASSCE))
+        with_reason = [ext.SubjectIn(c, None, reason if c == "BIO" else None) for c in WASSCE]
+        with pytest.raises(Forbidden, match="only the head"):
+            await ext.enter_candidate(s, sv.id, a.kids[1], with_reason)
+        short = [ext.SubjectIn(c, None, "SS2" if c == "BIO" else None) for c in WASSCE]
+        with pytest.raises(ValidationFailed, match="at least 5"):
+            await ext.enter_candidate(s, sv.id, a.kids[1], short, may_override=True)
+        second = await ext.enter_candidate(s, sv.id, a.kids[1], with_reason, may_override=True)
+        line = {x.code: x for x in second.subjects}["BIO"]
+        assert (line.taught, line.untaught_reason) == (False, reason)
+        # Entering it again keeps the reason, and who gave it.
+        await ext.enter_candidate(s, sv.id, a.kids[1], with_reason, may_override=True)
+        term = (await acad.get_session(s, a.s1.id)).parts[0]
+        view = await cur.oversight(s, a.sec.id, term.id, date(2026, 11, 20))
+        [u] = view.untaught_exams
+        assert (u.subject, u.reason, u.by, u.exam) == (
+            "Biology",
+            reason,
+            "head@comprehensive.example",
+            "WASSCE-SC May/June 2027",
+        )
+        assert u.learner_name.startswith("Adeyemi")
+
+
 async def test_http(client, sm, world):
     a = await _secondary(sm, world, kids=1)
 
@@ -451,6 +543,8 @@ async def test_http(client, sm, world):
     r = await client.get("/v1/exam-series", params={"institution_id": str(a.sec.id)}, headers=head)
     assert [x["id"] for x in r.json()] == [sid]
     entry = {"learner_id": str(a.kids[0]), "subjects": [{"code": c} for c in WASSCE]}
+    # A reason for an untaught subject needs curriculum oversight; this one was taught anyway.
+    entry["subjects"][2]["untaught_reason"] = "Taught elsewhere"
     r = await client.put(f"/v1/exam-series/{sid}/entries", json=entry, headers=head)
     assert r.status_code == 200 and r.json()["candidate_number"] == "4123456001"
     eid = r.json()["id"]

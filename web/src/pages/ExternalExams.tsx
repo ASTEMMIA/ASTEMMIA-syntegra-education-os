@@ -58,6 +58,8 @@ export interface SubjectResult {
   grade: string | null;
   score: string | null;
   standing: string | null;
+  taught?: boolean | null; // ADR-037: null when the school has no such subject
+  untaught_reason?: string | null;
 }
 
 interface Entry {
@@ -424,6 +426,7 @@ function Candidates({ series, entries, onChange }: { series: Series; entries: En
                   {e.subjects.map((x) => (
                     <li key={x.code}>
                       {x.name}: <strong>{resultText(x, e.result_status)}</strong>
+                      {x.taught === false && <span className="muted"> (not taught here: {x.untaught_reason})</span>}
                     </li>
                   ))}
                 </ul>
@@ -465,8 +468,11 @@ function EnterCandidates({ series, entered, onDone }: { series: Series; entered:
   const [picked, setPicked] = useState<string[]>([]);
   const [number, setNumber] = useState("");
   const [done, setDone] = useState<string | null>(null);
+  const [untaught, setUntaught] = useState("");
+  const overseer = s.can("curriculum:oversee");
   const already = useMemo(() => new Set(entered.filter((e) => e.status === "entered").map((e) => e.learner_id)), [entered]);
-  const subjects = listed ? codes.map((code) => ({ code })) : subjectsFromText(names).map((name) => ({ name }));
+  const reason = untaught.trim() || null;
+  const subjects = (listed ? codes.map((code) => ({ code })) : subjectsFromText(names).map((name) => ({ name }))).map((x) => (reason ? { ...x, untaught_reason: reason } : x));
   const individual = series.entry === "individual";
   const enter = useAction(
     async () => {
@@ -554,6 +560,11 @@ function EnterCandidates({ series, entered, onDone }: { series: Series; entered:
       ) : (
         <Field label="Subjects" hint="One per line, as the body names them">
           {(id) => <textarea id={id} rows={3} value={names} onChange={(e) => setNames(e.target.value)} />}
+        </Field>
+      )}
+      {overseer && (
+        <Field label="Why were some subjects not taught here?" hint="Only if the school did not teach the learner a subject being entered. Kept with the entry and shown on curriculum oversight.">
+          {(id) => <input id={id} value={untaught} onChange={(e) => setUntaught(e.target.value)} maxLength={200} />}
         </Field>
       )}
       <ErrorNote error={enter.error} />

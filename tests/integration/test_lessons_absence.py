@@ -289,7 +289,12 @@ async def test_requested_absences_on_lessons(sm, world, friday):  # noqa: F811
         await absence.decide(s, r.id, True, None, any_class=True, staff_ids=[])
         [c] = (await s.execute(select(LessonCorrection))).scalars().all()
         assert (c.old_status, c.new_status) == ("absent", "excused")
-        v = await lessons.take_lesson(s, mth, FRI, 4, marks(k, "absent", "present"))
+        with pytest.raises(ValidationFailed, match="not this subject's teacher"):
+            await lessons.take_lesson(s, mth, FRI, 4, marks(k, "absent", "present"))
+        v = await lessons.take_lesson(
+            s, mth, FRI, 4, marks(k, "absent", "present"), cover_reason="Ada is on a course"
+        )
+        assert v.cover_reason == "Ada is on a course" and not v.assigned
         assert (v.marks[0].status, v.marks[0].request) == ("excused", "Bereavement (approved)")
 
 

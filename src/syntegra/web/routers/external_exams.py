@@ -78,6 +78,7 @@ async def get_series(series_id: uuid.UUID, uow: UowDep) -> JSONResponse:
 class SubjectBody(Model):
     code: str | None = Field(default=None, max_length=16)
     name: str | None = Field(default=None, max_length=120)
+    untaught_reason: str | None = Field(default=None, max_length=200)  # the head only (ADR-037)
 
 
 class EntryBody(Model):
@@ -92,12 +93,17 @@ class EntryBody(Model):
 )
 async def enter_candidate(series_id: uuid.UUID, body: EntryBody, uow: UowDep) -> JSONResponse:
     await uow.require(MANAGE)
+    override = False
+    if any(x.untaught_reason for x in body.subjects):
+        await uow.require("curriculum:oversee")
+        override = True
     v = await ext.enter_candidate(
         uow.session,
         series_id,
         body.learner_id,
-        [ext.SubjectIn(x.code, x.name) for x in body.subjects],
+        [ext.SubjectIn(x.code, x.name, x.untaught_reason) for x in body.subjects],
         candidate_number=body.candidate_number,
+        may_override=override,
     )
     return JSONResponse(dump(v))
 

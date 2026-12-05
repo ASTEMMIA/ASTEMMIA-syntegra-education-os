@@ -602,6 +602,23 @@ CREATE TABLE acad.teacher_registration (
 
 CREATE INDEX ix_teacher_registration_tenant_id_staff_id ON acad.teacher_registration (tenant_id, staff_id);
 
+CREATE TABLE acad.term_review (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	term_id BINARY(16) NOT NULL, 
+	statement VARCHAR(1000) NOT NULL, 
+	findings INTEGER NOT NULL, 
+	snapshot TEXT NOT NULL, 
+	by_user BINARY(16), 
+	at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_term_review PRIMARY KEY (id), 
+	CONSTRAINT fk_term_review_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_term_review_term_id_academic_period FOREIGN KEY(term_id) REFERENCES acad.academic_period (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_term_review_tenant_id_institution_id_term_id ON acad.term_review (tenant_id, institution_id, term_id);
+
 CREATE TABLE acad.transcript_issue (
 	learner_id BINARY(16) NOT NULL, 
 	reference VARCHAR(24) NOT NULL, 
@@ -1041,12 +1058,41 @@ CREATE TABLE acad.report_card (
 
 CREATE INDEX ix_report_card_tenant_id_class_group_id_term_id ON acad.report_card (tenant_id, class_group_id, term_id);
 
+CREATE TABLE acad.scheme_topic (
+	entry_id BINARY(16) NOT NULL, 
+	term_no INTEGER NOT NULL, 
+	week_no INTEGER NOT NULL, 
+	position INTEGER NOT NULL, 
+	title VARCHAR(200) NOT NULL, 
+	outcomes VARCHAR(1000), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_scheme_topic PRIMARY KEY (id), 
+	CONSTRAINT uq_scheme_topic_tenant_id_entry_id_term_no_week_no_position UNIQUE (tenant_id, entry_id, term_no, week_no, position), 
+	CONSTRAINT ck_scheme_topic_term_no CHECK (term_no BETWEEN 1 AND 3), 
+	CONSTRAINT ck_scheme_topic_week_no CHECK (week_no BETWEEN 1 AND 16), 
+	CONSTRAINT fk_scheme_topic_entry_id_curriculum_entry FOREIGN KEY(entry_id) REFERENCES acad.curriculum_entry (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_scheme_topic_tenant_id_entry_id_term_no ON acad.scheme_topic (tenant_id, entry_id, term_no);
+
 CREATE TABLE acad.exam_entry_subject (
 	entry_id BINARY(16) NOT NULL, 
 	subject_code VARCHAR(16) NOT NULL, 
 	subject_name VARCHAR(120) NOT NULL, 
 	grade VARCHAR(12), 
 	score NUMERIC(7, 2), 
+	offering_id BINARY(16), 
+	untaught_reason VARCHAR(200), 
+	untaught_by BINARY(16), 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 
@@ -1059,7 +1105,8 @@ CREATE TABLE acad.exam_entry_subject (
 	id BINARY(16) NOT NULL, 
 	CONSTRAINT pk_exam_entry_subject PRIMARY KEY (id), 
 	CONSTRAINT uq_exam_entry_subject_tenant_id_entry_id_subject_code UNIQUE (tenant_id, entry_id, subject_code), 
-	CONSTRAINT fk_exam_entry_subject_entry_id_exam_entry FOREIGN KEY(entry_id) REFERENCES acad.exam_entry (id)
+	CONSTRAINT fk_exam_entry_subject_entry_id_exam_entry FOREIGN KEY(entry_id) REFERENCES acad.exam_entry (id), 
+	CONSTRAINT fk_exam_entry_subject_offering_id_offering FOREIGN KEY(offering_id) REFERENCES acad.offering (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE acad.exam_paper (
@@ -1093,6 +1140,42 @@ CREATE TABLE acad.exam_paper (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_exam_paper_tenant_id_institution_id_starts_at ON acad.exam_paper (tenant_id, institution_id, starts_at);
+
+CREATE TABLE acad.lesson_plan (
+	institution_id BINARY(16) NOT NULL, 
+	offering_id BINARY(16) NOT NULL, 
+	topic_id BINARY(16) NOT NULL, 
+	term_id BINARY(16) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	objectives VARCHAR(2000) NOT NULL, 
+	activities VARCHAR(4000) NOT NULL, 
+	resources VARCHAR(1000), 
+	assessment VARCHAR(1000), 
+	author_user_id BINARY(16), 
+	submitted_at DATETIME(6), 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_note VARCHAR(500), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_lesson_plan PRIMARY KEY (id), 
+	CONSTRAINT uq_lesson_plan_tenant_id_offering_id_topic_id_term_id UNIQUE (tenant_id, offering_id, topic_id, term_id), 
+	CONSTRAINT ck_lesson_plan_status CHECK (status IN ('draft','submitted','approved','returned')), 
+	CONSTRAINT fk_lesson_plan_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_lesson_plan_offering_id_offering FOREIGN KEY(offering_id) REFERENCES acad.offering (id), 
+	CONSTRAINT fk_lesson_plan_topic_id_scheme_topic FOREIGN KEY(topic_id) REFERENCES acad.scheme_topic (id), 
+	CONSTRAINT fk_lesson_plan_term_id_academic_period FOREIGN KEY(term_id) REFERENCES acad.academic_period (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_lesson_plan_tenant_id_institution_id_status ON acad.lesson_plan (tenant_id, institution_id, status);
 
 CREATE TABLE acad.result_sheet (
 	institution_id BINARY(16) NOT NULL, 
@@ -1175,6 +1258,21 @@ CREATE TABLE acad.teaching_assignment (
 CREATE INDEX ix_teaching_assignment_tenant_id_offering_id ON acad.teaching_assignment (tenant_id, offering_id);
 
 CREATE INDEX ix_teaching_assignment_tenant_id_staff_id ON acad.teaching_assignment (tenant_id, staff_id);
+
+CREATE TABLE acad.lesson_plan_event (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	plan_id BINARY(16) NOT NULL, 
+	action VARCHAR(10) NOT NULL, 
+	note VARCHAR(500), 
+	content_sha256 VARCHAR(64) NOT NULL, 
+	by_user BINARY(16), 
+	at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_lesson_plan_event PRIMARY KEY (id), 
+	CONSTRAINT fk_lesson_plan_event_plan_id_lesson_plan FOREIGN KEY(plan_id) REFERENCES acad.lesson_plan (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_lesson_plan_event_tenant_id_plan_id ON acad.lesson_plan_event (tenant_id, plan_id);
 
 CREATE TABLE acad.score (
 	sheet_id BINARY(16) NOT NULL, 

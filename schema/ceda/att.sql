@@ -165,6 +165,8 @@ CREATE TABLE att.lesson_register (
 	period_no INTEGER NOT NULL, 
 	taken_by BINARY(16), 
 	taken_at DATETIME(6) NOT NULL, 
+	topic_id BINARY(16), 
+	cover_reason VARCHAR(200), 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 
@@ -180,7 +182,8 @@ CREATE TABLE att.lesson_register (
 	CONSTRAINT ck_lesson_register_period_no CHECK (period_no BETWEEN 1 AND 12), 
 	CONSTRAINT fk_lesson_register_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
 	CONSTRAINT fk_lesson_register_offering_id_offering FOREIGN KEY(offering_id) REFERENCES acad.offering (id), 
-	CONSTRAINT fk_lesson_register_term_id_academic_period FOREIGN KEY(term_id) REFERENCES acad.academic_period (id)
+	CONSTRAINT fk_lesson_register_term_id_academic_period FOREIGN KEY(term_id) REFERENCES acad.academic_period (id), 
+	CONSTRAINT fk_lesson_register_topic_id_scheme_topic FOREIGN KEY(topic_id) REFERENCES acad.scheme_topic (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_lesson_register_tenant_id_institution_id_on_date ON att.lesson_register (tenant_id, institution_id, on_date);

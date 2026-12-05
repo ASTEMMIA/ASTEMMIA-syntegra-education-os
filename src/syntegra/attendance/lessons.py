@@ -8,6 +8,11 @@ school day of the subject's term, up to ``LATE_DAYS`` late, corrections after th
 
 A learner present at the class register that day and absent from a lesson is a **missed lesson**:
 the class teacher is told at once.
+
+**What was taught, and by whom (ADR-037).** Where the subject has a scheme of work for the term,
+the register names the topic taught, from that scheme. Anyone other than the subject's assigned
+teacher (the class teacher, the head, a colleague) who takes the lesson gives the reason (cover);
+the head sees both on the curriculum oversight.
 """
 
 from __future__ import annotations
@@ -20,7 +25,8 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from syntegra.academic.models import AcademicPeriod, ClassGroup, Offering, Subject
+from syntegra.academic import scheme
+from syntegra.academic.models import AcademicPeriod, ClassGroup, Offering, SchemeTopic, Subject
 from syntegra.assessment import api as assessment
 from syntegra.attendance import absence
 from syntegra.attendance import api as att
@@ -64,6 +70,12 @@ class LessonView:
     closed_reason: str | None
     marks: list[LessonMarkView]
     counts: dict[str, int]
+    topic_id: uuid.UUID | None  # ADR-037: the topic of the scheme of work taught
+    topic: str | None
+    cover_reason: str | None
+    assigned: bool  # whether the signed-in user is the subject's assigned teacher
+    week_now: int | None
+    scheme: list[scheme.TopicView]  # the topics of the term, for choosing what was taught
 
 
 async def _offering(session: AsyncSession, offering_id: uuid.UUID) -> tuple[Offering, str, str]:
@@ -123,6 +135,15 @@ async def members(
     if term is None:
         return []
     return await assessment.takers(session, o, term)
+
+
+async def my_staff(session: AsyncSession) -> list[uuid.UUID]:
+    """The signed-in user's staff records."""
+    from syntegra.academic import api as acad
+    from syntegra.iam import api as iam
+
+    person = await iam.person_of_user(session, current_context().user_id)
+    return await acad.staff_of_person(session, person) if person else []
 
 
 async def _class_marks(
@@ -204,6 +225,16 @@ async def get_lesson(
             )
         )
     counts = {s: sum(1 for v in views if v.status == s) for s in LEARNER_STATUSES}
+    sch = await scheme.offering_scheme(session, o, term, on) if term else None
+    topic = None
+    if reg and reg.topic_id:
+        topic = (
+            await session.execute(
+                select(SchemeTopic.title)
+                .where(SchemeTopic.id == reg.topic_id)
+                .execution_options(**BYPASS)
+            )
+        ).scalar_one()
     return LessonView(
         o.id,
         subject,
@@ -215,6 +246,12 @@ async def get_lesson(
         why,
         views,
         counts,
+        reg.topic_id if reg else None,
+        topic,
+        reg.cover_reason if reg else None,
+        await assessment.teaches(session, await my_staff(session), o.id),
+        sch.week_now if sch else None,
+        sch.topics if sch else [],
     )
 
 
@@ -227,8 +264,11 @@ async def take_lesson(
     *,
     may_amend: bool = False,
     amend_reason: str | None = None,
+    topic_id: uuid.UUID | None = None,
+    cover_reason: str | None = None,
 ) -> LessonView:
-    """Take (or retake on the day) a lesson's register. Everyone taking the subject is marked."""
+    """Take (or retake on the day) a lesson's register. Everyone taking the subject is marked;
+    the topic taught is named from the scheme of work, and cover is explained (ADR-037)."""
     from syntegra.notifications import api as ntf
 
     ctx = current_context()
@@ -274,6 +314,23 @@ async def take_lesson(
             wanted[lid] = (g.status, (g.reason or "").strip()[:200] or None)
     reg = await _register(session, o, on, period_no)
     past = on < now
+    if reg is None or not past:  # what was taught, and by whom, is set when the lesson is taken
+        sch = await scheme.offering_scheme(session, o, term, on)
+        if sch.topics and topic_id is None:
+            raise ValidationFailed(
+                "say which topic of the scheme of work was taught",
+                next_action="Choose it from the topics of this term.",
+            )
+        if topic_id is not None and topic_id not in {t.id for t in sch.topics}:
+            raise ValidationFailed("that topic is not in this subject's scheme of work this term")
+        cover = " ".join((cover_reason or "").split())[:200] or None
+        if await assessment.teaches(session, await my_staff(session), o.id):
+            cover = None
+        elif cover is None or len(cover) < 5:
+            raise ValidationFailed(
+                "you are not this subject's teacher: say why you are taking the lesson",
+                next_action="For example: covering for Mrs Okeke, who is on leave.",
+            )
     if reg is None:
         if (now - on).days > att.LATE_DAYS and not may_amend:
             raise Forbidden(
@@ -289,6 +346,8 @@ async def take_lesson(
             on_date=on,
             period_no=period_no,
             taken_by=ctx.user_id,
+            topic_id=topic_id,
+            cover_reason=cover,
         )
         session.add(reg)
         await session.flush()
@@ -351,6 +410,7 @@ async def take_lesson(
             cur.status, cur.reason = status, reason
     if not past:
         reg.taken_by, reg.taken_at = ctx.user_id, utcnow()
+        reg.topic_id, reg.cover_reason = topic_id, cover
     await session.flush()
     if on == now and newly_absent:
         at_reg = await _class_marks(session, set(newly_absent), on)
