@@ -1,6 +1,7 @@
 # ADR-019: Education bodies and institutions' links to them
 
-**Status:** Accepted 2026-11-22. The result-exchange adapters are open items.
+**Status:** Accepted 2026-11-22. Exam series, entries, results and the exchange port are built in
+ADR-036; live adapters are open.
 
 ## Context
 Institutions answer to bodies outside the state's own structure. The platform needs:
@@ -78,4 +79,5 @@ and digits) until the bodies confirm them.
     the public, not open APIs. They also need the Phase 1 learner and assessment modules.
   * **TRCN registration** on staff records (§27), with the staff module.
   * **NERDC curricula** as Curriculum 360 (§24).
-  * **Exam series** (for example WASSCE May/June 2027) and candidate entries, with the assessment module.
+  * ~~**Exam series** (for example WASSCE May/June 2027) and candidate entries~~: built in ADR-036,
+    with the results file and the exchange port; live adapters still need the agreements above.

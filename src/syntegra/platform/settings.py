@@ -77,6 +77,9 @@ class Settings(BaseSettings):
     malware_scanner: Literal["dev", "clamd"] = "dev"
     clamd_host: str | None = None
     clamd_port: int = 3310
+    # External examinations (ADR-036). No examination body offers schools an API yet: results
+    # come in the body's results file. "auto" is the dev stand-in in dev/test and none elsewhere.
+    exam_exchange: Literal["auto", "dev", "none"] = "auto"
     idempotency_ttl_hours: int = 24
 
     # Single sign-on (ADR-016). Identity providers are configured per organisation in

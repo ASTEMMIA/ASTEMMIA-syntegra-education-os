@@ -27,6 +27,7 @@ from syntegra.platform.captcha import build_captcha
 from syntegra.platform.crypto import build_field_crypto, build_protected_cipher
 from syntegra.platform.db import make_engine, make_sessionmaker
 from syntegra.platform.email import build_sender
+from syntegra.platform.exam_exchange import build_exchange
 from syntegra.platform.payments import build_gateway
 from syntegra.platform.push import build_push_sender
 from syntegra.platform.scanning import build_scanner
@@ -43,6 +44,7 @@ from syntegra.web.routers import (
     billing,
     development,
     education_bodies,
+    external_exams,
     governance,
     health,
     iam,
@@ -108,6 +110,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.scanner = build_scanner(settings)
     app.state.push_sender = build_push_sender(settings)
     app.state.sms_sender = build_sms_sender(settings)
+    app.state.exam_exchange = build_exchange(settings)
     app.state.sso = SsoConfig(
         client=OidcClient(),
         cipher=field_crypto.cipher,
@@ -138,6 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(notifications.router)
     app.include_router(monitoring.router)
     app.include_router(attendance.router)
+    app.include_router(external_exams.router)
     app.include_router(assessment.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)

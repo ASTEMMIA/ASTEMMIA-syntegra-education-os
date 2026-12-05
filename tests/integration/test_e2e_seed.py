@@ -125,6 +125,45 @@ async def test_seed_for_browser_run(sm, world, engine):
             )
             await ass.submit(s, o.id, term1.id)
             await ass.approve(s, o.id, term1.id)
+    # Central School is NECO's centre for the common entrance (NCEE), with a Primary 6 class of
+    # two pupils, one whose father has an account: the external examinations walk-through.
+    from syntegra.institutions import bodies as eb
+
+    async with sm() as s, s.begin(), as_(a):
+        await eb.link_institution(
+            s,
+            a.aba.id,
+            body_code="NECO",
+            link_type="exam_centre",
+            exam_code="NCEE",
+            reference="2601001",
+        )
+    async with sm() as s, s.begin(), as_(a, a.head, a.school):
+        p6a = await acad.create_class(s, a.aba.id, acad.ClassIn(a.s1.id, "P6", "A"))
+    async with sm() as s, s.begin(), as_(a, a.reg, a.school):
+        first = None
+        for given, family, phone in (
+            ("Chiamaka", "Okafor", "08036660011"),
+            ("Tobenna", "Nnaji", "08036660012"),
+        ):
+            e = await lrn.register_direct(
+                s,
+                crypto,
+                a.aba.id,
+                pupil(
+                    given,
+                    family,
+                    born=day(2015, 2, 1),
+                    guardian_name=f"Parent {family}",
+                    guardian_phone=phone,
+                ),
+                lrn.EnrolIn(a.s1.id, "P6", class_id=p6a.id, starts_on=day(2026, 9, 14)),
+            )
+            first = first or e.learner_id
+        parent = (await lrn.get_learner(s, first)).guardians[0].person_id
+        await lrn.give_guardian_account(
+            s, first, parent, "parent.okafor@example.com", sign_in_url="x"
+        )
     # Made-up pilot institutions with demonstration learners, for the monitoring walk-through.
     from syntegra.pilot import api as pilot
     from tests.integration.test_pilot import PILOT

@@ -146,6 +146,12 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "results:approve", "Results — approve, return, publish report cards", T.CONFIDENTIAL
         ),
         PermissionDef("exam:schedule", "Examination timetable — set", T.INTERNAL),
+        # External examinations (ADR-036)
+        PermissionDef(
+            "exam_entry:manage",
+            "External examinations — series, candidate entries and results",
+            T.CONFIDENTIAL,
+        ),
         PermissionDef("assessment:configure", "Assessment — set the parts and grading", T.INTERNAL),
         PermissionDef("transcript:issue", "Transcripts — issue", T.CONFIDENTIAL),
         # Government Monitoring Dashboard (ADR-031): counts only, no personal details
@@ -269,6 +275,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "staff_attendance:record": Cell.YES,
         "results:approve": Cell.YES,
         "exam:schedule": Cell.YES,
+        "exam_entry:manage": Cell.YES,
         "transcript:issue": Cell.YES,
         "monitoring:view": Cell.YES,
         "message:moderate": Cell.YES,
@@ -299,6 +306,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "staff_attendance:record": Cell.YES,
         "results:approve": Cell.YES,
         "exam:schedule": Cell.YES,
+        "exam_entry:manage": Cell.YES,
         "transcript:issue": Cell.YES,
         "monitoring:view": Cell.YES,
         "message:moderate": Cell.YES,

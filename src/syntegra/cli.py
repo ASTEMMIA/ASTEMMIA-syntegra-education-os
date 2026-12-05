@@ -559,7 +559,7 @@ def main() -> None:
     sc = sub.add_parser("seed-curriculum", help="load the national school curriculum")
     sc.add_argument("--tenant", required=True, help="e.g. NG-AB")
     sb = sub.add_parser("seed-bodies", help="add or update external education bodies")
-    sb.add_argument("catalogues", nargs="*", default=["ng", "international"])
+    sb.add_argument("catalogues", nargs="*", default=["ng", "international", "africa"])
     il = sub.add_parser(
         "import-body-links", help="exam centre numbers, JAMB codes, accreditations from a CSV"
     )

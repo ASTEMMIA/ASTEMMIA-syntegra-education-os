@@ -3,6 +3,7 @@
  * approval and report cards (the head), the examination timetable, a printable report card and
  * transcript, and what parents see.
  */
+import { ChildExams } from "./ExternalExams";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api";
@@ -989,6 +990,7 @@ export function MyChildrenPage() {
               requests={(req.data?.items ?? []).filter((r) => r.learner_id === c.learner_id)}
               onChange={req.reload}
             />
+            <ChildExams learnerId={c.learner_id} name={c.name.split(" ")[0]!} />
             <h3 className="small">Report cards</h3>
             {!c.report_cards.length && <p className="small muted">None published yet.</p>}
             <ul className="plain">

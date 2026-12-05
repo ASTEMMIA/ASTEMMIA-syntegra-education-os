@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "name": "africa",
+  "description": "Examination boards elsewhere in Africa, for learners who come with their results or schools that follow these curricula (ADR-036). Data, not code: edit and re-seed.",
+  "bodies": [
+    {
+      "code": "KNEC", "name": "Kenya National Examinations Council", "scope": "national",
+      "countries": ["KE"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "KCSE", "name": "Kenya Certificate of Secondary Education", "levels": ["sss"], "category": "school_certificate", "grading": "kcse", "min_subjects": 7, "max_subjects": 9}
+      ],
+      "note": "Grades A to E; C+ or better is the university entry standard."
+    },
+    {
+      "code": "UNEB", "name": "Uganda National Examinations Board", "scope": "national",
+      "countries": ["UG"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "UCE", "name": "Uganda Certificate of Education", "levels": ["jss", "sss"], "category": "school_certificate", "grading": "uneb_nine", "max_subjects": 10},
+        {"code": "UACE", "name": "Uganda Advanced Certificate of Education", "levels": ["sss"], "category": "pre_university", "grading": "letter_a_f", "max_subjects": 5}
+      ]
+    },
+    {
+      "code": "NECTA", "name": "National Examinations Council of Tanzania", "scope": "national",
+      "countries": ["TZ"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "CSEE", "name": "Certificate of Secondary Education Examination", "levels": ["sss"], "category": "school_certificate", "grading": "necta", "max_subjects": 10},
+        {"code": "ACSEE", "name": "Advanced Certificate of Secondary Education Examination", "levels": ["sss"], "category": "pre_university", "grading": "letter_a_f", "max_subjects": 5}
+      ]
+    },
+    {
+      "code": "ZIMSEC", "name": "Zimbabwe School Examinations Council", "scope": "national",
+      "countries": ["ZW"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "ZIMSEC-O", "name": "Ordinary Level", "levels": ["sss"], "category": "school_certificate", "grading": "letter_a_e", "max_subjects": 10},
+        {"code": "ZIMSEC-A", "name": "Advanced Level", "levels": ["sss"], "category": "pre_university", "grading": "letter_a_f", "max_subjects": 4}
+      ]
+    },
+    {
+      "code": "ECZ", "name": "Examinations Council of Zambia", "scope": "national",
+      "countries": ["ZM"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "ECZ-SC", "name": "School Certificate (Grade 12)", "levels": ["sss"], "category": "school_certificate", "grading": "points_9", "max_subjects": 9}
+      ]
+    },
+    {
+      "code": "MANEB", "name": "Malawi National Examinations Board", "scope": "national",
+      "countries": ["MW"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "MSCE", "name": "Malawi School Certificate of Education", "levels": ["sss"], "category": "school_certificate", "grading": "points_9", "min_subjects": 6, "max_subjects": 9}
+      ]
+    },
+    {
+      "code": "ZA-DBE", "name": "Department of Basic Education (South Africa)", "scope": "national",
+      "countries": ["ZA"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "NSC", "name": "National Senior Certificate", "levels": ["sss"], "category": "school_certificate", "grading": "nsc_7", "min_subjects": 7, "max_subjects": 8}
+      ],
+      "note": "Achievement levels 7 (80 to 100%) to 1; quality assured by Umalusi."
+    },
+    {
+      "code": "IEB", "name": "Independent Examinations Board (South Africa)", "scope": "national",
+      "countries": ["ZA"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "IEB-NSC", "name": "National Senior Certificate (IEB)", "levels": ["sss"], "category": "school_certificate", "grading": "nsc_7", "min_subjects": 7, "max_subjects": 8}
+      ]
+    }
+  ]
+}

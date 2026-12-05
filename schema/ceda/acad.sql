@@ -800,6 +800,42 @@ CREATE INDEX ix_enrolment_tenant_id_institution_id_session_id_status ON acad.enr
 
 CREATE INDEX ix_enrolment_tenant_id_learner_id ON acad.enrolment (tenant_id, learner_id);
 
+CREATE TABLE acad.exam_series (
+	institution_id BINARY(16) NOT NULL, 
+	body_id BINARY(16) NOT NULL, 
+	exam_code VARCHAR(24) NOT NULL, 
+	year INTEGER NOT NULL, 
+	sitting VARCHAR(40) NOT NULL, 
+	entry VARCHAR(10) NOT NULL, 
+	link_id BINARY(16), 
+	centre_number VARCHAR(40), 
+	entries_close DATE, 
+	status VARCHAR(8) NOT NULL, 
+	closed_at DATETIME(6), 
+	closed_by BINARY(16), 
+	note VARCHAR(255), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_exam_series PRIMARY KEY (id), 
+	CONSTRAINT uq_exam_series_tenant_id_institution_id_body_id_exam_cod_33cd UNIQUE (tenant_id, institution_id, body_id, exam_code, year, sitting), 
+	CONSTRAINT ck_exam_series_year CHECK (year BETWEEN 2000 AND 2100), 
+	CONSTRAINT ck_exam_series_entry CHECK (entry IN ('centre','individual')), 
+	CONSTRAINT ck_exam_series_status CHECK (status IN ('open','closed','results')), 
+	CONSTRAINT fk_exam_series_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_exam_series_body_id_education_body FOREIGN KEY(body_id) REFERENCES org.education_body (id), 
+	CONSTRAINT fk_exam_series_link_id_institution_body_link FOREIGN KEY(link_id) REFERENCES org.institution_body_link (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_exam_series_tenant_id_institution_id_year ON acad.exam_series (tenant_id, institution_id, year);
+
 CREATE TABLE acad.class_membership (
 	enrolment_id BINARY(16) NOT NULL, 
 	learner_id BINARY(16) NOT NULL, 
@@ -856,6 +892,53 @@ CREATE TABLE acad.development_action (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_development_action_tenant_id_staff_id ON acad.development_action (tenant_id, staff_id);
+
+CREATE TABLE acad.exam_entry (
+	series_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	candidate_number VARCHAR(40) NOT NULL, 
+	serial INTEGER, 
+	status VARCHAR(10) NOT NULL, 
+	result_status VARCHAR(10) NOT NULL, 
+	results_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_exam_entry PRIMARY KEY (id), 
+	CONSTRAINT uq_exam_entry_tenant_id_series_id_learner_id UNIQUE (tenant_id, series_id, learner_id), 
+	CONSTRAINT uq_exam_entry_series_id_candidate_number UNIQUE (series_id, candidate_number), 
+	CONSTRAINT ck_exam_entry_status CHECK (status IN ('entered','withdrawn')), 
+	CONSTRAINT ck_exam_entry_result_status CHECK (result_status IN ('pending','released','withheld','cancelled')), 
+	CONSTRAINT fk_exam_entry_series_id_exam_series FOREIGN KEY(series_id) REFERENCES acad.exam_series (id), 
+	CONSTRAINT fk_exam_entry_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_exam_entry_tenant_id_learner_id ON acad.exam_entry (tenant_id, learner_id);
+
+CREATE TABLE acad.exam_result_import (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	series_id BINARY(16) NOT NULL, 
+	source VARCHAR(40) NOT NULL, 
+	sha256 VARCHAR(64) NOT NULL, 
+	`rows` INTEGER NOT NULL, 
+	released INTEGER NOT NULL, 
+	withheld INTEGER NOT NULL, 
+	changed INTEGER NOT NULL, 
+	by_user BINARY(16), 
+	at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_exam_result_import PRIMARY KEY (id), 
+	CONSTRAINT fk_exam_result_import_series_id_exam_series FOREIGN KEY(series_id) REFERENCES acad.exam_series (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_exam_result_import_tenant_id_series_id ON acad.exam_result_import (tenant_id, series_id);
 
 CREATE TABLE acad.learner_transfer (
 	learner_id BINARY(16) NOT NULL, 
@@ -957,6 +1040,27 @@ CREATE TABLE acad.report_card (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_report_card_tenant_id_class_group_id_term_id ON acad.report_card (tenant_id, class_group_id, term_id);
+
+CREATE TABLE acad.exam_entry_subject (
+	entry_id BINARY(16) NOT NULL, 
+	subject_code VARCHAR(16) NOT NULL, 
+	subject_name VARCHAR(120) NOT NULL, 
+	grade VARCHAR(12), 
+	score NUMERIC(7, 2), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_exam_entry_subject PRIMARY KEY (id), 
+	CONSTRAINT uq_exam_entry_subject_tenant_id_entry_id_subject_code UNIQUE (tenant_id, entry_id, subject_code), 
+	CONSTRAINT fk_exam_entry_subject_entry_id_exam_entry FOREIGN KEY(entry_id) REFERENCES acad.exam_entry (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE acad.exam_paper (
 	institution_id BINARY(16) NOT NULL, 

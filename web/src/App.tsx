@@ -1,3 +1,4 @@
+import { ExamSeriesPage, ExternalExamsPage } from "./pages/ExternalExams";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router";
 import { useSession } from "./session";
 import { Loading } from "./components/ui";
@@ -48,6 +49,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/markbook", label: "Markbook", show: teacher || s.can("markbook:edit") },
     { to: "/results", label: "Results", show: s.can("results:approve") },
     { to: "/exam-timetable", label: "Exams", show: s.can("exam:schedule") },
+    { to: "/external-exams", label: "External exams", show: s.can("exam_entry:manage") },
     { to: "/learners", label: "Learners", show: s.can("learner:register") || (s.can("learner:view") && s.cell("learner:view") !== "C") },
     { to: "/admissions", label: "Admissions", show: s.can("learner:register", "admission:decide") },
     { to: "/classes", label: "Classes", show: s.can("class:manage", "teaching:assign", "learner:register") },
@@ -202,6 +204,8 @@ export function App() {
         <Route path="/markbook" element={<MarkbookPage />} />
         <Route path="/results" element={<ResultsPage />} />
         <Route path="/exam-timetable" element={<ExamTimetablePage />} />
+        <Route path="/external-exams" element={<ExternalExamsPage />} />
+        <Route path="/external-exams/:id" element={<ExamSeriesPage />} />
         <Route path="/report-cards/:id" element={<ReportCardPage />} />
         <Route path="/transcripts/:id" element={<TranscriptPage />} />
         <Route path="/children" element={<MyChildrenPage />} />

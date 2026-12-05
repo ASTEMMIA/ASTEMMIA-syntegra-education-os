@@ -11,6 +11,7 @@ const STATUS_TONE: Record<string, string> = {
   verified: "good", accepted: "good", approved: "good", open: "info", indexed: "info",
   captured: "warn", pending: "warn", rejected: "bad", closed: "muted", disposed: "muted",
   transferred: "muted", requested: "warn", declined: "bad", withdrawn: "muted",
+  entered: "info", released: "good", withheld: "bad", results: "good",
 };
 
 export function Status({ value }: { value: string }) {

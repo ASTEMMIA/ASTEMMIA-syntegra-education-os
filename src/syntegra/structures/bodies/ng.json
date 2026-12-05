@@ -1,35 +1,113 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "ng",
-  "description": "Nigeria: national and West African examination, admissions, regulatory and funding bodies. Data, not code: edit and re-seed to add or correct a body.",
+  "description": "Nigeria: national and West African examination, admissions, regulatory, funding and professional bodies, with each examination's grading, subjects and entry rules (ADR-019, ADR-036). Data, not code: edit and re-seed to add or correct a body.",
+  "subject_sets": {
+    "ssce": [
+      {"code": "ENGL", "name": "English Language"},
+      {"code": "MTH", "name": "General Mathematics"},
+      {"code": "FMT", "name": "Further Mathematics"},
+      {"code": "BIO", "name": "Biology"},
+      {"code": "CHE", "name": "Chemistry"},
+      {"code": "PHY", "name": "Physics"},
+      {"code": "AGR", "name": "Agricultural Science"},
+      {"code": "ECO", "name": "Economics"},
+      {"code": "GOV", "name": "Government"},
+      {"code": "LIT", "name": "Literature in English"},
+      {"code": "GEO", "name": "Geography"},
+      {"code": "HIS", "name": "History"},
+      {"code": "CRS", "name": "Christian Religious Studies"},
+      {"code": "IRS", "name": "Islamic Studies"},
+      {"code": "CIV", "name": "Civic Education"},
+      {"code": "CMP", "name": "Computer Studies"},
+      {"code": "DPR", "name": "Data Processing"},
+      {"code": "ACC", "name": "Financial Accounting"},
+      {"code": "COM", "name": "Commerce"},
+      {"code": "OFP", "name": "Office Practice"},
+      {"code": "TDR", "name": "Technical Drawing"},
+      {"code": "PHE", "name": "Physical Education"},
+      {"code": "VAR", "name": "Visual Art"},
+      {"code": "MUS", "name": "Music"},
+      {"code": "CAT", "name": "Catering Craft Practice"},
+      {"code": "GMK", "name": "Garment Making"},
+      {"code": "FRE", "name": "French"},
+      {"code": "ARB", "name": "Arabic"},
+      {"code": "IGB", "name": "Igbo Language"},
+      {"code": "YOR", "name": "Yoruba Language"},
+      {"code": "HAU", "name": "Hausa Language"}
+    ],
+    "bece": [
+      {"code": "ENG", "name": "English Studies"},
+      {"code": "MTH", "name": "Mathematics"},
+      {"code": "BST", "name": "Basic Science and Technology"},
+      {"code": "RNV", "name": "Religion and National Values"},
+      {"code": "CCA", "name": "Cultural and Creative Arts"},
+      {"code": "PVS", "name": "Pre-vocational Studies"},
+      {"code": "BUS", "name": "Business Studies"},
+      {"code": "HIS", "name": "History"},
+      {"code": "NGL", "name": "Nigerian Language"},
+      {"code": "FRE", "name": "French"},
+      {"code": "ARB", "name": "Arabic"}
+    ],
+    "utme": [
+      {"code": "ENGL", "name": "Use of English"},
+      {"code": "MTH", "name": "Mathematics"},
+      {"code": "BIO", "name": "Biology"},
+      {"code": "CHE", "name": "Chemistry"},
+      {"code": "PHY", "name": "Physics"},
+      {"code": "AGR", "name": "Agriculture"},
+      {"code": "ECO", "name": "Economics"},
+      {"code": "GOV", "name": "Government"},
+      {"code": "LIT", "name": "Literature in English"},
+      {"code": "GEO", "name": "Geography"},
+      {"code": "HIS", "name": "History"},
+      {"code": "CRS", "name": "Christian Religious Studies"},
+      {"code": "IRS", "name": "Islamic Studies"},
+      {"code": "CMP", "name": "Computer Studies"},
+      {"code": "ACC", "name": "Principles of Accounts"},
+      {"code": "COM", "name": "Commerce"},
+      {"code": "ART", "name": "Fine Art"},
+      {"code": "MUS", "name": "Music"},
+      {"code": "FRE", "name": "French"},
+      {"code": "ARB", "name": "Arabic"},
+      {"code": "IGB", "name": "Igbo"},
+      {"code": "YOR", "name": "Yoruba"},
+      {"code": "HAU", "name": "Hausa"},
+      {"code": "PHE", "name": "Physical and Health Education"},
+      {"code": "HEC", "name": "Home Economics"}
+    ]
+  },
   "bodies": [
     {
       "code": "WAEC", "name": "West African Examinations Council", "scope": "regional",
       "countries": ["NG", "GH", "SL", "GM", "LR"], "roles": ["examination"],
       "covers": {"levels": ["sss"], "types": ["school"]},
       "examinations": [
-        {"code": "WASSCE-SC", "name": "WASSCE for School Candidates", "levels": ["sss"]},
-        {"code": "WASSCE-PC", "name": "WASSCE for Private Candidates", "levels": ["sss"]}
-      ]
+        {"code": "WASSCE-SC", "name": "WASSCE for School Candidates", "levels": ["sss"], "category": "school_certificate", "grading": "nine_point", "subject_set": "ssce", "min_subjects": 7, "max_subjects": 9, "required_subjects": ["ENGL", "MTH"], "key_subjects": ["ENGL", "MTH"], "years": ["SSS3"]},
+        {"code": "WASSCE-PC", "name": "WASSCE for Private Candidates", "levels": ["sss"], "category": "school_certificate", "grading": "nine_point", "subject_set": "ssce", "min_subjects": 7, "max_subjects": 9, "required_subjects": ["ENGL", "MTH"], "key_subjects": ["ENGL", "MTH"], "entry": "individual"}
+      ],
+      "note": "Results: A1 to F9; a credit is C6 or better. Schools enter candidates through their centre number; private candidates register themselves."
     },
     {
       "code": "NECO", "name": "National Examinations Council", "scope": "national",
       "countries": ["NG"], "roles": ["examination"],
       "covers": {"levels": ["primary", "jss", "sss"], "types": ["school"]},
       "examinations": [
-        {"code": "SSCE-INT", "name": "Senior School Certificate Examination (Internal)", "levels": ["sss"]},
-        {"code": "SSCE-EXT", "name": "Senior School Certificate Examination (External)", "levels": ["sss"]},
-        {"code": "BECE", "name": "Basic Education Certificate Examination", "levels": ["jss"]},
-        {"code": "NCEE", "name": "National Common Entrance Examination", "levels": ["primary"]}
-      ]
+        {"code": "SSCE-INT", "name": "Senior School Certificate Examination (Internal)", "levels": ["sss"], "category": "school_certificate", "grading": "nine_point", "subject_set": "ssce", "min_subjects": 7, "max_subjects": 9, "required_subjects": ["ENGL", "MTH"], "key_subjects": ["ENGL", "MTH"], "years": ["SSS3"]},
+        {"code": "SSCE-EXT", "name": "Senior School Certificate Examination (External)", "levels": ["sss"], "category": "school_certificate", "grading": "nine_point", "subject_set": "ssce", "min_subjects": 7, "max_subjects": 9, "required_subjects": ["ENGL", "MTH"], "key_subjects": ["ENGL", "MTH"], "entry": "individual"},
+        {"code": "BECE", "name": "Basic Education Certificate Examination", "levels": ["jss"], "category": "junior", "grading": "dcpf", "subject_set": "bece", "years": ["JSS3"], "min_subjects": 6, "max_subjects": 11, "required_subjects": ["ENG", "MTH"], "key_subjects": ["ENG", "MTH"]},
+        {"code": "NCEE", "name": "National Common Entrance Examination", "levels": ["primary"], "category": "primary", "grading": "score_100", "years": ["P5", "P6"], "subjects": [{"code": "MTH", "name": "Mathematics"}, {"code": "ENG", "name": "English Language"}, {"code": "GP", "name": "General Paper"}, {"code": "QA", "name": "Quantitative Aptitude"}, {"code": "VA", "name": "Verbal Aptitude"}], "min_subjects": 5, "max_subjects": 5, "required_subjects": ["MTH", "ENG", "GP", "QA", "VA"]}
+      ],
+      "note": "SSCE results: A1 to F9 (C6 or better is a credit). BECE (NECO's, for federal unity colleges; states run their own): distinction, credit, pass, fail. NCEE: admission to federal unity colleges, every candidate sits every paper."
     },
     {
       "code": "NABTEB", "name": "National Business and Technical Examinations Board", "scope": "national",
       "countries": ["NG"], "roles": ["examination"],
-      "covers": {"levels": ["tvet", "sss"], "types": ["technical_college", "school"]},
+      "covers": {"levels": ["tvet", "sss", "adult"], "types": ["technical_college", "school"]},
       "examinations": [
-        {"code": "NBC-NTC", "name": "National Business Certificate / National Technical Certificate", "levels": ["tvet", "sss"]},
-        {"code": "ANBC-ANTC", "name": "Advanced National Business / Technical Certificate", "levels": ["tvet"]}
+        {"code": "NBC-NTC", "name": "National Business Certificate / National Technical Certificate", "levels": ["tvet", "sss"], "category": "vocational", "grading": "nine_point", "min_subjects": 5, "max_subjects": 10},
+        {"code": "ANBC-ANTC", "name": "Advanced National Business / Technical Certificate", "levels": ["tvet"], "category": "vocational", "grading": "nine_point", "min_subjects": 3, "max_subjects": 8},
+        {"code": "MTC", "name": "Modular Trade Certificate", "levels": ["tvet", "adult"], "category": "vocational", "grading": "pass_fail", "entry": "individual", "min_subjects": 1, "max_subjects": 3}
       ]
     },
     {
@@ -37,7 +115,7 @@
       "countries": ["NG"], "roles": ["examination"],
       "covers": {"levels": ["sss"], "types": ["school"]},
       "examinations": [
-        {"code": "SSCE", "name": "Senior School Certificate Examination (Arabic and Islamic Studies)", "levels": ["sss"]}
+        {"code": "SSCE", "name": "Senior School Certificate Examination (Arabic and Islamic Studies)", "levels": ["sss"], "category": "school_certificate", "grading": "nine_point", "subject_set": "ssce", "years": ["SSS3"], "min_subjects": 7, "max_subjects": 9, "required_subjects": ["ENGL", "MTH", "ARB", "IRS"], "key_subjects": ["ENGL", "MTH"]}
       ]
     },
     {
@@ -45,9 +123,10 @@
       "countries": ["NG"], "roles": ["admissions"],
       "covers": {"levels": ["degree", "nd", "nce"], "types": ["university", "polytechnic", "college_of_education", "college_of_health"]},
       "examinations": [
-        {"code": "UTME", "name": "Unified Tertiary Matriculation Examination", "levels": ["sss"]},
-        {"code": "DE", "name": "Direct Entry", "levels": ["nd", "nce"]}
-      ]
+        {"code": "UTME", "name": "Unified Tertiary Matriculation Examination", "levels": ["sss"], "category": "admissions", "entry": "individual", "grading": "score_100", "subject_set": "utme", "years": ["SSS3"], "min_subjects": 4, "max_subjects": 4, "required_subjects": ["ENGL"], "key_subjects": ["ENGL"]},
+        {"code": "DE", "name": "Direct Entry", "levels": ["nd", "nce"], "category": "admissions", "entry": "individual", "grading": "pass_fail", "min_subjects": 1, "max_subjects": 3}
+      ],
+      "note": "UTME: Use of English and three subjects for the course, 100 marks each (400 in all). Candidates register at accredited CBT centres; schools record their registration numbers and scores."
     },
     {
       "code": "NUC", "name": "National Universities Commission", "scope": "national",
@@ -66,8 +145,11 @@
     },
     {
       "code": "NMCN", "name": "Nursing and Midwifery Council of Nigeria", "scope": "national",
-      "countries": ["NG"], "roles": ["regulator"],
-      "covers": {"levels": [], "types": ["college_of_health", "university"]}
+      "countries": ["NG"], "roles": ["regulator", "examination"],
+      "covers": {"levels": [], "types": ["college_of_health", "university"]},
+      "examinations": [
+        {"code": "NMCN-LE", "name": "Professional licensing examination (nursing and midwifery)", "levels": ["nd", "hnd", "degree"], "category": "professional", "grading": "pass_fail", "min_subjects": 1, "max_subjects": 4}
+      ]
     },
     {
       "code": "CHPRBN", "name": "Community Health Practitioners Registration Board of Nigeria", "scope": "national",
@@ -100,13 +182,100 @@
       "code": "TRCN", "name": "Teachers Registration Council of Nigeria", "scope": "national",
       "countries": ["NG"], "roles": ["professional_registration"],
       "covers": {"levels": [], "types": []},
-      "note": "Registers and licenses teachers (staff records, CEDA §27), not institutions."
+      "examinations": [
+        {"code": "PQE", "name": "Professional Qualifying Examination for teachers", "levels": ["nce", "degree", "postgraduate"], "category": "professional", "entry": "individual", "grading": "pass_fail", "min_subjects": 1, "max_subjects": 1}
+      ],
+      "note": "Registers and licenses teachers (staff records, CEDA §27), not institutions. Final-year NCE and education students sit its qualifying examination individually."
     },
     {
       "code": "NERDC", "name": "Nigerian Educational Research and Development Council", "scope": "national",
       "countries": ["NG"], "roles": ["curriculum"],
       "covers": {"levels": [], "types": []},
       "note": "Curriculum authority (Curriculum 360, CEDA §4, §24), not linked to institutions directly."
+    },
+    {
+      "code": "JUPEB", "name": "Joint Universities Preliminary Examinations Board", "scope": "national",
+      "countries": ["NG"], "roles": ["examination"],
+      "covers": {"levels": ["degree"], "types": ["university"]},
+      "examinations": [
+        {"code": "JUPEB", "name": "JUPEB examination (foundation studies)", "levels": ["sss", "degree"], "category": "pre_university", "grading": "letter_a_f", "min_subjects": 3, "max_subjects": 4}
+      ],
+      "note": "Foundation programmes at universities; results count for direct entry to 200 level."
+    },
+    {
+      "code": "IJMB", "name": "Interim Joint Matriculation Board", "scope": "national",
+      "countries": ["NG"], "roles": ["examination"],
+      "covers": {"levels": ["degree", "sss"], "types": ["university", "other_tertiary", "school"]},
+      "examinations": [
+        {"code": "IJMB", "name": "IJMB examination", "levels": ["sss", "degree"], "category": "pre_university", "grading": "letter_a_f", "min_subjects": 3, "max_subjects": 3}
+      ],
+      "note": "Advanced-level programme run from Ahmadu Bello University, Zaria; results count for direct entry."
+    },
+    {
+      "code": "ICAN", "name": "Institute of Chartered Accountants of Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["professional_registration", "examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate", "adult"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "ATS", "name": "Accounting Technicians Scheme", "levels": ["sss", "tvet", "nd", "adult"], "category": "professional", "entry": "individual", "grading": "percent_50", "min_subjects": 1, "max_subjects": 6},
+        {"code": "ICAN-PE", "name": "Professional examinations (Foundation, Skills and Professional levels)", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "entry": "individual", "grading": "percent_50", "min_subjects": 1, "max_subjects": 6}
+      ]
+    },
+    {
+      "code": "ANAN", "name": "Association of National Accountants of Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["professional_registration", "examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate", "adult"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "ANAN-PE", "name": "Professional examinations", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "entry": "individual", "grading": "percent_50", "min_subjects": 1, "max_subjects": 6}
+      ]
+    },
+    {
+      "code": "CITN", "name": "Chartered Institute of Taxation of Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["professional_registration", "examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate", "adult"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "CITN-PE", "name": "Professional examinations", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "entry": "individual", "grading": "percent_50", "min_subjects": 1, "max_subjects": 6}
+      ]
+    },
+    {
+      "code": "CIBN", "name": "Chartered Institute of Bankers of Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["professional_registration", "examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate", "adult"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "CIBN-PE", "name": "Banking professional examinations (AIB, ACIB)", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "entry": "individual", "grading": "percent_50", "min_subjects": 1, "max_subjects": 6}
+      ]
+    },
+    {
+      "code": "CIPM", "name": "Chartered Institute of Personnel Management of Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["professional_registration", "examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate", "adult"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "CIPM-PE", "name": "Professional examinations", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "entry": "individual", "grading": "percent_50", "min_subjects": 1, "max_subjects": 6}
+      ]
+    },
+    {
+      "code": "CPN", "name": "Computer Professionals (Registration Council of Nigeria)", "scope": "national",
+      "countries": ["NG"], "roles": ["professional_registration", "examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate", "adult"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "CPN-PE", "name": "Professional examinations", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "entry": "individual", "grading": "pass_fail", "min_subjects": 1, "max_subjects": 6}
+      ]
+    },
+    {
+      "code": "COREN", "name": "Council for the Regulation of Engineering in Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["regulator", "professional_registration"],
+      "covers": {"levels": ["degree", "nd", "hnd"], "types": ["university", "polytechnic"]},
+      "note": "Accredits engineering programmes with NUC and NBTE, and registers engineers and technologists."
+    },
+    {
+      "code": "PCN", "name": "Pharmacy Council of Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["regulator", "professional_registration"],
+      "covers": {"levels": [], "types": ["university", "college_of_health"]},
+      "note": "Accredits pharmacy schools and pharmacy technician programmes."
+    },
+    {
+      "code": "MLSCN", "name": "Medical Laboratory Science Council of Nigeria", "scope": "national",
+      "countries": ["NG"], "roles": ["regulator", "professional_registration"],
+      "covers": {"levels": [], "types": ["university", "college_of_health"]}
     }
   ]
 }

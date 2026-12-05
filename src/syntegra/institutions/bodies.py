@@ -106,6 +106,11 @@ def _spec(b: EducationBody) -> BodySpec:
     )
 
 
+def body_spec(b: EducationBody) -> BodySpec:
+    """A registered body as its catalogue entry: roles, coverage, examinations (ADR-036)."""
+    return _spec(b)
+
+
 def _body_view(b: EducationBody) -> BodyView:
     spec = _spec(b)
     return BodyView(
