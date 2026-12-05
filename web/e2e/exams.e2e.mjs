@@ -111,7 +111,7 @@ await as("head@central.example", async (p) => {
   await p.getByRole("cell", { name: "Mathematics" }).waitFor();
   await shot(p, "report-card");
   await p.getByRole("link", { name: "Results" }).click();
-  await p.getByRole("link", { name: "Exams" }).click();
+  await p.getByRole("link", { name: "Exams", exact: true }).click();
   await p.getByLabel("Subject").selectOption({ label: "Primary 4A · English Studies" });
   await p.getByLabel("Date").fill(DAY);
   await p.getByLabel("Starts").fill("09:00");
