@@ -21,6 +21,7 @@ from pydantic import Field
 
 from syntegra.core.errors import ValidationFailed
 from syntegra.messaging import api as msg
+from syntegra.messaging import broadcasts as bc
 from syntegra.platform.blobstore import BlobStore
 from syntegra.web.deps import UowDep, remember, replay
 from syntegra.web.routers.common import dump, require_any
@@ -144,6 +145,88 @@ async def announcement(body: AnnounceIn, request: Request, uow: UowDep) -> JSONR
     return remember(uow, key, digest, 201, {"id": str(c.id)})
 
 
+class YearGroupIn(Model):
+    year_code: str = Field(min_length=2, max_length=8, examples=["P4", "JSS1"])
+
+
+@router.post(
+    "/institutions/{institution_id}/year-groups", summary="A year's parents and class teachers"
+)
+async def year_group(
+    institution_id: uuid.UUID, body: YearGroupIn, request: Request, uow: UowDep
+) -> JSONResponse:
+    c = await msg.open_year_group(uow.session, _keys(request), institution_id, body.year_code)
+    return JSONResponse({"id": str(c.id)})
+
+
+class DepartmentIn(Model):
+    department: str = Field(min_length=2, max_length=100, examples=["Sciences"])
+
+
+@router.post("/institutions/{institution_id}/departments", summary="A department's teachers")
+async def department(
+    institution_id: uuid.UUID, body: DepartmentIn, request: Request, uow: UowDep
+) -> JSONResponse:
+    c = await msg.open_department(uow.session, _keys(request), institution_id, body.department)
+    return JSONResponse({"id": str(c.id)})
+
+
+# --------------------------------------------------------------------------- broadcasts
+
+
+class BroadcastIn(Model):
+    audience: Literal["staff", "parents", "everyone"]
+    title: str = Field(min_length=2, max_length=120)
+    text: str = Field(min_length=1, max_length=msg.MAX_TEXT)
+    institution_id: uuid.UUID | None = None
+    scheduled_at: datetime | None = None
+    emergency: bool = False
+
+
+@router.get("/broadcasts", summary="Broadcasts at and beneath my office")
+async def broadcast_list(request: Request, uow: UowDep) -> JSONResponse:
+    await uow.require("message:broadcast")
+    return JSONResponse({"items": dump(await bc.listing(uow.session, _keys(request)))})
+
+
+@router.post(
+    "/broadcasts", summary="Write a broadcast for someone else to approve", status_code=201
+)
+async def broadcast_create(body: BroadcastIn, request: Request, uow: UowDep) -> JSONResponse:
+    await uow.require("message:broadcast")
+    key, digest, replayed = await replay(
+        uow,
+        request,
+        {**body.model_dump(mode="json"), "text": hashlib.sha256(body.text.encode()).hexdigest()},
+    )
+    if replayed:
+        return replayed
+    b = await bc.create(uow.session, _keys(request), **body.model_dump())
+    return remember(uow, key, digest, 201, {"id": str(b.id), "status": b.status})
+
+
+class DecideIn(Model):
+    approve: bool
+    note: str = Field(default="", max_length=500)
+
+
+@router.post("/broadcasts/{broadcast_id}/decide", summary="Approve or return (not your own)")
+async def broadcast_decide(
+    broadcast_id: uuid.UUID, body: DecideIn, request: Request, uow: UowDep
+) -> JSONResponse:
+    await uow.require("message:broadcast")
+    v = await bc.decide(
+        uow.session, _keys(request), broadcast_id, approve=body.approve, note=body.note
+    )
+    return JSONResponse(dump(v))
+
+
+@router.post("/broadcasts/{broadcast_id}/cancel", summary="Cancel before it is sent")
+async def broadcast_cancel(broadcast_id: uuid.UUID, request: Request, uow: UowDep) -> JSONResponse:
+    await uow.require("message:broadcast")
+    return JSONResponse(dump(await bc.cancel(uow.session, _keys(request), broadcast_id)))
+
+
 @router.get("/conversations/{conversation_id}", summary="A conversation and its members")
 async def conversation(conversation_id: uuid.UUID, request: Request, uow: UowDep) -> JSONResponse:
     return JSONResponse(
@@ -233,8 +316,14 @@ async def send(
         text=text,
         files=ins,
         reply_to_id=reply_to,
+        scanner=request.app.state.scanner,
     )
     return remember(uow, key, digest, 201, {"id": str(m.id), "seq": m.seq})
+
+
+@router.get("/messages/{message_id}/deliveries", summary="Sender: who has read it, how told")
+async def deliveries(message_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return JSONResponse({"items": dump(await msg.deliveries(uow.session, message_id))})
 
 
 class EditIn(Model):

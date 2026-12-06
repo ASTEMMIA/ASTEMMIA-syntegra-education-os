@@ -20,7 +20,9 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
-from syntegra.platform.db import Base, TenantScoped
+from syntegra.core.clock import utcnow
+from syntegra.core.ids import uuid7
+from syntegra.platform.db import Base, Evidential, TenantScoped
 
 S = "acad"
 
@@ -235,9 +237,41 @@ class LearnerTransfer(Base, TenantScoped):
     year_code: Mapped[str] = mapped_column(String(8), nullable=False)
     effective_on: Mapped[date] = mapped_column(nullable=False)
     reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    # What the receiving school should know (ADR-039): support, strengths, unfinished work.
+    handover_note: Mapped[str | None] = mapped_column(String(2000))
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="requested")
     requested_by: Mapped[uuid.UUID | None]
     decided_by: Mapped[uuid.UUID | None]
     decided_at: Mapped[datetime | None]
     decision_note: Mapped[str | None] = mapped_column(String(255))
     new_enrolment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.enrolment.id"))
+
+
+class LearnerTransferRecord(Base, Evidential):
+    """The learner's record at the sending school, sealed when the receiving school accepts the
+    transfer (ADR-039): enrolments, attendance by term, published report cards, subjects,
+    external examinations and the handover note, with a hash of the content. Never edited."""
+
+    __tablename__ = "learner_transfer_record"
+    __table_args__ = (
+        UniqueConstraint("transfer_id"),
+        Index(None, "tenant_id", "learner_id"),
+        {"schema": S},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    transfer_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.learner_transfer.id"), nullable=False
+    )
+    learner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.learner.id"), nullable=False)
+    from_institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    to_institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    content: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    compiled_by: Mapped[uuid.UUID | None]
+    compiled_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)

@@ -17,3 +17,11 @@ BASE=http://127.0.0.1:$PORT FIXTURES=web/e2e/fixtures SHOTS=${SHOTS:-$WORK/shots
 BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db FIXTURES=web/e2e/fixtures SHOTS=${SHOTS:-$WORK/shots}/messaging node web/e2e/messaging.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/monitoring node web/e2e/monitoring.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/exams node web/e2e/exams.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/fees node web/e2e/fees.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/notifications node web/e2e/notifications.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/attendance node web/e2e/attendance.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/external-exams node web/e2e/external-exams.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/curriculum node web/e2e/curriculum.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/daybook node web/e2e/daybook.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db SHOTS=${SHOTS:-$WORK/shots}/portal node web/e2e/portal.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/infrastructure node web/e2e/infrastructure.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }

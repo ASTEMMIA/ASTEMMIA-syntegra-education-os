@@ -67,6 +67,29 @@ async def test_seed_for_browser_run(sm, world, engine):
             o.id for o in await acad.class_offerings(s, a.p4a.id) if o.subject.code == "MTH"
         )
         await acad.assign_teacher(s, maths, a.t1.id)
+    # The State's curriculum authority, and a scheme of work for Primary 4 Mathematics in every
+    # term, for the curriculum walk-through (ADR-037). Lesson registers then name a topic.
+    from sqlalchemy import select
+
+    from syntegra.academic import scheme
+    from syntegra.academic.models import Offering
+
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        cura = await _user(s, a, "curriculum@abia.example", "CURA", root)
+    async with sm() as s, s.begin(), as_(a, cura, root):
+        o = (await s.execute(select(Offering).where(Offering.id == maths))).scalar_one()
+        entry = await scheme.entry_for_offering(s, o)
+        assert entry is not None
+        for term in (1, 2, 3):
+            for week, title in (
+                (1, "Whole numbers to 10,000"),
+                (3, "Addition and subtraction"),
+                (5, "Multiplication"),
+                (7, "Fractions"),
+                (9, "Measurement of length"),
+                (11, "Money"),
+            ):
+                await scheme.add_topic(s, entry.id, term, week, f"{title} ({term})")
     # Two pupils in Primary 4A from the start of term, so registers for past days have them.
     from datetime import date as day
 
@@ -75,17 +98,32 @@ async def test_seed_for_browser_run(sm, world, engine):
     from tests.integration.test_staff import CRYPTO as crypto
 
     async with sm() as s, s.begin(), as_(a, a.reg, a.school):
+        first = None
         for given, family, phone in (
             ("Uchenna", "Ibe", "08036660001"),
             ("Ngozi", "Amadi", "08036660002"),
         ):
-            await lrn.register_direct(
+            e = await lrn.register_direct(
                 s,
                 crypto,
                 a.aba.id,
                 pupil(given, family, guardian_name=f"Parent {family}", guardian_phone=phone),
                 lrn.EnrolIn(a.s1.id, "P4", class_id=a.p4a.id, starts_on=day(2026, 9, 14)),
             )
+            first = first or e.learner_id
+        # Uchenna's parent has an account, for the fees walk-through (ADR-033).
+        parent = (await lrn.get_learner(s, first)).guardians[0].person_id
+        await lrn.give_guardian_account(s, first, parent, "parent.ibe@example.com", sign_in_url="x")
+    # The bursar, and the school's published tuition (ADR-033).
+    from syntegra.billing import api as bil
+
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        await _user(s, a, "bursar@central.example", "FINO", a.school)
+    async with sm() as s, s.begin(), as_(a, a.head, a.school):
+        tuition = await bil.create_rule(
+            s, bil.RuleIn("TUITION", "Tuition", 2_500_000, day(2026, 9, 1))
+        )
+        await bil.publish_rule(s, tuition.id)
     # Primary 4A's other first-term subjects are marked and approved already, so once Ada's
     # Mathematics is approved in the walk-through the head can publish the report cards.
     from decimal import Decimal
@@ -110,6 +148,91 @@ async def test_seed_for_browser_run(sm, world, engine):
             )
             await ass.submit(s, o.id, term1.id)
             await ass.approve(s, o.id, term1.id)
+    # Central School is NECO's centre for the common entrance (NCEE), with a Primary 6 class of
+    # two pupils, one whose father has an account: the external examinations walk-through.
+    from syntegra.institutions import bodies as eb
+
+    async with sm() as s, s.begin(), as_(a):
+        await eb.link_institution(
+            s,
+            a.aba.id,
+            body_code="NECO",
+            link_type="exam_centre",
+            exam_code="NCEE",
+            reference="2601001",
+        )
+    async with sm() as s, s.begin(), as_(a, a.head, a.school):
+        p6a = await acad.create_class(s, a.aba.id, acad.ClassIn(a.s1.id, "P6", "A"))
+    async with sm() as s, s.begin(), as_(a, a.reg, a.school):
+        first = None
+        for given, family, phone in (
+            ("Chiamaka", "Okafor", "08036660011"),
+            ("Tobenna", "Nnaji", "08036660012"),
+        ):
+            e = await lrn.register_direct(
+                s,
+                crypto,
+                a.aba.id,
+                pupil(
+                    given,
+                    family,
+                    born=day(2015, 2, 1),
+                    guardian_name=f"Parent {family}",
+                    guardian_phone=phone,
+                ),
+                lrn.EnrolIn(a.s1.id, "P6", class_id=p6a.id, starts_on=day(2026, 9, 14)),
+            )
+            first = first or e.learner_id
+        parent = (await lrn.get_learner(s, first)).guardians[0].person_id
+        await lrn.give_guardian_account(
+            s, first, parent, "parent.okafor@example.com", sign_in_url="x"
+        )
+    # The learner portal (ADR-039): Nneka in SSS 1 Science at the secondary school, and its
+    # registrar, who gives her a student account in the walk-through.
+    async with sm() as s, s.begin(), as_(a, scope=a.tenant.root_scope_node_id):
+        reg_sec = await _user(s, a, "registrar@secondary.example", "REG", a.sec.scope_node_id)
+    async with sm() as s, s.begin(), as_(a, reg_sec, a.sec.scope_node_id):
+        ss1 = await acad.create_class(s, a.sec.id, acad.ClassIn(a.s1.id, "SSS1", "Science"))
+        nneka = await lrn.register_direct(
+            s,
+            crypto,
+            a.sec.id,
+            pupil("Nneka", "Agu", day(2011, 4, 4), sex="F", guardian_phone="08035550001"),
+            lrn.EnrolIn(a.s1.id, "SSS1", class_id=ss1.id, starts_on=day(2026, 9, 14)),
+        )
+        offered = {o.subject.code: o.id for o in await acad.class_offerings(s, ss1.id)}
+        await lrn.register_subjects(
+            s, nneka.id, [offered[c] for c in ("BIO", "CHE", "PHY", "AGR", "DPR")]
+        )
+    # Infrastructure and inspections (ADR-040): the State's infrastructure officer, an inspector,
+    # and broadband and solar at the central school with three hours of telemetry.
+    from datetime import timedelta
+
+    from syntegra.core.clock import today, utcnow
+    from syntegra.infrastructure import api as infra
+
+    root = a.tenant.root_scope_node_id
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        a.infra = await _user(s, a, "infra@abia.example", "STA", root)
+        await _user(s, a, "inspector@abia.example", "INSP", root)
+    async with sm() as s, s.begin(), as_(a, a.infra, root):
+        ten_days = today() - timedelta(days=10)
+        await infra.install_link(s, a.aba.id, infra.LinkIn("fibre", 100, 4, ten_days))
+        await infra.install_power(s, a.aba.id, infra.PowerIn(5000, 10000, 5000, ten_days))
+    top = utcnow().replace(minute=0, second=0, microsecond=0)
+    hours = [
+        {
+            "site": a.aba.institution_code,
+            "hour": (top - timedelta(hours=n)).isoformat() + "Z",
+            "link_up_minutes": 60,
+            "latency_ms": 35,
+            "solar_minutes": 60,
+            "battery_soc_min": 90,
+        }
+        for n in (3, 2, 1)
+    ]
+    async with sm() as s, s.begin(), as_(a, None, root):
+        assert (await infra.ingest(s, hours)).accepted == 3
     # Made-up pilot institutions with demonstration learners, for the monitoring walk-through.
     from syntegra.pilot import api as pilot
     from tests.integration.test_pilot import PILOT

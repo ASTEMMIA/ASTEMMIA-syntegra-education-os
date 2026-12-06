@@ -10,7 +10,8 @@ export function Chip({ level }: { level: Classification }) {
 const STATUS_TONE: Record<string, string> = {
   verified: "good", accepted: "good", approved: "good", open: "info", indexed: "info",
   captured: "warn", pending: "warn", rejected: "bad", closed: "muted", disposed: "muted",
-  transferred: "muted",
+  transferred: "muted", requested: "warn", declined: "bad", withdrawn: "muted",
+  entered: "info", released: "good", withheld: "bad", results: "good",
 };
 
 export function Status({ value }: { value: string }) {
@@ -92,7 +93,7 @@ export function Button({
   busy, children, kind = "primary", ...rest
 }: { busy?: boolean; kind?: "primary" | "secondary" | "danger" | "quiet" } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button className={`btn btn-${kind}`} disabled={busy || rest.disabled} aria-busy={busy} {...rest}>
+    <button className={`btn btn-${kind}`} aria-busy={busy} {...rest} disabled={busy || rest.disabled}>
       {busy ? "Working…" : children}
     </button>
   );

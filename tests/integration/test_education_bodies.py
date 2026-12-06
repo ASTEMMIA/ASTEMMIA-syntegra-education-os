@@ -76,16 +76,15 @@ async def test_listing_shows_the_states_own_bodies_and_external_ones(sm, world):
             exams = await eb.list_bodies(s, role="examination")
             ng_only = await eb.list_bodies(s, country="GH")
     assert {b["code"] for b in internal} == {"ASUBEB", "MIN-TERTIARY-EDUCATION", "ABIA-SAME"}
-    assert {b.code for b in exams} == {
-        "WAEC",
-        "NECO",
-        "NABTEB",
-        "NBAIS",
-        "CAMBRIDGE",
-        "PEARSON-EDEXCEL",
-        "IB",
-        "COLLEGE-BOARD",
+    expected = {
+        b.code
+        for name in ("ng", "international")
+        for b in load_catalogue(name).bodies
+        if "examination" in b.roles
     }
+    assert {b.code for b in exams} == expected
+    assert {"WAEC", "NECO", "NABTEB", "NBAIS", "CAMBRIDGE", "IB", "ICAN", "IELTS"} <= expected
+    assert "JAMB" not in expected  # admissions: its UTME is entered individually (ADR-036)
     assert "WAEC" in {b.code for b in ng_only} and "NECO" not in {b.code for b in ng_only}
 
 
@@ -381,7 +380,8 @@ async def test_api(client, sm, world):
     assert bulk.status_code == 200 and bulk.json()["summary"]["valid"] == 1
     async with sm() as s:
         assert await verify_all_days(s, tenant.id)
-        assert (await s.execute(select(func.count()).select_from(EducationBody))).scalar() == 20
+        seeded = sum(len(load_catalogue(n).bodies) for n in ("ng", "international"))
+        assert (await s.execute(select(func.count()).select_from(EducationBody))).scalar() == seeded
 
 
 async def test_adult_learning_centres_and_nmec(sm, world):

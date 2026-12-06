@@ -3,6 +3,8 @@
  * approval and report cards (the head), the examination timetable, a printable report card and
  * transcript, and what parents see.
  */
+import { ChildExams } from "./ExternalExams";
+import { InstallApp, LessonNotes, TransferRecords } from "./Portal";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../api";
@@ -11,6 +13,7 @@ import { useLoad, useSession } from "../session";
 import { Button, DemoBadge, Empty, ErrorNote, Field, Loading, PageHead, useAction } from "../components/ui";
 import { NeedInstitution } from "../App";
 import { localToday, termOn } from "./Attendance";
+import { ParentAbsence, type AbsenceRequest } from "./Absence";
 import type { Items, Period } from "../types";
 
 interface Part {
@@ -79,11 +82,9 @@ interface Taught {
 export function MarkbookPage() {
   const mine = useLoad(() => api<Items<Taught>>("/v1/my/subjects"), []);
   const items = mine.data?.items ?? [];
-  const [pick, setPick] = useState("");
+  const [pickPick, setPick] = useState("");
   const [term, setTerm] = useState("");
-  useEffect(() => {
-    if (!pick && items.length) setPick(items[0]!.offering_id);
-  }, [items, pick]);
+  const pick = pickPick || items[0]?.offering_id || "";
   const chosen = items.find((i) => i.offering_id === pick);
   useEffect(() => {
     if (!chosen) return;
@@ -306,17 +307,15 @@ interface SheetSummary {
   teachers: string[];
 }
 
-function useTerm() {
+export function useTerm() {
   const acad = useAcademicSession();
-  const [term, setTerm] = useState("");
+  const [termPick, setTerm] = useState("");
   const parts: Period[] = acad.session?.parts ?? [];
-  useEffect(() => {
-    if (!term && parts.length) setTerm((termOn(acad.session, localToday()) ?? parts[0]!).id);
-  }, [parts, term, acad.session]);
+  const term = termPick || (termOn(acad.session, localToday()) ?? parts[0])?.id || "";
   return { acad, parts, term, setTerm };
 }
 
-function TermPicker({ parts, term, setTerm }: { parts: Period[]; term: string; setTerm: (t: string) => void }) {
+export function TermPicker({ parts, term, setTerm }: { parts: Period[]; term: string; setTerm: (t: string) => void }) {
   return (
     <Field label="Term">
       {(id) => (
@@ -960,11 +959,14 @@ interface Child {
 
 export function MyChildrenPage() {
   const d = useLoad(() => api<Items<Child>>("/v1/my/children"), []);
+  const req = useLoad(() => api<Items<AbsenceRequest>>("/v1/me/absence-requests"), []);
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorNote error={d.error} />;
   return (
     <div className="page">
-      <PageHead title="My children" />
+      <PageHead title="My children">
+        <InstallApp />
+      </PageHead>
       {!d.data!.items.length && <Empty title="No children linked to your account" />}
       <div className="panels">
         {d.data!.items.map((c) => (
@@ -981,6 +983,15 @@ export function MyChildrenPage() {
                 {c.attendance.rate !== null && ` (${Math.round(c.attendance.rate * 100)}%)`}; absent {c.attendance.absent}.
               </p>
             )}
+            <ParentAbsence
+              learnerId={c.learner_id}
+              name={c.name.split(" ")[0]!}
+              requests={(req.data?.items ?? []).filter((r) => r.learner_id === c.learner_id)}
+              onChange={req.reload}
+            />
+            <ChildExams learnerId={c.learner_id} name={c.name.split(" ")[0]!} />
+            <LessonNotes learnerId={c.learner_id} name={c.name.split(" ")[0]!} />
+            <TransferRecords learnerId={c.learner_id} />
             <h3 className="small">Report cards</h3>
             {!c.report_cards.length && <p className="small muted">None published yet.</p>}
             <ul className="plain">

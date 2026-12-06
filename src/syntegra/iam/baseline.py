@@ -146,10 +146,52 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "results:approve", "Results — approve, return, publish report cards", T.CONFIDENTIAL
         ),
         PermissionDef("exam:schedule", "Examination timetable — set", T.INTERNAL),
+        # External examinations (ADR-036)
+        PermissionDef(
+            "exam_entry:manage",
+            "External examinations — series, candidate entries and results",
+            T.CONFIDENTIAL,
+        ),
+        # Curriculum delivery (ADR-037)
+        PermissionDef("scheme:manage", "Scheme of work — topics by term and week", T.INTERNAL),
+        PermissionDef(
+            "lesson_plan:write", "Lesson plans — write and submit for own subjects", T.INTERNAL
+        ),
+        PermissionDef("lesson_plan:approve", "Lesson plans — approve or return", T.INTERNAL),
+        PermissionDef(
+            "curriculum:oversee",
+            "Curriculum oversight — coverage, findings, term sign-off, untaught exam subjects",
+            T.CONFIDENTIAL,
+        ),
+        # The Daybook (ADR-038)
+        PermissionDef("daybook:use", "Daybook — create, allocate and complete tasks", T.INTERNAL),
+        PermissionDef("daybook:announce", "Daybook — staff announcements", T.INTERNAL),
+        PermissionDef(
+            "daybook:supervise", "Daybook — see and manage every task at the school", T.CONFIDENTIAL
+        ),
         PermissionDef("assessment:configure", "Assessment — set the parts and grading", T.INTERNAL),
         PermissionDef("transcript:issue", "Transcripts — issue", T.CONFIDENTIAL),
         # Government Monitoring Dashboard (ADR-031): counts only, no personal details
         PermissionDef("monitoring:view", "Monitoring dashboard — view", T.INTERNAL),
+        # Infrastructure register and telemetry (infra, CEDA §28, ADR-040)
+        PermissionDef(
+            "infrastructure:view", "Infrastructure — sites, status, incidents", T.INTERNAL
+        ),
+        PermissionDef(
+            "infrastructure:record", "Infrastructure — site surveys and outages", T.INTERNAL
+        ),
+        PermissionDef(
+            "infrastructure:install",
+            "Infrastructure — broadband and solar installations",
+            T.INTERNAL,
+        ),
+        # Inspections (gov, CEDA §29.2, ADR-040)
+        PermissionDef("inspection:configure", "Inspection — publish frameworks", T.INTERNAL),
+        PermissionDef("inspection:conduct", "Inspection — plan, run and publish", T.CONFIDENTIAL),
+        PermissionDef("inspection:view", "Inspection — read published reports", T.INTERNAL),
+        PermissionDef(
+            "inspection:respond", "Inspection — act on a school's improvement actions", T.INTERNAL
+        ),
         # Messaging (msg, ADR-030)
         PermissionDef("message:moderate", "Messaging — handle reported messages", T.CONFIDENTIAL),
         PermissionDef(
@@ -210,6 +252,8 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "monitoring:view": Cell.YES,
     },
     "STA": {
+        "scheme:manage": Cell.YES,
+        "curriculum:oversee": Cell.YES,
         "assessment:configure": Cell.YES,
         "monitoring:view": Cell.YES,
         "message:oversee": Cell.YES,
@@ -239,7 +283,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "audit:view": Cell.YES,
     },
     "CAPT": {"document:capture": Cell.YES},
-    "CURA": {"assessment:configure": Cell.YES},
+    "CURA": {"assessment:configure": Cell.YES, "scheme:manage": Cell.YES},
     "REC": {
         "document:view_internal": Cell.YES,
         "document:view_confidential": Cell.YES,
@@ -265,10 +309,14 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "document:view_restricted": Cell.YES,  # HR casework
     },
     "IADM": {
+        "scheme:manage": Cell.YES,
+        "lesson_plan:approve": Cell.YES,
+        "curriculum:oversee": Cell.YES,
         "attendance:amend": Cell.YES,
         "staff_attendance:record": Cell.YES,
         "results:approve": Cell.YES,
         "exam:schedule": Cell.YES,
+        "exam_entry:manage": Cell.YES,
         "transcript:issue": Cell.YES,
         "monitoring:view": Cell.YES,
         "message:moderate": Cell.YES,
@@ -295,10 +343,14 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "records:admin": Cell.YES,
     },
     "HEAD": {
+        "lesson_plan:write": Cell.YES,
+        "lesson_plan:approve": Cell.YES,
+        "curriculum:oversee": Cell.YES,
         "attendance:amend": Cell.YES,
         "staff_attendance:record": Cell.YES,
         "results:approve": Cell.YES,
         "exam:schedule": Cell.YES,
+        "exam_entry:manage": Cell.YES,
         "transcript:issue": Cell.YES,
         "monitoring:view": Cell.YES,
         "message:moderate": Cell.YES,
@@ -322,6 +374,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
     },
     # Inspectors observe lessons (§29) and may appraise where the state assigns them.
     "INSP": {
+        "curriculum:oversee": Cell.YES,
         "monitoring:view": Cell.YES,
         "appraisal:view": Cell.YES,
         "appraisal:conduct": Cell.YES,
@@ -340,7 +393,11 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "document:view_confidential": Cell.YES,
         "document:capture": Cell.YES,
     },
-    "TCH": {"person:view": Cell.OWN, "document:view_internal": Cell.YES},
+    "TCH": {
+        "person:view": Cell.OWN,
+        "document:view_internal": Cell.YES,
+        "lesson_plan:write": Cell.YES,
+    },
     "DPO": {  # subject access requests (§8.4)
         "message:oversee": Cell.YES,
         "message:oversee_protected": Cell.YES,
@@ -360,6 +417,10 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
 }
 
 
+# Every member of a school's staff keeps a Daybook (ADR-038).
+DAYBOOK_STAFF = ("TCH", "PAST", "DSL", "SENCO", "REG", "FINO", "IADM", "HEAD", "REC", "HRO")
+
+
 def _parse() -> dict[str, dict[str, Cell]]:
     roles: dict[str, dict[str, Cell]] = {r: {} for r in ROLES}
     for line in _MATRIX.strip().splitlines():
@@ -371,6 +432,22 @@ def _parse() -> dict[str, dict[str, Cell]]:
                 roles[role][perm] = Cell(cell)
     for role, perms in _EXTENSIONS.items():
         roles[role].update(perms)
+    for role in DAYBOOK_STAFF:
+        roles[role]["daybook:use"] = Cell.YES
+    for role in ("HEAD", "IADM"):
+        roles[role]["daybook:announce"] = Cell.YES
+        roles[role]["daybook:supervise"] = Cell.YES
+    # Infrastructure and inspections (ADR-040).
+    for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
+        roles[role]["infrastructure:view"] = Cell.YES
+        roles[role]["inspection:view"] = Cell.YES
+    for role in ("STA", "HEAD", "IADM"):
+        roles[role]["infrastructure:record"] = Cell.YES
+    roles["STA"]["infrastructure:install"] = Cell.YES
+    roles["STA"]["inspection:configure"] = Cell.YES
+    roles["INSP"]["inspection:conduct"] = Cell.YES
+    for role in ("HEAD", "IADM"):
+        roles[role]["inspection:respond"] = Cell.YES
     return roles
 
 

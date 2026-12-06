@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import Field
 
-from syntegra.core.errors import Unauthenticated
+from syntegra.core.errors import NotFound, Unauthenticated
 from syntegra.iam import auth as iam_auth
 from syntegra.iam import oidc
 from syntegra.iam import sso as iam_sso
@@ -326,6 +326,50 @@ async def email_code_verify(
             user_agent=ua,
         )
         # Committed first, so a wrong code counts towards the limit.
+    if isinstance(result, iam_auth.CodeRejected):
+        raise Unauthenticated(result.reason, next_action="Ask for a new code and try again.")
+    return _token_response(result)
+
+
+# --------------------------------------------------------------------------- parents: SMS code
+
+
+class SmsCodeIn(Model):
+    tenant_code: str = Field(min_length=2, max_length=32, examples=["NG-AB"])
+    phone: str = Field(min_length=7, max_length=20, examples=["0803 123 4567"])
+
+
+class SmsCodeVerifyIn(SmsCodeIn):
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+
+
+def _sms_on(request: Request) -> None:
+    if request.app.state.settings.sms_provider == "none":
+        raise NotFound("signing in by text message is not available; use your email")
+
+
+@router.post("/sms-code", status_code=202, summary="Parents: text me a sign-in code")
+async def sms_code(body: SmsCodeIn, request: Request) -> JSONResponse:
+    _sms_on(request)
+    ip, _ = _client(request)
+    async with request.app.state.sessionmaker() as session, session.begin():
+        await iam_auth.request_sms_code(
+            session, tenant_code=body.tenant_code, phone=body.phone, ip=ip
+        )
+    return JSONResponse({"detail": iam_auth.SMS_CODE_SENT}, status_code=202, headers=NO_STORE)
+
+
+@router.post("/sms-code/verify", response_model=TokenOut, summary="Parents: sign in with it")
+async def sms_code_verify(
+    body: SmsCodeVerifyIn, request: Request, policy: PolicyDep
+) -> JSONResponse:
+    _sms_on(request)
+    ip, ua = _client(request)
+    async with request.app.state.sessionmaker() as session, session.begin():
+        result = await iam_auth.verify_sms_code(
+            session, policy, tenant_code=body.tenant_code, phone=body.phone, code=body.code,
+            ip=ip, user_agent=ua,
+        )  # fmt: skip
     if isinstance(result, iam_auth.CodeRejected):
         raise Unauthenticated(result.reason, next_action="Ask for a new code and try again.")
     return _token_response(result)

@@ -283,6 +283,27 @@ export async function verifyEmailCode(tenant: string, email: string, code: strin
   return (await r.json()) as Tokens;
 }
 
+/** Parents: the same, by text message to the phone number the school holds (ADR-034). The
+ * server answers 404 when text messages are switched off; the screen then offers email only. */
+export async function smsCode(tenant: string, phone: string): Promise<void> {
+  const r = await fetch("/v1/auth/sms-code", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tenant_code: tenant.trim().toUpperCase(), phone: phone.trim() }),
+  });
+  if (!r.ok) throw await toError(r);
+}
+
+export async function verifySmsCode(tenant: string, phone: string, code: string): Promise<Tokens> {
+  const r = await fetch("/v1/auth/sms-code/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tenant_code: tenant.trim().toUpperCase(), phone: phone.trim(), code: code.trim() }),
+  });
+  if (!r.ok) throw await toError(r);
+  return (await r.json()) as Tokens;
+}
+
 export async function signOut(): Promise<void> {
   try {
     if (accessToken) await send("/v1/auth/logout", { method: "POST" });

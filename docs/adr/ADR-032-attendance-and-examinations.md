@@ -7,10 +7,11 @@ timetable, report cards, transcripts and parents' "My children".
 **Open:**
 * the State to confirm the default grading rules (below);
 * the NCE classes of award;
-* lesson-by-lesson (subject) registers;
-* SMS alerts to parents for absence;
+* ~~lesson-by-lesson (subject) registers~~ and ~~SMS alerts to parents for absence~~: built in
+  ADR-035;
 * computer-based tests (part of the LMS);
-* exam-centre registration with the examination bodies.
+* ~~exam-centre registration with the examination bodies~~: series and candidate entries built in
+  ADR-036.
 
 ## Context
 The pilot needs attendance for learners and staff, and examination management: continuous

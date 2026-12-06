@@ -19,6 +19,7 @@ from syntegra.messaging.models import (
 from syntegra.platform.blobstore import LocalBlobStore
 from syntegra.platform.crypto import DecryptionError, build_protected_cipher
 from syntegra.platform.models import OutboundEmail
+from syntegra.platform.scanning import DevScanner
 from tests.audit_helpers import verify_all_days
 from tests.integration.test_learners import _setup, _user, pupil
 from tests.integration.test_staff import CRYPTO, as_
@@ -124,6 +125,7 @@ async def test_a_conversation_between_a_parent_and_a_teacher(sm, world):
             c.id,
             text="Here is the doctor's note.",
             files=[msg.FileIn(PDF, "application/pdf", "Doctor's note.pdf")],
+            scanner=DevScanner(),
         )
         assert note.kind == "file" and note.attachments[0].name == "Doctor's note.pdf"
         assert (hello.seq, note.seq) == (1, 2) and note.read_by == 0 and note.others == 1

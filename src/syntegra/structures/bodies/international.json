@@ -1,24 +1,60 @@
 {
-  "version": 1,
+  "version": 2,
   "name": "international",
-  "description": "International examination boards that schools in many countries offer, often private schools. Data, not code.",
+  "description": "International examination, certification and accreditation bodies whose examinations Nigerian institutions enter candidates for or whose results they record (ADR-019, ADR-036). Data, not code: edit and re-seed.",
   "bodies": [
     {
-      "code": "CAMBRIDGE", "name": "Cambridge International Education", "scope": "international",
+      "code": "CAMBRIDGE", "name": "Cambridge University Press & Assessment (International Education)", "scope": "international",
       "countries": [], "roles": ["examination"],
-      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "covers": {"levels": ["primary", "jss", "sss"], "types": ["school"]},
       "examinations": [
-        {"code": "IGCSE", "name": "Cambridge IGCSE", "levels": ["jss", "sss"]},
-        {"code": "AS-A-LEVEL", "name": "Cambridge International AS and A Level", "levels": ["sss"]}
-      ]
+        {"code": "CHECKPOINT-P", "name": "Cambridge Primary Checkpoint", "levels": ["primary"], "category": "primary", "grading": "checkpoint", "years": ["P6"], "max_subjects": 4},
+        {"code": "CHECKPOINT-LS", "name": "Cambridge Lower Secondary Checkpoint", "levels": ["jss"], "category": "junior", "grading": "checkpoint", "years": ["JSS2", "JSS3"], "max_subjects": 5},
+        {"code": "IGCSE", "name": "Cambridge IGCSE", "levels": ["jss", "sss"], "category": "school_certificate", "grading": "letter_astar_g", "max_subjects": 14, "key_subjects": []},
+        {"code": "O-LEVEL", "name": "Cambridge O Level", "levels": ["sss"], "category": "school_certificate", "grading": "letter_astar_g", "max_subjects": 12},
+        {"code": "AS-A-LEVEL", "name": "Cambridge International AS and A Level", "levels": ["sss"], "category": "pre_university", "grading": "letter_astar_e", "max_subjects": 6}
+      ],
+      "note": "Registered Cambridge schools enter candidates through their centre number. IGCSE and O Level: A* to G (C or better is a good pass); AS and A Level: A* to E."
+    },
+    {
+      "code": "CAMBRIDGE-ENGLISH", "name": "Cambridge English Qualifications (Cambridge University Press & Assessment)", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["primary", "jss", "sss", "adult"], "types": ["school", "university", "other_tertiary"]},
+      "examinations": [
+        {"code": "A2-KEY", "name": "A2 Key", "levels": ["primary", "jss"], "category": "language", "grading": "cambridge_english", "max_subjects": 1},
+        {"code": "B1-PRELIMINARY", "name": "B1 Preliminary", "levels": ["jss", "sss"], "category": "language", "grading": "cambridge_english", "max_subjects": 1},
+        {"code": "B2-FIRST", "name": "B2 First", "levels": ["sss", "adult"], "category": "language", "grading": "cambridge_english", "max_subjects": 1},
+        {"code": "C1-ADVANCED", "name": "C1 Advanced", "levels": ["sss", "degree", "adult"], "category": "language", "grading": "cambridge_english", "max_subjects": 1},
+        {"code": "C2-PROFICIENCY", "name": "C2 Proficiency", "levels": ["degree", "adult"], "category": "language", "grading": "cambridge_english", "max_subjects": 1}
+      ],
+      "note": "Results on the Cambridge English Scale (80 to 230)."
     },
     {
       "code": "PEARSON-EDEXCEL", "name": "Pearson Edexcel", "scope": "international",
       "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss", "tvet"], "types": ["school", "technical_college"]},
+      "examinations": [
+        {"code": "INT-GCSE", "name": "Pearson Edexcel International GCSE", "levels": ["jss", "sss"], "category": "school_certificate", "grading": "nine_to_one", "max_subjects": 14},
+        {"code": "IAL", "name": "Pearson Edexcel International Advanced Level", "levels": ["sss"], "category": "pre_university", "grading": "letter_astar_e", "max_subjects": 6},
+        {"code": "BTEC-INT", "name": "BTEC International Level 3", "levels": ["sss", "tvet"], "category": "vocational", "grading": "btec", "max_subjects": 3}
+      ],
+      "note": "International GCSE is graded 9 to 1 (4 is a standard pass); IAL A* to E; BTEC distinction*, distinction, merit, pass."
+    },
+    {
+      "code": "PEARSON-ENGLISH", "name": "Pearson English (PTE)", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss", "tvet", "nd", "hnd", "degree", "postgraduate", "adult"], "types": ["school", "university", "polytechnic", "college_of_education", "other_tertiary", "technical_college"]},
+      "examinations": [
+        {"code": "PTE-ACADEMIC", "name": "PTE Academic", "levels": ["sss", "degree", "postgraduate", "adult"], "category": "language", "grading": "pte", "max_subjects": 1, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "OXFORDAQA", "name": "OxfordAQA International Qualifications", "scope": "international",
+      "countries": [], "roles": ["examination"],
       "covers": {"levels": ["jss", "sss"], "types": ["school"]},
       "examinations": [
-        {"code": "INT-GCSE", "name": "Pearson Edexcel International GCSE", "levels": ["jss", "sss"]},
-        {"code": "IAL", "name": "Pearson Edexcel International Advanced Level", "levels": ["sss"]}
+        {"code": "INT-GCSE", "name": "OxfordAQA International GCSE", "levels": ["jss", "sss"], "category": "school_certificate", "grading": "nine_to_one", "max_subjects": 14},
+        {"code": "INT-AS-A", "name": "OxfordAQA International AS and A Level", "levels": ["sss"], "category": "pre_university", "grading": "letter_astar_e", "max_subjects": 6}
       ]
     },
     {
@@ -26,18 +62,178 @@
       "countries": [], "roles": ["examination"],
       "covers": {"levels": ["eccde", "primary", "jss", "sss"], "types": ["school"]},
       "examinations": [
-        {"code": "PYP", "name": "IB Primary Years Programme", "levels": ["eccde", "primary"]},
-        {"code": "MYP", "name": "IB Middle Years Programme", "levels": ["jss", "sss"]},
-        {"code": "DP", "name": "IB Diploma Programme", "levels": ["sss"]}
-      ]
+        {"code": "PYP", "name": "Primary Years Programme", "levels": ["eccde", "primary"], "category": "primary", "grading": "pass_fail", "max_subjects": 1},
+        {"code": "MYP", "name": "Middle Years Programme (eAssessment)", "levels": ["jss", "sss"], "category": "junior", "grading": "ib_7", "max_subjects": 10},
+        {"code": "DP", "name": "Diploma Programme", "levels": ["sss"], "category": "pre_university", "grading": "ib_7", "min_subjects": 6, "max_subjects": 7},
+        {"code": "CP", "name": "Career-related Programme", "levels": ["sss"], "category": "vocational", "grading": "ib_7", "min_subjects": 2, "max_subjects": 4}
+      ],
+      "note": "Subjects are graded 7 to 1. The PYP has no examinations: record its completion as a pass."
     },
     {
       "code": "COLLEGE-BOARD", "name": "College Board", "scope": "international",
       "countries": [], "roles": ["examination"],
       "covers": {"levels": ["sss"], "types": ["school"]},
       "examinations": [
-        {"code": "SAT", "name": "SAT", "levels": ["sss"]}
+        {"code": "SAT", "name": "SAT", "levels": ["sss"], "category": "admissions", "grading": "sat_section", "min_subjects": 2, "max_subjects": 2, "entry": "individual", "subjects": [{"code": "RW", "name": "Reading and Writing"}, {"code": "MTH", "name": "Math"}], "required_subjects": ["RW", "MTH"]},
+        {"code": "AP", "name": "Advanced Placement", "levels": ["sss"], "category": "pre_university", "grading": "ap_5", "max_subjects": 10}
+      ],
+      "note": "SAT sections are scored 200 to 800 (1600 in all); AP examinations 5 to 1, 3 or better qualifies. Schools with an AP course code enter AP candidates; SAT candidates register themselves."
+    },
+    {
+      "code": "ACT", "name": "ACT Education", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "ACT", "name": "ACT", "levels": ["sss"], "category": "admissions", "grading": "act", "min_subjects": 1, "max_subjects": 5, "entry": "individual", "subjects": [{"code": "ENGL", "name": "English"}, {"code": "MTH", "name": "Mathematics"}, {"code": "RDG", "name": "Reading"}, {"code": "SCI", "name": "Science"}, {"code": "COMP", "name": "Composite"}]}
       ]
+    },
+    {
+      "code": "ETS", "name": "ETS (Educational Testing Service)", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss", "tvet", "nd", "hnd", "degree", "postgraduate", "adult"], "types": ["school", "university", "polytechnic", "college_of_education", "other_tertiary", "technical_college"]},
+      "examinations": [
+        {"code": "TOEFL-IBT", "name": "TOEFL iBT", "levels": ["sss", "degree", "postgraduate", "adult"], "category": "language", "grading": "band_6", "max_subjects": 5, "entry": "individual", "subjects": [{"code": "RDG", "name": "Reading"}, {"code": "LIS", "name": "Listening"}, {"code": "SPK", "name": "Speaking"}, {"code": "WRT", "name": "Writing"}, {"code": "OVR", "name": "Overall"}]},
+        {"code": "GRE", "name": "GRE General Test", "levels": ["degree", "postgraduate"], "category": "admissions", "grading": "score_100", "max_subjects": 3, "entry": "individual"}
+      ],
+      "note": "TOEFL iBT is reported in bands of 1 to 6 from January 2026."
+    },
+    {
+      "code": "IELTS", "name": "IELTS (British Council, IDP and Cambridge University Press & Assessment)", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss", "tvet", "nd", "hnd", "degree", "postgraduate", "adult"], "types": ["school", "university", "polytechnic", "college_of_education", "other_tertiary", "technical_college"]},
+      "examinations": [
+        {"code": "IELTS-AC", "name": "IELTS Academic", "levels": ["sss", "degree", "postgraduate", "adult"], "category": "language", "grading": "band_9", "max_subjects": 5, "entry": "individual", "subjects": [{"code": "LIS", "name": "Listening"}, {"code": "RDG", "name": "Reading"}, {"code": "WRT", "name": "Writing"}, {"code": "SPK", "name": "Speaking"}, {"code": "OVR", "name": "Overall band"}]},
+        {"code": "IELTS-GT", "name": "IELTS General Training", "levels": ["sss", "adult"], "category": "language", "grading": "band_9", "max_subjects": 5, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "DUOLINGO", "name": "Duolingo English Test", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss", "tvet", "nd", "hnd", "degree", "postgraduate", "adult"], "types": ["school", "university", "polytechnic", "college_of_education", "other_tertiary", "technical_college"]},
+      "examinations": [
+        {"code": "DET", "name": "Duolingo English Test", "levels": ["sss", "degree", "postgraduate", "adult"], "category": "language", "grading": "det", "max_subjects": 1, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "GMAC", "name": "Graduate Management Admission Council", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["degree", "postgraduate"], "types": ["university"]},
+      "examinations": [
+        {"code": "GMAT", "name": "GMAT Focus Edition", "levels": ["degree", "postgraduate"], "category": "admissions", "grading": "gmat_focus", "max_subjects": 1, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "FR-MEN", "name": "Ministère de l'Éducation nationale (France)", "scope": "national",
+      "countries": ["FR"], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "DNB", "name": "Diplôme national du brevet", "levels": ["jss"], "category": "junior", "grading": "fr_20", "max_subjects": 8},
+        {"code": "BAC", "name": "Baccalauréat", "levels": ["sss"], "category": "school_certificate", "grading": "fr_20", "max_subjects": 12}
+      ],
+      "note": "For French international schools abroad (AEFE network). Marks out of 20; 10 passes."
+    },
+    {
+      "code": "CITY-GUILDS", "name": "City & Guilds", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss", "tvet", "adult"], "types": ["technical_college", "school", "other_tertiary", "adult_learning_centre"]},
+      "examinations": [
+        {"code": "CG-VQ", "name": "City & Guilds technical and vocational qualifications", "levels": ["sss", "tvet", "adult"], "category": "vocational", "grading": "dmp", "max_subjects": 6}
+      ]
+    },
+    {
+      "code": "ABRSM", "name": "Associated Board of the Royal Schools of Music", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["primary", "jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "ABRSM-GRADE", "name": "Graded music examinations (grades 1 to 8)", "levels": ["primary", "jss", "sss", "adult"], "category": "music", "grading": "dmp", "max_subjects": 2, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "TRINITY", "name": "Trinity College London", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["primary", "jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "TRINITY-MUSIC", "name": "Graded music examinations", "levels": ["primary", "jss", "sss", "adult"], "category": "music", "grading": "dmp", "max_subjects": 2, "entry": "individual"},
+        {"code": "GESE", "name": "Graded Examinations in Spoken English", "levels": ["primary", "jss", "sss", "adult"], "category": "language", "grading": "dmp", "max_subjects": 1}
+      ]
+    },
+    {
+      "code": "ICDL", "name": "ICDL Foundation", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss", "tvet", "adult"], "types": ["school", "technical_college", "university", "polytechnic", "other_tertiary", "adult_learning_centre"]},
+      "examinations": [
+        {"code": "ICDL", "name": "ICDL digital skills modules", "levels": ["jss", "sss", "tvet", "degree", "adult"], "category": "digital", "grading": "pass_fail", "max_subjects": 7}
+      ]
+    },
+    {
+      "code": "CERTIPORT", "name": "Certiport (Pearson VUE)", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss", "tvet", "adult"], "types": ["school", "technical_college", "university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "MOS", "name": "Microsoft Office Specialist", "levels": ["jss", "sss", "tvet", "degree", "adult"], "category": "digital", "grading": "certiport", "max_subjects": 6},
+        {"code": "IC3", "name": "IC3 Digital Literacy", "levels": ["jss", "sss", "tvet", "adult"], "category": "digital", "grading": "certiport", "max_subjects": 3}
+      ],
+      "note": "Authorized testing centres enter candidates; pass at 700 of 1000."
+    },
+    {
+      "code": "COMPTIA", "name": "CompTIA", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss", "tvet", "nd", "hnd", "degree", "postgraduate", "adult"], "types": ["school", "university", "polytechnic", "college_of_education", "other_tertiary", "technical_college"]},
+      "examinations": [
+        {"code": "COMPTIA", "name": "CompTIA certifications (A+, Network+, Security+ and others)", "levels": ["sss", "tvet", "nd", "hnd", "degree", "adult"], "category": "digital", "grading": "pass_fail", "max_subjects": 3, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "CISCO", "name": "Cisco Networking Academy", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["sss", "tvet", "nd", "hnd", "degree", "postgraduate", "adult"], "types": ["school", "university", "polytechnic", "college_of_education", "other_tertiary", "technical_college"]},
+      "examinations": [
+        {"code": "CISCO-CERT", "name": "Cisco certifications (CCST, CCNA)", "levels": ["sss", "tvet", "nd", "hnd", "degree", "adult"], "category": "digital", "grading": "pass_fail", "max_subjects": 2, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "ACCA", "name": "Association of Chartered Certified Accountants", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "ACCA", "name": "ACCA Qualification examinations", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "grading": "percent_50", "max_subjects": 6, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "CIMA", "name": "Chartered Institute of Management Accountants (AICPA & CIMA)", "scope": "international",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["degree", "hnd", "postgraduate"], "types": ["university", "polytechnic", "other_tertiary"]},
+      "examinations": [
+        {"code": "CIMA", "name": "CIMA Professional Qualification examinations", "levels": ["degree", "hnd", "postgraduate", "adult"], "category": "professional", "grading": "pass_fail", "max_subjects": 4, "entry": "individual"}
+      ]
+    },
+    {
+      "code": "CXC", "name": "Caribbean Examinations Council", "scope": "regional",
+      "countries": [], "roles": ["examination"],
+      "covers": {"levels": ["jss", "sss"], "types": ["school"]},
+      "examinations": [
+        {"code": "CSEC", "name": "Caribbean Secondary Education Certificate", "levels": ["sss"], "category": "school_certificate", "grading": "csec", "max_subjects": 10},
+        {"code": "CAPE", "name": "Caribbean Advanced Proficiency Examination", "levels": ["sss"], "category": "pre_university", "grading": "csec", "max_subjects": 6}
+      ],
+      "note": "Grades I to VI; I to III are acceptable passes."
+    },
+    {
+      "code": "CIS", "name": "Council of International Schools", "scope": "international",
+      "countries": [], "roles": ["regulator"],
+      "covers": {"levels": ["primary", "jss", "sss", "degree"], "types": ["school", "university"]},
+      "note": "International accreditation of schools and universities."
+    },
+    {
+      "code": "COBIS", "name": "Council of British International Schools", "scope": "international",
+      "countries": [], "roles": ["regulator"],
+      "covers": {"levels": ["eccde", "primary", "jss", "sss"], "types": ["school"]},
+      "note": "Accreditation and compliance of British international schools."
+    },
+    {
+      "code": "COGNIA", "name": "Cognia", "scope": "international",
+      "countries": [], "roles": ["regulator"],
+      "covers": {"levels": ["eccde", "primary", "jss", "sss"], "types": ["school"]},
+      "note": "School accreditation and certification (formerly AdvancED)."
     }
   ]
 }

@@ -335,6 +335,30 @@ async def grants_for(session: AsyncSession, user_id: uuid.UUID) -> list[GrantFac
     ]
 
 
+async def users_with(
+    session: AsyncSession, permission: str, scope_id: uuid.UUID, on: date | None = None
+) -> set[uuid.UUID]:
+    """The users holding a permission (fully or partly) through a live grant at the scope or
+    above it: who to tell that something waits for them, e.g. a lesson plan to approve."""
+    if permission not in PERMISSIONS:
+        raise ValueError(f"unknown permission {permission}")
+    d = on or today()
+    chain = await governance.ancestor_ids(session, scope_id) | {scope_id}
+    rows = await session.execute(
+        select(AccessGrant.user_id)
+        .join(RolePermission, RolePermission.role_id == AccessGrant.role_id)
+        .where(
+            RolePermission.permission == permission,
+            RolePermission.cell.in_((Cell.YES.value, Cell.PARTIAL.value)),
+            AccessGrant.scope_node_id.in_(chain),
+            AccessGrant.revoked_at.is_(None),
+            AccessGrant.valid_from <= d,
+            or_(AccessGrant.valid_to.is_(None), AccessGrant.valid_to >= d),
+        )
+    )
+    return set(rows.scalars())
+
+
 async def check(
     session: AsyncSession,
     *,

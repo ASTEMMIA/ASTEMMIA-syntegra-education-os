@@ -196,3 +196,103 @@ class TranscriptIssue(Base, TenantScoped, Evidential):
     content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     issued_by: Mapped[uuid.UUID | None]
     issued_on: Mapped[date] = mapped_column(nullable=False)
+
+
+# --------------------------------------------------------------------------- external examinations
+# Series, candidate entries and results for examinations set by external bodies (ADR-036).
+
+
+class ExamSeries(Base, TenantScoped):
+    """One sitting of an external examination at an institution: WAEC WASSCE (School
+    Candidates) May/June 2027 at its centre, or JAMB UTME 2027 for its final-year learners."""
+
+    __tablename__ = "exam_series"
+    __audit_entity__ = "exam_series"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "institution_id", "body_id", "exam_code", "year", "sitting"),
+        CheckConstraint("year BETWEEN 2000 AND 2100", name="year"),
+        CheckConstraint("entry IN ('centre','individual')", name="entry"),
+        CheckConstraint("status IN ('open','closed','results')", name="status"),
+        Index(None, "tenant_id", "institution_id", "year"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    body_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("org.education_body.id"), nullable=False)
+    exam_code: Mapped[str] = mapped_column(String(24), nullable=False)
+    year: Mapped[int] = mapped_column(Integer, nullable=False)
+    sitting: Mapped[str] = mapped_column(String(40), nullable=False)  # "May/June", "Main"
+    entry: Mapped[str] = mapped_column(String(10), nullable=False)
+    link_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("org.institution_body_link.id"))
+    centre_number: Mapped[str | None] = mapped_column(String(40))  # from the link, at creation
+    entries_close: Mapped[date | None]
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="open")
+    closed_at: Mapped[datetime | None]
+    closed_by: Mapped[uuid.UUID | None]
+    note: Mapped[str | None] = mapped_column(String(255))
+
+
+class ExamEntry(Base, TenantScoped):
+    """A candidate in a series: the learner, their candidate number and their subjects."""
+
+    __tablename__ = "exam_entry"
+    __audit_entity__ = "exam_entry"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "series_id", "learner_id"),
+        UniqueConstraint("series_id", "candidate_number"),
+        CheckConstraint("status IN ('entered','withdrawn')", name="status"),
+        CheckConstraint(
+            "result_status IN ('pending','released','withheld','cancelled')", name="result_status"
+        ),
+        Index(None, "tenant_id", "learner_id"),
+        {"schema": S},
+    )
+
+    series_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.exam_series.id"), nullable=False)
+    learner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.learner.id"), nullable=False)
+    candidate_number: Mapped[str] = mapped_column(String(40), nullable=False)
+    serial: Mapped[int | None] = mapped_column(Integer)  # the centre's own running number
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="entered")
+    result_status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
+    results_at: Mapped[datetime | None]
+
+
+class ExamEntrySubject(Base, TenantScoped):
+    """A subject a candidate is entered for, and its result once the body releases it."""
+
+    __tablename__ = "exam_entry_subject"
+    __audit_entity__ = "exam_entry_subject"
+    __table_args__ = (UniqueConstraint("tenant_id", "entry_id", "subject_code"), {"schema": S})
+
+    entry_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.exam_entry.id"), nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(16), nullable=False)
+    subject_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    grade: Mapped[str | None] = mapped_column(String(12))
+    score: Mapped[Decimal | None] = mapped_column(Numeric(7, 2))
+    # ADR-037: the subject as taught to the candidate at the school, or why the head entered them
+    # for a subject the school does not teach them.
+    offering_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.offering.id"))
+    untaught_reason: Mapped[str | None] = mapped_column(String(200))
+    untaught_by: Mapped[uuid.UUID | None]
+
+
+class ExamResultImport(Base, Evidential):
+    """Results brought in for a series: from the body's results file or its exchange. Never
+    edited; a corrected file is a new import, and what it changed is counted here."""
+
+    __tablename__ = "exam_result_import"
+    __table_args__ = (Index(None, "tenant_id", "series_id"), {"schema": S})
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    series_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.exam_series.id"), nullable=False)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)  # file, exchange:dev
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    rows: Mapped[int] = mapped_column(Integer, nullable=False)
+    released: Mapped[int] = mapped_column(Integer, nullable=False)
+    withheld: Mapped[int] = mapped_column(Integer, nullable=False)
+    changed: Mapped[int] = mapped_column(Integer, nullable=False)  # results that differ
+    by_user: Mapped[uuid.UUID | None]
+    at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)

@@ -1,9 +1,11 @@
 /**
  * Government Monitoring Dashboard (ADR-031): the institutions beneath the active office,
- * counted from the platform's records. Demonstration data is counted and shown separately; areas
- * the platform does not record yet are listed as such, never filled with invented figures.
+ * counted from the platform's records. Demonstration data is counted and shown separately.
+ * Infrastructure and inspection figures (ADR-040) say "not recorded" where nothing has been
+ * recorded, never an invented figure.
  */
 import { useEffect } from "react";
+import { Link } from "react-router";
 import { api } from "../api";
 import { useLoad } from "../session";
 import { ErrorNote, Loading, PageHead } from "../components/ui";
@@ -68,7 +70,39 @@ export interface Overview {
   pass_rate: number | null;
   by_lga: AreaStat[];
   schools: SchoolStat[];
-  not_yet: { area: string; needs: string }[];
+  infrastructure: InfraSummary;
+  inspection: InspectionSummary;
+}
+
+export interface InfraSummary {
+  institutions: number;
+  surveyed: number;
+  classrooms: number;
+  usable_classrooms: number;
+  learner_devices: number;
+  staff_devices: number;
+  with_link: number;
+  connected: number;
+  degraded: number;
+  offline: number;
+  with_power: number;
+  on_solar: number;
+  uptime_30d: number | null;
+  open_incidents: number;
+}
+
+export interface InspectionSummary {
+  inspected_12_months: number;
+  institutions: number;
+  latest_grades: Record<string, number>;
+  open_actions: number;
+  overdue_actions: number;
+  planned: number;
+}
+
+/** "3 of 12", or "Not recorded" when there is nothing to count from. */
+export function ofText(part: number, whole: number, recorded: boolean): string {
+  return recorded ? `${part.toLocaleString("en-NG")} of ${whole.toLocaleString("en-NG")}` : "Not recorded";
 }
 
 const TYPE: Record<string, [string, string]> = {
@@ -287,18 +321,64 @@ export function MonitoringPage() {
           </table>
         </div>
       </section>
-      <section className="panel stack">
-        <h2>Not recorded yet</h2>
-        <p className="small muted">The dashboard shows these once the platform records them. Nothing here is estimated.</p>
-        <ul className="not-yet">
-          {d.not_yet.map((x) => (
-            <li key={x.area}>
-              <strong>{x.area}</strong>
-              <span className="small muted">{x.needs}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <InfraSection x={d.infrastructure} learners={d.learners} />
+      <InspectionSection x={d.inspection} />
     </div>
+  );
+}
+
+function InfraSection({ x, learners }: { x: InfraSummary; learners: number }) {
+  const surveyed = x.surveyed > 0;
+  return (
+    <section className="panel stack" aria-label="Infrastructure">
+      <h2>
+        Infrastructure <Link to="/infrastructure" className="small">Sites</Link>
+      </h2>
+      <div className="tiles">
+        <Tile label="Sites surveyed" value={`${n(x.surveyed)} of ${n(x.institutions)}`} />
+        <Tile
+          label="Usable classrooms"
+          value={surveyed ? n(x.usable_classrooms) : "Not recorded"}
+          note={surveyed ? `of ${n(x.classrooms)} at surveyed sites` : "No site surveys yet"}
+        />
+        <Tile
+          label="Learner devices"
+          value={surveyed ? n(x.learner_devices) : "Not recorded"}
+          note={surveyed && x.learner_devices ? `${Math.round((10 * learners) / x.learner_devices) / 10} learners per device` : undefined}
+        />
+        <Tile
+          label="Broadband connected"
+          value={ofText(x.connected, x.with_link, x.with_link > 0)}
+          note={x.with_link ? `${n(x.degraded)} degraded · ${n(x.offline)} offline` : "No links installed yet"}
+        />
+        <Tile label="Broadband uptime, 30 days" value={pct(x.uptime_30d)} note={x.uptime_30d === null ? "No telemetry yet" : undefined} />
+        <Tile
+          label="On solar now"
+          value={ofText(x.on_solar, x.with_power, x.with_power > 0)}
+          note={x.with_power ? "Sites with a solar system, last hour" : "No solar systems installed yet"}
+        />
+        <Tile label="Open outages" value={n(x.open_incidents)} />
+      </div>
+    </section>
+  );
+}
+
+function InspectionSection({ x }: { x: InspectionSummary }) {
+  const grades = Object.entries(x.latest_grades);
+  return (
+    <section className="panel stack" aria-label="Inspections">
+      <h2>
+        Inspections <Link to="/inspections" className="small">Reports</Link>
+      </h2>
+      <div className="tiles">
+        <Tile label="Inspected, 12 months" value={`${n(x.inspected_12_months)} of ${n(x.institutions)}`} note={x.planned ? `${n(x.planned)} planned or under way` : undefined} />
+        <Tile
+          label="Improvement actions open"
+          value={n(x.open_actions)}
+          note={x.overdue_actions ? `${n(x.overdue_actions)} past their due date` : "None overdue"}
+        />
+      </div>
+      {grades.length ? <Bars data={grades} label="Institutions by latest overall grade" /> : <p className="small muted">No published reports yet.</p>}
+    </section>
   );
 }

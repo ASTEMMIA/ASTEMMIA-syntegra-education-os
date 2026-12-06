@@ -240,3 +240,4 @@ class EmailSignInCode(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     used_at: Mapped[datetime | None]
     ip: Mapped[str | None] = mapped_column(String(45))
+    channel: Mapped[str] = mapped_column(String(5), nullable=False, default="email")  # or sms

@@ -21,7 +21,7 @@ export interface MemberRef {
 
 export interface ConversationRef {
   id: string;
-  kind: "direct" | "group" | "class" | "staff" | "authority" | "announcement";
+  kind: "direct" | "group" | "class" | "year_group" | "department" | "staff" | "authority" | "announcement";
   title: string;
   comm_class: "institutional" | "protected";
   posting: "all" | "admins";
@@ -39,6 +39,34 @@ export interface AttachmentRef {
   name: string;
   mime: string;
   size_bytes: number;
+  scan_status: "clean" | "pending" | "infected" | "not_scanned";
+}
+
+/** How the sender's message reached each member (ADR-034). */
+export interface DeliveryRef {
+  user_id: string;
+  name: string;
+  read: boolean;
+  notified_at: string | null;
+  channels: Record<string, "pending" | "sent" | "failed" | "skipped">;
+}
+
+const CHANNEL_NAME: Record<string, string> = { in_app: "app", push: "push", email: "email", sms: "text" };
+
+/** "Read", or how they were told: "Told by app, push (waiting)". */
+export function deliverySummary(d: DeliveryRef): string {
+  if (d.read) return "Read";
+  const parts = Object.entries(d.channels)
+    .filter(([, st]) => st !== "skipped")
+    .map(([c, st]) => `${CHANNEL_NAME[c] ?? c}${st === "pending" ? " (waiting)" : st === "failed" ? " (failed)" : ""}`);
+  return parts.length ? `Told by ${parts.join(", ")}` : "Not yet told";
+}
+
+/** Whether a document can be opened yet, and what to say if not. */
+export function scanNote(a: AttachmentRef): string | null {
+  if (a.scan_status === "infected") return "Blocked: malware found";
+  if (a.scan_status === "pending" || a.scan_status === "not_scanned") return "Being checked for malware";
+  return null;
 }
 
 export interface MessageRef {
@@ -72,6 +100,8 @@ const KIND: Record<ConversationRef["kind"], string> = {
   direct: "",
   group: "Group",
   class: "Class",
+  year_group: "Year group",
+  department: "Department",
   staff: "Staff room",
   authority: "Heads of schools",
   announcement: "Announcements",
@@ -210,7 +240,7 @@ export function MessagesPage() {
 function NewConversation({ onOpened }: { onOpened: () => void }) {
   const s = useSession();
   const nav = useNavigate();
-  const [mode, setMode] = useState<null | "chat" | "group" | "announce">(null);
+  const [mode, setMode] = useState<null | "chat" | "group" | "announce" | "year" | "department">(null);
   const parent = s.me!.grants.every((g) => g.role === "PAR");
   const open = useAction(
     async (path: string, json?: unknown) => (await api<{ id: string }>(path, { method: "POST", json: json ?? {} })).id,
@@ -249,13 +279,62 @@ function NewConversation({ onOpened }: { onOpened: () => void }) {
               Channel with heads of schools
             </button>
           )}
+          {s.institution && (
+            <button className="link" onClick={() => setMode("year")}>
+              A year group's parents
+            </button>
+          )}
+          {s.institution && (
+            <button className="link" onClick={() => setMode("department")}>
+              A department
+            </button>
+          )}
+          {s.can("message:broadcast") && <Link to="/broadcasts">Broadcasts</Link>}
         </div>
+      )}
+      {mode === "year" && s.institution && (
+        <OneField
+          label="Year"
+          hint="For example P4 or JSS1: its class teachers, the head and every parent in it."
+          action="Open"
+          busy={open.busy}
+          onSubmit={(v) => void open.run(`/v1/messaging/institutions/${s.institution!.id}/year-groups`, { year_code: v })}
+        />
+      )}
+      {mode === "department" && s.institution && (
+        <OneField
+          label="Department or subject group"
+          hint="For example Mathematics or Sciences: the teachers of its subjects and the head."
+          action="Open"
+          busy={open.busy}
+          onSubmit={(v) => void open.run(`/v1/messaging/institutions/${s.institution!.id}/departments`, { department: v })}
+        />
       )}
       <ErrorNote error={open.error} />
       {mode === "chat" && <ContactSearch label="Who do you want to message?" onPick={(c) => void open.run("/v1/messaging/direct", { user_id: c.user_id })} />}
       {mode === "group" && <NewGroup onCreate={(body) => open.run("/v1/messaging/groups", body)} busy={open.busy} />}
       {mode === "announce" && <NewAnnouncement onCreate={(body) => open.run("/v1/messaging/announcements", body)} busy={open.busy} />}
     </div>
+  );
+}
+
+function OneField({ label, hint, action, busy, onSubmit }: { label: string; hint: string; action: string; busy: boolean; onSubmit: (v: string) => void }) {
+  const [v, setV] = useState("");
+  return (
+    <form
+      className="row wrap"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(v.trim());
+      }}
+    >
+      <Field label={label} hint={hint}>
+        {(id) => <input id={id} value={v} onChange={(e) => setV(e.target.value)} maxLength={100} required />}
+      </Field>
+      <Button busy={busy} type="submit">
+        {action}
+      </Button>
+    </form>
   );
 }
 
@@ -584,6 +663,7 @@ function Bubble({
 }) {
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [told, setTold] = useState<DeliveryRef[] | null>(null);
   const fresh = Date.now() - new Date(m.sent_at).getTime() < 24 * 3600 * 1000;
   if (m.kind === "system")
     return (
@@ -615,13 +695,18 @@ function Bubble({
           <em className="muted">This message was deleted</em>
         ) : (
           <>
-            {m.attachments.map((a) => (
-              <button key={a.id} className="attachment" onClick={() => void get(a)}>
-                <span aria-hidden="true">{a.mime.startsWith("image/") ? "🖼️" : "📄"}</span>
-                <span className="att-name">{a.name}</span>
-                <span className="small muted">{bytes(a.size_bytes)} · Download</span>
-              </button>
-            ))}
+            {m.attachments.map((a) => {
+              const held = scanNote(a);
+              return (
+                <button key={a.id} className={`attachment ${held ? "held" : ""}`} onClick={() => void get(a)} disabled={!!held}>
+                  <span aria-hidden="true">{a.mime.startsWith("image/") ? "🖼️" : "📄"}</span>
+                  <span className="att-name">{a.name}</span>
+                  <span className="small muted">
+                    {bytes(a.size_bytes)} · {held ?? "Download"}
+                  </span>
+                </button>
+              );
+            })}
             {m.text && <div className="text">{m.text}</div>}
           </>
         )}
@@ -659,6 +744,24 @@ function Bubble({
           <button className="link" onClick={() => (onReply(), setMenu(false))}>
             Reply
           </button>
+          {mine && m.others > 0 && (
+            <button
+              className="link"
+              onClick={() => void api<{ items: DeliveryRef[] }>(`/v1/messaging/messages/${m.id}/deliveries`).then((r) => setTold(r.items), () => setTold([]))}
+            >
+              Who has it
+            </button>
+          )}
+          {told && (
+            <ul className="small deliveries" aria-label="Who has it">
+              {told.length === 0 && <li>Nobody yet.</li>}
+              {told.map((d) => (
+                <li key={d.user_id}>
+                  <strong>{d.name}</strong>: {deliverySummary(d)}
+                </li>
+              ))}
+            </ul>
+          )}
           {mine && fresh && m.text && (
             <button className="link" onClick={() => (onEdit(), setMenu(false))}>
               Edit

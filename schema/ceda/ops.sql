@@ -112,6 +112,27 @@ CREATE INDEX ix_outbound_email_ref ON ops.outbound_email (ref);
 
 CREATE INDEX ix_outbound_email_sent_at_id ON ops.outbound_email (sent_at, id);
 
+CREATE TABLE ops.outbound_sms (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	purpose VARCHAR(48) NOT NULL, 
+	to_number VARCHAR(20) NOT NULL, 
+	body VARCHAR(320) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	sent_at DATETIME(6), 
+	attempts INTEGER NOT NULL, 
+	last_error VARCHAR(500), 
+	next_attempt_at DATETIME(6), 
+	provider_message_id VARCHAR(128), 
+	ref VARCHAR(64), 
+	status VARCHAR(10) NOT NULL, 
+	CONSTRAINT pk_outbound_sms PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_outbound_sms_ref ON ops.outbound_sms (ref);
+
+CREATE INDEX ix_outbound_sms_sent_at_id ON ops.outbound_sms (sent_at, id);
+
 CREATE TABLE ops.outbox_event (
 	id BINARY(16) NOT NULL, 
 	tenant_id BINARY(16) NOT NULL, 

@@ -498,6 +498,7 @@ class TransferBody(Model):
     to_institution_id: uuid.UUID
     reason: str = Field(min_length=3, max_length=255)
     effective_on: date | None = None
+    handover_note: str | None = Field(default=None, max_length=2000)
 
 
 class DecideTransferBody(Model):
@@ -527,6 +528,7 @@ async def transfer(
         body.to_institution_id,
         reason=body.reason,
         effective_on=body.effective_on,
+        handover_note=body.handover_note,
     )
     return remember(uow, key, digest, 201, dump(t))
 
@@ -570,6 +572,25 @@ async def guardian_account(
     base = str(request.app.state.settings.public_base_url).rstrip("/")
     a = await lrn.give_guardian_account(
         uow.session, learner_id, person_id, body.email, sign_in_url=f"{base}/app/"
+    )
+    return remember(uow, key, digest, 201, dump(a))
+
+
+@router.post(
+    "/learners/{learner_id}/student-account",
+    status_code=201,
+    summary="Give a learner (JSS 1 and above) their own account (ADR-039)",
+)
+async def student_account(
+    learner_id: uuid.UUID, body: AccountBody, request: Request, uow: UowDep
+) -> JSONResponse:
+    key, digest, replayed = await _guard(uow, request, {"l": str(learner_id), "e": body.email})
+    if replayed:
+        return replayed
+    await uow.require("learner:register")
+    base = str(request.app.state.settings.public_base_url).rstrip("/")
+    a = await lrn.give_student_account(
+        uow.session, learner_id, body.email, sign_in_url=f"{base}/app/"
     )
     return remember(uow, key, digest, 201, dump(a))
 

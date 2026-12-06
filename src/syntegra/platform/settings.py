@@ -59,6 +59,30 @@ class Settings(BaseSettings):
     # SQS queue that receives the configuration set's events through SNS (ADR-018).
     ses_events_queue_url: str | None = None
     public_base_url: str = "http://localhost:8000"  # links in emails point here
+    # Fees (ADR-033). Payers are sent to the gateway's hosted page; only its signed webhook
+    # confirms a payment. The secret key comes from Secrets Manager.
+    payment_gateway: Literal["dev", "paystack"] = "dev"
+    paystack_secret_key: SecretStr | None = None
+    paystack_base_url: str = "https://api.paystack.co"
+    # Infrastructure telemetry (ADR-040): the operator's pipeline signs its hourly summaries with
+    # this shared secret (HMAC-SHA256). Unset, the telemetry endpoint does not exist.
+    telemetry_secret: SecretStr | None = None
+    # Notifications (ADR-034). SMS through Termii from an NCC-registered sender ID; push through
+    # Web Push with a VAPID key (both secrets from Secrets Manager); "none" turns a channel off.
+    # Uploads are scanned by ClamAV (clamd) before anyone can download them.
+    sms_provider: Literal["dev", "termii", "none"] = "dev"
+    termii_api_key: SecretStr | None = None
+    termii_base_url: str = "https://api.ng.termii.com"
+    sms_sender_id: str | None = None
+    push_provider: Literal["dev", "webpush", "none"] = "dev"
+    vapid_private_key: SecretStr | None = None  # base64url P-256 private value
+    vapid_subject: str | None = None  # mailto: or https: contact for push services
+    malware_scanner: Literal["dev", "clamd"] = "dev"
+    clamd_host: str | None = None
+    clamd_port: int = 3310
+    # External examinations (ADR-036). No examination body offers schools an API yet: results
+    # come in the body's results file. "auto" is the dev stand-in in dev/test and none elsewhere.
+    exam_exchange: Literal["auto", "dev", "none"] = "auto"
     idempotency_ttl_hours: int = 24
 
     # Single sign-on (ADR-016). Identity providers are configured per organisation in

@@ -3,8 +3,9 @@ beneath an office, counted from the platform's own records as they stand now.
 
 Figures are counts only: no names, no message text. Demonstration data (ADR-031) is counted
 separately, so a figure never passes made-up learners off as real ones. Attendance and results
-come from registers and approved result sheets (ADR-032). Areas the platform does not record yet
-(infrastructure, inspections) are listed as such, never shown with invented numbers.
+come from registers and approved result sheets (ADR-032). Infrastructure comes from site surveys,
+installations and telemetry; inspection figures from published reports (ADR-040). A figure the
+platform has no record for is shown as not recorded, never invented.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
 from syntegra.governance import api as governance
 from syntegra.hr.models import Staff, StaffPost
+from syntegra.infrastructure import api as infra
+from syntegra.inspection import api as inspection
 from syntegra.institutions.models import Institution, InstitutionLevel
 from syntegra.learners.models import AdmissionApplication, Enrolment, Learner, LearnerTransfer
 from syntegra.mdm import api as mdm
@@ -49,15 +52,6 @@ LEVEL_NAMES = {
     "postgraduate": "Postgraduate",
     "adult": "Adult and non-formal",
 }
-# What the dashboard cannot show yet, and what it needs first. Shown as it is (ADR-031).
-NOT_YET = (
-    (
-        "Infrastructure",
-        "An infrastructure register: classrooms, broadband, Wi-Fi, solar power, devices, recorded "
-        "from site surveys (not built yet).",
-    ),
-    ("Inspection reports", "The school inspection module (not built yet)."),
-)
 ATTENDANCE_DAYS = 30
 
 
@@ -124,7 +118,8 @@ class Overview:
     pass_rate: float | None
     by_lga: list[AreaStat] = field(default_factory=list)
     schools: list[InstitutionStat] = field(default_factory=list)
-    not_yet: list[dict[str, str]] = field(default_factory=list)
+    infrastructure: infra.Summary | None = None
+    inspection: inspection.Summary | None = None
 
 
 def _ratio(learners: int, teachers: int) -> float | None:
@@ -340,5 +335,6 @@ async def overview(session: AsyncSession) -> Overview:
         pass_rate=round(perf.passed / perf.results, 3) if perf.results else None,
         by_lga=sorted(areas.values(), key=lambda a: (-a.learners, a.lga)),
         schools=schools,
-        not_yet=[{"area": a, "needs": n} for a, n in NOT_YET],
+        infrastructure=await infra.summary(session, insts),
+        inspection=await inspection.summary(session, [s.id for s in schools]),
     )

@@ -243,3 +243,29 @@ class TeachingAssignment(Base, TenantScoped):
     valid_from: Mapped[date] = mapped_column(nullable=False)
     valid_to: Mapped[date | None]
     note: Mapped[str | None] = mapped_column(String(255))
+
+
+class SchemeTopic(Base, TenantScoped):
+    """One topic of the scheme of work for a curriculum entry (a subject in one year of a
+    curriculum version): the term and week it is taught in, and what learners should achieve
+    (ADR-037). Lesson plans and lesson registers point at a topic, so teaching is measured
+    against the curriculum."""
+
+    __tablename__ = "scheme_topic"
+    __audit_entity__ = "scheme_topic"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "entry_id", "term_no", "week_no", "position"),
+        CheckConstraint("term_no BETWEEN 1 AND 3", name="term_no"),
+        CheckConstraint("week_no BETWEEN 1 AND 16", name="week_no"),
+        Index(None, "tenant_id", "entry_id", "term_no"),
+        {"schema": S},
+    )
+
+    entry_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.curriculum_entry.id"), nullable=False
+    )
+    term_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    week_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    outcomes: Mapped[str | None] = mapped_column(String(1000))

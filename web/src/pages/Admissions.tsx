@@ -329,8 +329,15 @@ function Transfers({ institutionId }: { institutionId: string }) {
               {t.from_institution} → {t.to_institution} · {t.year_code} · from {date(t.effective_on)}
             </p>
             <p className="small">{t.reason}</p>
+            {t.handover_note && (
+              <div className="handover">
+                <strong className="small">Handover note</strong>
+                <p className="small">{t.handover_note}</p>
+              </div>
+            )}
             <Status value={t.status} />
             {t.decision_note && <p className="small">{t.decision_note}</p>}
+            {t.status === "accepted" && <Link to={`/transfer-records/${t.id}`}>Transfer record</Link>}
             {dir === "incoming" && t.status === "requested" && <Receive t={t} done={list.reload} />}
           </section>
         ))}

@@ -57,9 +57,28 @@ async def is_parent_only(uow: UowDep) -> bool:
     return bool(grants) and all(g.role_code == "PAR" for g in grants)
 
 
+async def is_student_only(uow: UowDep) -> bool:
+    from syntegra.iam import api as iam
+
+    grants = await iam.grants_for(uow.session, uow.principal.user_id)
+    return bool(grants) and all(g.role_code == "STU" for g in grants)
+
+
+async def my_learner_id(uow: UowDep) -> Any:
+    """A signed-in student's own learner record, or None."""
+    from syntegra.iam import api as iam
+    from syntegra.portal import api as portal
+
+    if not await is_student_only(uow):
+        return None
+    person = await iam.person_of_user(uow.session, uow.principal.user_id)
+    return await portal.learner_of(uow.session, person)
+
+
 async def may_view_learner(uow: UowDep, learner_id: Any) -> None:
-    """Staff with learner:view (teachers: their own classes only), or a parent of the child with
-    parental responsibility. Anyone else is told the learner is not found."""
+    """Staff with learner:view (teachers: their own classes only), a parent of the child with
+    parental responsibility, or the learner themselves (ADR-039). Anyone else is told the
+    learner is not found."""
     from syntegra.academic import api as acad
     from syntegra.assessment import api as assessment
     from syntegra.core.errors import NotFound
@@ -69,6 +88,10 @@ async def may_view_learner(uow: UowDep, learner_id: Any) -> None:
     if await is_parent_only(uow):
         person = await iam.person_of_user(uow.session, uow.principal.user_id)
         if learner_id not in await assessment.children_of(uow.session, person):
+            raise NotFound("learner not found")
+        return
+    if await is_student_only(uow):
+        if learner_id != await my_learner_id(uow):
             raise NotFound("learner not found")
         return
     d = await uow.require("learner:view")

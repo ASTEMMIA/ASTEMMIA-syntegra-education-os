@@ -1,0 +1,4 @@
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 32px 16px; background: #fff; color: #1b2421; }
+main { max-width: 32rem; margin: 0 auto; text-align: center; }
+img { width: 96px; height: 96px; }
+@media (prefers-color-scheme: dark) { body { background: #111714; color: #e6ece9; } }

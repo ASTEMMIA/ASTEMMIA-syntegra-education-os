@@ -125,6 +125,7 @@ await as("registrar@central.example", async (p) => {
   await p.getByLabel("Receiving school").fill("Township");
   await p.getByRole("option", { name: /Township/ }).click();
   await p.getByLabel("Reason").first().fill("The family is moving to Umuahia");
+  await p.getByLabel("Handover note").fill("Amara reads well above her age; she sits near the front for her eyesight.");
   await p.getByRole("button", { name: "Ask them to take the learner" }).click();
   await p.getByRole("button", { name: "Ask them to take the learner" }).waitFor();
 });
@@ -132,9 +133,26 @@ await as("registrar@township.example", async (p) => {
   await p.getByRole("link", { name: "Admissions" }).click();
   await p.getByRole("tab", { name: "Transfers" }).click();
   await p.getByRole("heading", { name: "Amara Okafor" }).waitFor();
+  await p.getByText("sits near the front for her eyesight").waitFor(); // the sending school's handover note
   await p.getByRole("button", { name: "Accept" }).click();
   await p.getByText("Accepted").first().waitFor();
   await shot(p, "township-accepted");
+  // The record Aba held, sealed when Township accepted her (ADR-039).
+  await p.getByRole("link", { name: "Transfer record" }).click();
+  await p.getByRole("heading", { name: "Amara Okafor" }).waitFor();
+  await p.getByText(/^Sealed on/).waitFor();
+  await p.getByText("From the sending school").waitFor();
+  await p.getByRole("heading", { name: /At TEST Central School Aba/ }).waitFor();
+  await shot(p, "township-transfer-record");
+});
+// Aba's registrar can still read what was sent, though Amara is no longer theirs.
+await as("registrar@central.example", async (p) => {
+  await p.getByRole("link", { name: "Admissions" }).click();
+  await p.getByRole("tab", { name: "Transfers" }).click();
+  await p.getByLabel("Show").selectOption("outgoing");
+  await p.getByRole("heading", { name: "Amara Okafor" }).waitFor();
+  await p.getByRole("link", { name: "Transfer record" }).click();
+  await p.getByText(/^Sealed on/).waitFor();
 });
 
 // 6. Phone width: a class page without sideways scrolling.

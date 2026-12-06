@@ -1,3 +1,4 @@
+import { TransferRecords } from "./Portal";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, download, saveBlob } from "../api";
@@ -256,6 +257,39 @@ function GiveAccount({ learnerId, personId, name, done }: { learnerId: string; p
   );
 }
 
+/** Give a secondary or tertiary learner their own account: My learning, by an emailed code (ADR-039). */
+function StudentAccount({ learnerId, name, done }: { learnerId: string; name: string; done: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const give = useAction(
+    async () => api<{ login: string; created: boolean }>(`/v1/learners/${learnerId}/student-account`, { json: { email } }),
+    done,
+  );
+  if (!open)
+    return (
+      <button className="link small" onClick={() => setOpen(true)}>
+        Give {name} a student account
+      </button>
+    );
+  return (
+    <form
+      className="row wrap"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void give.run();
+      }}
+    >
+      <Field label={`${name}'s email address`} hint="They sign in with a one-time code sent here and see their own attendance, lessons and results.">
+        {(id) => <input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />}
+      </Field>
+      <Button busy={give.busy} type="submit">
+        Give account
+      </Button>
+      <ErrorNote error={give.error} />
+    </form>
+  );
+}
+
 /** Learner 360: identity, guardians, enrolment history, and what the school can do next. */
 export function LearnerPage() {
   const { id = "" } = useParams();
@@ -284,6 +318,12 @@ export function LearnerPage() {
             ]}
           />
           {cur?.age_override && <p className="small muted">Age noted at enrolment: {cur.age_override}</p>}
+          {x.student_login ? (
+            <p className="small good">Has a student account ({x.student_login})</p>
+          ) : (
+            x.student_account_allowed && s.can("learner:register") && <StudentAccount learnerId={x.id} name={x.first_name} done={l.reload} />
+          )}
+          <TransferRecords learnerId={x.id} />
         </section>
         <section className="panel">
           <h2>Parents and guardians</h2>
@@ -378,8 +418,12 @@ function TransferOut({ e, done }: { e: EnrolmentRef; done: () => void }) {
   const [q, setQ] = useState("");
   const [to, setTo] = useState<{ id: string; name: string } | null>(null);
   const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
   const hits = useLoad(() => (q.length >= 2 && !to ? api<Items<{ id: string; name: string; lga: string }>>("/v1/schools", { query: { q } }) : Promise.resolve(null)), [q, to]);
-  const go = useAction(() => api(`/v1/enrolments/${e.id}/transfer`, { json: { to_institution_id: to!.id, reason } }), done);
+  const go = useAction(
+    () => api(`/v1/enrolments/${e.id}/transfer`, { json: { to_institution_id: to!.id, reason, handover_note: note.trim() || null } }),
+    done,
+  );
   return (
     <section className="panel">
       <h2>Transfer to another school</h2>
@@ -411,6 +455,9 @@ function TransferOut({ e, done }: { e: EnrolmentRef; done: () => void }) {
         }
       </Field>
       <Field label="Reason">{(id) => <input id={id} value={reason} onChange={(x) => setReason(x.target.value)} placeholder="The family is moving" />}</Field>
+      <Field label="Handover note" hint="Optional. For the school taking the learner; it goes into the sealed transfer record.">
+        {(id) => <textarea id={id} rows={3} maxLength={2000} value={note} onChange={(x) => setNote(x.target.value)} />}
+      </Field>
       <ErrorNote error={go.error} />
       <Button kind="secondary" busy={go.busy} disabled={!to || reason.trim().length < 3} onClick={() => void go.run()}>
         Ask them to take the learner

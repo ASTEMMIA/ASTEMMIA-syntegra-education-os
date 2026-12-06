@@ -42,7 +42,9 @@ class Conversation(Base, Audited):
     __table_args__ = (
         UniqueConstraint("tenant_id", "direct_key"),
         CheckConstraint(
-            "kind IN ('direct','group','class','staff','authority','announcement')", name="kind"
+            "kind IN ('direct','group','class','staff','authority','announcement',"
+            "'year_group','department')",
+            name="kind",
         ),
         CheckConstraint("comm_class IN ('institutional','protected')", name="comm_class"),
         CheckConstraint("posting IN ('all','admins')", name="posting"),
@@ -59,6 +61,8 @@ class Conversation(Base, Audited):
     posting: Mapped[str] = mapped_column(String(6), nullable=False, default="all")
     institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("org.institution.id"))
     class_group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.class_group.id"))
+    year_code: Mapped[str | None] = mapped_column(String(8))  # year-group conversations
+    department: Mapped[str | None] = mapped_column(String(100))  # department conversations
     direct_key: Mapped[str | None] = mapped_column(String(73))  # sorted user ids, direct only
     next_seq: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     last_message_at: Mapped[datetime | None]
@@ -135,7 +139,10 @@ class MessageAttachment(Base):
     __tablename__ = "message_attachment"
     __table_args__ = (
         UniqueConstraint("tenant_id", "blob_key"),
-        CheckConstraint("scan_status IN ('not_scanned','clean','infected')", name="scan_status"),
+        CheckConstraint(
+            "scan_status IN ('not_scanned','pending','clean','infected')", name="scan_status"
+        ),
+        Index(None, "scan_status"),
         Index(None, "tenant_id", "message_id"),
         {"schema": S},
     )
@@ -149,6 +156,8 @@ class MessageAttachment(Base):
     mime: Mapped[str] = mapped_column(String(100), nullable=False)
     name_enc: Mapped[bytes] = mapped_column(LargeBinary(1024), nullable=False)
     scan_status: Mapped[str] = mapped_column(String(12), nullable=False, default="not_scanned")
+    scan_signature: Mapped[str | None] = mapped_column(String(120))  # what the scanner found
+    scanned_at: Mapped[datetime | None]
 
 
 class MessageReaction(Base):
@@ -203,3 +212,41 @@ class ConversationAccess(Base, Evidential):
     user_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
     purpose: Mapped[str] = mapped_column(String(255), nullable=False)
     at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+
+
+class Broadcast(Base, Audited):
+    """An announcement to every staff member or parent beneath an office or in a school, by
+    in-app, push, email and (for emergencies) SMS. Written by one person, approved by another,
+    sent at once or at a scheduled time (CEDA §26.1, ADR-034). The text is sealed like a
+    message's."""
+
+    __tablename__ = "broadcast"
+    __audit_entity__ = "broadcast"
+    __table_args__ = (
+        CheckConstraint("audience IN ('staff','parents','everyone')", name="audience"),
+        CheckConstraint(
+            "status IN ('submitted','approved','returned','sent','cancelled')", name="status"
+        ),
+        Index(None, "status", "scheduled_at"),
+        Index(None, "tenant_id", "scope_node_id", "created_at"),
+        {"schema": S},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    scope_node_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("org.institution.id"))
+    audience: Mapped[str] = mapped_column(String(8), nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    body_enc: Mapped[bytes] = mapped_column(Blob(), nullable=False)
+    emergency: Mapped[bool] = mapped_column(nullable=False, default=False)
+    scheduled_at: Mapped[datetime | None]
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="submitted")
+    created_by: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    sent_at: Mapped[datetime | None]
+    conversation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("msg.conversation.id"))
+    recipients: Mapped[int | None] = mapped_column(Integer)

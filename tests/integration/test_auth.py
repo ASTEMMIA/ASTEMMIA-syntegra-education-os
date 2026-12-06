@@ -169,8 +169,20 @@ def test_dev_login_route_absent_when_disabled(monkeypatch):
         "document_bucket": "syntegra-records-af-south-1",
         "document_kms_key_id": "alias/syntegra-records",
     }
-    app = create_app(
-        Settings(env="prod", dev_auth=False, token_signing_key_pem=pem, **keys, **captcha, **s3)
-    )
+    with pytest.raises(RuntimeError, match="real payment gateway"):  # and Paystack (ADR-033)
+        create_app(
+            Settings(env="prod", dev_auth=False, token_signing_key_pem=pem, **keys, **captcha, **s3)
+        )
+    pay = {"payment_gateway": "paystack", "paystack_secret_key": "sk_live_x"}
+    base = {"env": "prod", "dev_auth": False, "token_signing_key_pem": pem}
+    with pytest.raises(RuntimeError, match="malware scanner"):  # and ClamAV (ADR-034)
+        create_app(Settings(**base, **keys, **captcha, **s3, **pay))
+    clam = {"malware_scanner": "clamd", "clamd_host": "clamav"}
+    with pytest.raises(RuntimeError, match="real push sender"):  # push: Web Push, or none
+        create_app(Settings(**base, **keys, **captcha, **s3, **pay, **clam))
+    with pytest.raises(RuntimeError, match="real SMS provider"):  # SMS: Termii, or none
+        create_app(Settings(**base, **keys, **captcha, **s3, **pay, **clam, push_provider="none"))
+    off = {"push_provider": "none", "sms_provider": "none"}
+    app = create_app(Settings(**base, **keys, **captcha, **s3, **pay, **clam, **off))
     paths = set(app.openapi()["paths"])
     assert "/v1/auth/dev-login" not in paths and "/v1/auth/refresh" in paths

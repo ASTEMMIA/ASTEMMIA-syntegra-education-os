@@ -1,3 +1,4 @@
+import { ExamSeriesPage, ExternalExamsPage } from "./pages/ExternalExams";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router";
 import { useSession } from "./session";
 import { Loading } from "./components/ui";
@@ -16,7 +17,16 @@ import { ImportPage, LearnerPage, LearnersPage } from "./pages/Learners";
 import { CalendarPage } from "./pages/Calendar";
 import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
+import { InfrastructurePage, SitePage } from "./pages/Infrastructure";
+import { InspectionPage, InspectionsPage } from "./pages/Inspections";
+import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
+import { BroadcastsPage } from "./pages/Broadcasts";
 import { AttendancePage, StaffAttendancePage } from "./pages/Attendance";
+import { AbsenceRequestsPage, LessonsPage } from "./pages/Absence";
+import { DevPayPage, FeesPage } from "./pages/Fees";
+import { CurriculumOversightPage, LessonPlansPage, SchemesPage } from "./pages/Curriculum";
+import { DaybookPage } from "./pages/Daybook";
+import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
 const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight"];
@@ -32,19 +42,28 @@ function Shell({ children }: { children: React.ReactNode }) {
   const me = s.me!;
   const loc = useLocation();
   const unread = useUnread();
-  const parentOnly = me.grants.length > 0 && me.grants.every((g) => g.role === "PAR");
+  const notices = useNotificationCount();
+  const { familyOnly: parentOnly, parent, student } = family(me.grants);
   const inRecords = !parentOnly && RECORDS.some((p) => (p === "/" ? loc.pathname === "/" : loc.pathname.startsWith(p)));
   const teacher = me.grants.some((g) => g.role === "TCH");
   const school: NavItem[] = [
+    { to: "/daybook", label: "Daybook", show: s.can("daybook:use") },
     { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend") },
+    { to: "/lessons", label: "Lesson register", show: teacher && s.can("attendance:mark") },
+    { to: "/absence-requests", label: "Absence requests", show: s.can("attendance:mark", "attendance:amend") },
     { to: "/staff-attendance", label: "Staff attendance", show: s.can("staff_attendance:record") },
     { to: "/markbook", label: "Markbook", show: teacher || s.can("markbook:edit") },
     { to: "/results", label: "Results", show: s.can("results:approve") },
     { to: "/exam-timetable", label: "Exams", show: s.can("exam:schedule") },
+    { to: "/external-exams", label: "External exams", show: s.can("exam_entry:manage") },
+    { to: "/lesson-plans", label: "Lesson plans", show: s.can("lesson_plan:write", "lesson_plan:approve") },
+    { to: "/curriculum-oversight", label: "Curriculum oversight", show: s.can("curriculum:oversee") && !!s.institution },
+    { to: "/schemes", label: "Schemes of work", show: s.can("scheme:manage", "curriculum:oversee") },
     { to: "/learners", label: "Learners", show: s.can("learner:register") || (s.can("learner:view") && s.cell("learner:view") !== "C") },
     { to: "/admissions", label: "Admissions", show: s.can("learner:register", "admission:decide") },
     { to: "/classes", label: "Classes", show: s.can("class:manage", "teaching:assign", "learner:register") },
     { to: "/my-classes", label: "My classes", show: me.grants.some((g) => g.role === "TCH") },
+    { to: "/fees", label: "Fees", show: s.can("payment:record", "fee_rules:publish", "invoice:view_pay") && s.cell("invoice:view_pay") !== "A" },
     { to: "/calendar", label: "Calendar", show: s.can("calendar:manage", "curriculum:publish", "class:manage") },
   ];
   const records: NavItem[] = [
@@ -66,10 +85,15 @@ function Shell({ children }: { children: React.ReactNode }) {
         <div className="bar-inner">
           <span className="brand">
             <Emblem code={me.tenant_code} size={34} />
-            Syntegra Education
+            <span className="brand-name">
+              Syntegra Education
+              <span className="brand-line">Engage EdTech</span>
+            </span>
           </span>
           <nav aria-label="Main">
-            {parentOnly && <NavLink to="/children">My children</NavLink>}
+            {parentOnly && student && <NavLink to="/learning">My learning</NavLink>}
+            {parentOnly && parent && <NavLink to="/children">My children</NavLink>}
+            {parentOnly && parent && <NavLink to="/fees">Fees</NavLink>}
             <NavLink to="/messages">
               Messages
               {unread > 0 && (
@@ -79,6 +103,8 @@ function Shell({ children }: { children: React.ReactNode }) {
               )}
             </NavLink>
             {s.can("monitoring:view") && <NavLink to="/monitoring">Monitoring</NavLink>}
+            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure">Infrastructure</NavLink>}
+            {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">Inspections</NavLink>}
             {s.can("message:moderate") && <NavLink to="/moderation">Reports</NavLink>}
             {!parentOnly &&
               school.filter((n) => n.show).map((n) => (
@@ -103,6 +129,14 @@ function Shell({ children }: { children: React.ReactNode }) {
                 </option>
               ))}
             </select>
+            <NavLink to="/notifications" className="bell" aria-label={notices > 0 ? `Notifications, ${notices} unread` : "Notifications"}>
+              <span aria-hidden="true">🔔</span>
+              {notices > 0 && (
+                <span className="nav-count" aria-hidden="true">
+                  {notices > 99 ? "99+" : notices}
+                </span>
+              )}
+            </NavLink>
             <span className="me">{me.display_name}</span>
             <button className="link" onClick={() => void s.signOut()}>
               Sign out
@@ -164,23 +198,42 @@ export function App() {
   if (loc.pathname.startsWith("/sso/callback")) return <SsoCallback />;
   if (s.status === "loading") return <Loading what="Signing you in" />;
   if (s.status === "signedout") return <SignIn />;
-  const parentOnly = !!s.me && s.me.grants.length > 0 && s.me.grants.every((g) => g.role === "PAR");
+  const home = s.me ? family(s.me.grants) : null;
+  const landing = !home?.familyOnly ? null : home.parent ? "/children" : "/learning";
   return (
     <Shell>
       <Routes>
-        <Route path="/" element={parentOnly ? <Navigate to="/children" replace /> : <SearchPage />} />
+        <Route path="/" element={landing ? <Navigate to={landing} replace /> : <SearchPage />} />
         <Route path="/messages" element={<MessagesPage />} />
         <Route path="/messages/:id" element={<MessagesPage />} />
         <Route path="/moderation" element={<ModerationPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/broadcasts" element={<BroadcastsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
+        <Route path="/infrastructure" element={<InfrastructurePage />} />
+        <Route path="/infrastructure/:id" element={<SitePage />} />
+        <Route path="/inspections" element={<InspectionsPage />} />
+        <Route path="/inspections/:id" element={<InspectionPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
         <Route path="/staff-attendance" element={<StaffAttendancePage />} />
+        <Route path="/lessons" element={<LessonsPage />} />
+        <Route path="/absence-requests" element={<AbsenceRequestsPage />} />
         <Route path="/markbook" element={<MarkbookPage />} />
         <Route path="/results" element={<ResultsPage />} />
         <Route path="/exam-timetable" element={<ExamTimetablePage />} />
+        <Route path="/external-exams" element={<ExternalExamsPage />} />
+        <Route path="/external-exams/:id" element={<ExamSeriesPage />} />
+        <Route path="/lesson-plans" element={<LessonPlansPage />} />
+        <Route path="/daybook" element={<DaybookPage />} />
+        <Route path="/curriculum-oversight" element={<CurriculumOversightPage />} />
+        <Route path="/schemes" element={<SchemesPage />} />
         <Route path="/report-cards/:id" element={<ReportCardPage />} />
         <Route path="/transcripts/:id" element={<TranscriptPage />} />
         <Route path="/children" element={<MyChildrenPage />} />
+        <Route path="/learning" element={<MyLearningPage />} />
+        <Route path="/transfer-records/:id" element={<TransferRecordPage />} />
+        <Route path="/fees" element={<FeesPage />} />
+        <Route path="/pay/dev/:ref" element={<DevPayPage />} />
         <Route path="/documents/:id" element={<DocumentPage />} />
         <Route path="/files" element={<FilesPage />} />
         <Route path="/files/:id" element={<FilePage />} />

@@ -338,6 +338,8 @@ export interface LearnerRef {
   current: EnrolmentRef | null;
   history: EnrolmentRef[];
   guardians: { person_id: string; name: string; relationship: string; parental_responsibility: boolean; contact_priority: number; phone: string | null; court_order_flag: boolean; has_account?: boolean }[];
+  student_login?: string | null; // the learner's own sign-in, JSS 1 and above (ADR-039)
+  student_account_allowed?: boolean;
 }
 
 export interface Application {
@@ -379,6 +381,7 @@ export interface Transfer {
   reason: string;
   status: string;
   decision_note: string | null;
+  handover_note?: string | null; // from the sending school (ADR-039)
 }
 
 export interface Curriculum {
