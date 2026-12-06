@@ -69,6 +69,32 @@ CREATE TABLE acad.assessment_policy (
 	CONSTRAINT ck_assessment_policy_group_code CHECK (group_code IN ('basic','senior','nbte','nuc'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE acad.certificate_verification (
+	certificate_no VARCHAR(40) NOT NULL, 
+	certificate_id BINARY(16), 
+	via VARCHAR(10) NOT NULL, 
+	outcome VARCHAR(10) NOT NULL, 
+	checked_at DATETIME(6) NOT NULL, 
+	client_hash BINARY(32) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_certificate_verification PRIMARY KEY (id), 
+	CONSTRAINT ck_certificate_verification_via CHECK (via IN ('page','api','credential')), 
+	CONSTRAINT ck_certificate_verification_outcome CHECK (outcome IN ('valid','revoked','superseded','not_found','invalid','limited'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_certificate_verification_tenant_id_certificate_id ON acad.certificate_verification (tenant_id, certificate_id);
+
+CREATE INDEX ix_certificate_verification_tenant_id_client_hash_checked_at ON acad.certificate_verification (tenant_id, client_hash, checked_at);
+
 CREATE TABLE acad.cpd_programme (
 	code VARCHAR(30) NOT NULL, 
 	title VARCHAR(200) NOT NULL, 
@@ -120,6 +146,31 @@ CREATE TABLE acad.curriculum (
 	id BINARY(16) NOT NULL, 
 	CONSTRAINT pk_curriculum PRIMARY KEY (id), 
 	CONSTRAINT uq_curriculum_tenant_id_code UNIQUE (tenant_id, code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE acad.qualification (
+	code VARCHAR(16) NOT NULL, 
+	name VARCHAR(160) NOT NULL, 
+	kind VARCHAR(16) NOT NULL, 
+	year_code VARCHAR(4), 
+	description VARCHAR(1000) NOT NULL, 
+	rules JSON NOT NULL, 
+	status VARCHAR(8) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_qualification PRIMARY KEY (id), 
+	CONSTRAINT uq_qualification_tenant_id_code UNIQUE (tenant_id, code), 
+	CONSTRAINT ck_qualification_kind CHECK (kind IN ('certificate','micro_credential')), 
+	CONSTRAINT ck_qualification_status CHECK (status IN ('active','retired')), 
+	CONSTRAINT ck_qualification_year_code CHECK (kind = 'micro_credential' OR year_code IN ('P6','JSS3','SSS3'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE acad.curriculum_version (
@@ -290,6 +341,36 @@ CREATE TABLE acad.appraisal (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_appraisal_tenant_id_staff_id ON acad.appraisal (tenant_id, staff_id);
+
+CREATE TABLE acad.award_round (
+	qualification_id BINARY(16) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	session_id BINARY(16) NOT NULL, 
+	status VARCHAR(9) NOT NULL, 
+	rules JSON NOT NULL, 
+	checked_at DATETIME(6), 
+	submitted_by BINARY(16), 
+	submitted_at DATETIME(6), 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	returned_reason VARCHAR(500), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_award_round PRIMARY KEY (id), 
+	CONSTRAINT uq_award_round_tenant_id_qualification_id_institution_id_b16c UNIQUE (tenant_id, qualification_id, institution_id, session_id), 
+	CONSTRAINT ck_award_round_status CHECK (status IN ('draft','submitted','returned','issued')), 
+	CONSTRAINT fk_award_round_qualification_id_qualification FOREIGN KEY(qualification_id) REFERENCES acad.qualification (id), 
+	CONSTRAINT fk_award_round_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_award_round_session_id_academic_period FOREIGN KEY(session_id) REFERENCES acad.academic_period (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE acad.curriculum_adoption (
 	version_id BINARY(16) NOT NULL, 
@@ -671,6 +752,68 @@ CREATE TABLE acad.appraisal_appeal (
 	CONSTRAINT fk_appraisal_appeal_appraisal_id_appraisal FOREIGN KEY(appraisal_id) REFERENCES acad.appraisal (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE acad.award_candidate (
+	round_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	eligible BOOL, 
+	checks JSON NOT NULL, 
+	decision VARCHAR(8) NOT NULL, 
+	reason VARCHAR(500), 
+	certificate_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_award_candidate PRIMARY KEY (id), 
+	CONSTRAINT uq_award_candidate_round_id_learner_id UNIQUE (round_id, learner_id), 
+	CONSTRAINT ck_award_candidate_decision CHECK (decision IN ('award','withhold')), 
+	CONSTRAINT fk_award_candidate_round_id_award_round FOREIGN KEY(round_id) REFERENCES acad.award_round (id), 
+	CONSTRAINT fk_award_candidate_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE acad.certificate (
+	certificate_no VARCHAR(24) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	qualification_id BINARY(16) NOT NULL, 
+	round_id BINARY(16) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	issued_on DATE NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	content JSON NOT NULL, 
+	content_hash VARCHAR(64) NOT NULL, 
+	vc_json JSON NOT NULL, 
+	signature VARCHAR(120) NOT NULL, 
+	code_hash BINARY(32) NOT NULL, 
+	supersedes_id BINARY(16), 
+	superseded_by BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_certificate PRIMARY KEY (id), 
+	CONSTRAINT uq_certificate_tenant_id_certificate_no UNIQUE (tenant_id, certificate_no), 
+	CONSTRAINT ck_certificate_status CHECK (status IN ('valid','revoked','superseded')), 
+	CONSTRAINT fk_certificate_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id), 
+	CONSTRAINT fk_certificate_qualification_id_qualification FOREIGN KEY(qualification_id) REFERENCES acad.qualification (id), 
+	CONSTRAINT fk_certificate_round_id_award_round FOREIGN KEY(round_id) REFERENCES acad.award_round (id), 
+	CONSTRAINT fk_certificate_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_certificate_supersedes_id_certificate FOREIGN KEY(supersedes_id) REFERENCES acad.certificate (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_certificate_tenant_id_learner_id ON acad.certificate (tenant_id, learner_id);
+
 CREATE TABLE acad.class_group (
 	institution_id BINARY(16) NOT NULL, 
 	session_id BINARY(16) NOT NULL, 
@@ -852,6 +995,60 @@ CREATE TABLE acad.exam_series (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_exam_series_tenant_id_institution_id_year ON acad.exam_series (tenant_id, institution_id, year);
+
+CREATE TABLE acad.certificate_event (
+	certificate_id BINARY(16) NOT NULL, 
+	kind VARCHAR(10) NOT NULL, 
+	at DATETIME(6) NOT NULL, 
+	`by` BINARY(16), 
+	reason VARCHAR(500), 
+	request_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_certificate_event PRIMARY KEY (id), 
+	CONSTRAINT ck_certificate_event_kind CHECK (kind IN ('issued','revoked','superseded')), 
+	CONSTRAINT fk_certificate_event_certificate_id_certificate FOREIGN KEY(certificate_id) REFERENCES acad.certificate (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_certificate_event_tenant_id_certificate_id ON acad.certificate_event (tenant_id, certificate_id);
+
+CREATE TABLE acad.certificate_request (
+	certificate_id BINARY(16) NOT NULL, 
+	kind VARCHAR(8) NOT NULL, 
+	reason VARCHAR(500) NOT NULL, 
+	evidence TEXT NOT NULL, 
+	status VARCHAR(8) NOT NULL, 
+	requested_by BINARY(16), 
+	requested_at DATETIME(6) NOT NULL, 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_note VARCHAR(500), 
+	new_certificate_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_certificate_request PRIMARY KEY (id), 
+	CONSTRAINT ck_certificate_request_kind CHECK (kind IN ('reissue','revoke')), 
+	CONSTRAINT ck_certificate_request_status CHECK (status IN ('pending','approved','rejected')), 
+	CONSTRAINT fk_certificate_request_certificate_id_certificate FOREIGN KEY(certificate_id) REFERENCES acad.certificate (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_certificate_request_tenant_id_status ON acad.certificate_request (tenant_id, status);
 
 CREATE TABLE acad.class_membership (
 	enrolment_id BINARY(16) NOT NULL, 

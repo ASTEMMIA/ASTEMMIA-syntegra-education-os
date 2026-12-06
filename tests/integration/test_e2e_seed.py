@@ -487,6 +487,84 @@ async def test_seed_for_browser_run(sm, world, engine):
     async with sm() as s, s.begin(), as_(a, a.infra, root):
         for area, topic, level, stem, options, key in ENTRANCE_BANK:
             await ent.add_item(s, ent.ItemIn(area, topic, level, stem, options, key))
+    # Certificate 360 (ADR-047): two officers of the State's certificate authority, the Primary
+    # School Leaving Certificate, and Primary 6B, whose report cards for the whole session are
+    # published: Adaeze meets the rules; Emeka's attendance does not.
+    from syntegra.assessment.models import ReportCard
+    from syntegra.certificates import api as certs
+
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        cert1 = await _user(s, a, "certificates@abia.example", "CERT", root)
+        await _user(s, a, "certificates2@abia.example", "CERT", root)
+    async with sm() as s, s.begin(), as_(a, cert1, root):
+        await certs.create_qualification(
+            s,
+            certs.QualificationIn(
+                "PSLC",
+                "Primary School Leaving Certificate",
+                "certificate",
+                "P6",
+                "Awarded by the State at the end of Primary 6 to pupils who meet its rules.",
+            ),
+        )
+    async with sm() as s, s.begin(), as_(a, a.reg, a.school):
+        p6b = await acad.create_class(s, a.aba.id, acad.ClassIn(a.s1.id, "P6", "B"))
+        terms = [t.id for t in (await acad.get_session(s, a.s1.id)).parts]
+        sixes = []
+        for given, family, phone in (
+            ("Adaeze", "Eze", "08036660021"),
+            ("Emeka", "Nwosu", "08036660022"),
+        ):
+            e = await lrn.register_direct(
+                s,
+                crypto,
+                a.aba.id,
+                pupil(
+                    given,
+                    family,
+                    born=day(2015, 5, 1),
+                    guardian_name=f"Parent {family}",
+                    guardian_phone=phone,
+                ),
+                lrn.EnrolIn(a.s1.id, "P6", class_id=p6b.id, starts_on=day(2026, 9, 14)),
+            )
+            sixes.append(e.learner_id)
+        parent = (await lrn.get_learner(s, sixes[0])).guardians[0].person_id
+        await lrn.give_guardian_account(
+            s, sixes[0], parent, "parent.eze@example.com", sign_in_url="x"
+        )
+    async with sm() as s, s.begin(), as_(a, scope=a.school):
+        for learner, present in zip(sixes, (58, 31), strict=True):
+            for n, term in enumerate(terms):
+                totals = (74, 68, 59, 63, 57, 52)
+                s.add(
+                    ReportCard(
+                        learner_id=learner,
+                        institution_id=a.aba.id,
+                        class_group_id=p6b.id,
+                        term_id=term,
+                        content={
+                            "subjects": [
+                                {"subject": c, "code": c, "total": str(t), "grade": "C"}
+                                for c, t in zip(
+                                    ("ENG", "MTH", "BST", "NVE", "CCA", "PVS"), totals, strict=True
+                                )
+                            ],
+                            "summary": {"subjects": 6, "average": "62.2", "position": 1},
+                            "attendance": {
+                                "opened": 60,
+                                "present": present,
+                                "late": 0,
+                                "absent": 60 - present,
+                            },
+                            "session": "2026/2027",
+                            "term": {"name": ("First term", "Second term", "Third term")[n]},
+                        },
+                        content_sha256="0" * 64,
+                        scope_node_id=a.school,
+                    )
+                )
+        await s.flush()
     # Made-up pilot institutions with demonstration learners, for the monitoring walk-through.
     from syntegra.pilot import api as pilot
     from tests.integration.test_pilot import PILOT

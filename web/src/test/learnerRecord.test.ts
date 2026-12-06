@@ -40,6 +40,12 @@ describe("Learner 360 section summaries", () => {
         { exam: "NCEE", number: "NCE2700003", published: false },
       ]),
     ).toEqual(["State placement 2027 · PLC2700001 · placed at Aba Secondary", "School test · SCH2700002 · not qualified", "NCEE · NCE2700003 · results not out"]);
+    expect(
+      summary("certificates", [
+        { award: "Primary School Leaving Certificate", certificate_no: "NG-AB-MOE-2026-000017", issued_on: "2026-12-04", status: "valid" },
+        { award: "Reading champion", certificate_no: "NG-AB-MOE-2026-000025", issued_on: "2026-12-05", status: "revoked" },
+      ]),
+    ).toEqual(["Primary School Leaving Certificate · NG-AB-MOE-2026-000017 · issued 4 Dec 2026", "Reading champion · NG-AB-MOE-2026-000025 · issued 5 Dec 2026 · revoked"]);
     expect(summary("transfers", [{ compiled_at: "2026-10-01T09:00:00", intact: false }])).toEqual(["Record sealed 1 Oct 2026 · does not match its seal"]);
     expect(summary("lessons", { term: "First term", items: [{}, {}, {}] })).toEqual(["3 lessons published in First term"]);
     const totals = { positive: 5, negative: 1, positive_30_days: 2, negative_30_days: 0 };

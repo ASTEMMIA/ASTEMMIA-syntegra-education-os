@@ -33,6 +33,7 @@ import { AdjustmentsPage, MySendPage, SendApprovalPage, SendApprovalsPage, SendP
 import { ExamArrangementsPage, StatutoryPage, StatutoryQueuePage } from "./pages/SendStatutory";
 import { EntranceExamPage, EntrancePage, ItemBankPage, MyEntrancePage } from "./pages/Entrance";
 import { CbtKiosk } from "./pages/Cbt";
+import { AwardListPage, CertificatePage, CertificatesPage, MyCertificatesPage, RequestsPage, SchoolCertificatesPage, VerifyPage } from "./pages/Certificates";
 import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
@@ -70,6 +71,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/results", label: "Results", show: s.can("results:approve") },
     { to: "/exam-timetable", label: "Exams", show: s.can("exam:schedule") },
     { to: "/external-exams", label: "External exams", show: s.can("exam_entry:manage") },
+    { to: "/certificates", label: "Certificates", show: s.can("certificate:prepare", "certificate:issue", "certificate:revoke") },
     { to: "/entrance", label: "Entrance exams", show: s.can("entrance:manage", "entrance:register", "entrance:mark", "entrance:approve") },
     { to: "/lesson-plans", label: "Lesson plans", show: s.can("lesson_plan:write", "lesson_plan:approve") },
     { to: "/curriculum-oversight", label: "Curriculum oversight", show: s.can("curriculum:oversee") && !!s.institution },
@@ -113,6 +115,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {parentOnly && <NavLink to="/my-behaviour">{student ? "Behaviour and check-in" : "Behaviour"}</NavLink>}
             {parentOnly && <NavLink to="/my-send">{student ? "My support" : "Support"}</NavLink>}
             {parentOnly && parent && <NavLink to="/my-entrance">Entrance exams</NavLink>}
+            {parentOnly && <NavLink to="/certificates/mine">Certificates</NavLink>}
             <NavLink to="/messages">
               Messages
               {unread > 0 && (
@@ -216,6 +219,7 @@ export function App() {
   const loc = useLocation();
   if (loc.pathname.startsWith("/sso/callback")) return <SsoCallback />;
   if (loc.pathname === "/cbt") return <CbtKiosk />;
+  if (loc.pathname === "/verify") return <VerifyPage />;
   if (s.status === "loading") return <Loading what="Signing you in" />;
   if (s.status === "signedout") return <SignIn />;
   const home = s.me ? family(s.me.grants) : null;
@@ -247,6 +251,12 @@ export function App() {
         <Route path="/entrance/items" element={<ItemBankPage />} />
         <Route path="/entrance/:id" element={<EntranceExamPage />} />
         <Route path="/my-entrance" element={<MyEntrancePage />} />
+        <Route path="/certificates" element={<CertificatesPage />} />
+        <Route path="/certificates/mine" element={<MyCertificatesPage />} />
+        <Route path="/certificates/requests" element={<RequestsPage />} />
+        <Route path="/certificates/lists/:id" element={<AwardListPage />} />
+        <Route path="/certificates/school/:id" element={<SchoolCertificatesPage />} />
+        <Route path="/certificates/:id" element={<CertificatePage />} />
         <Route path="/lesson-plans" element={<LessonPlansPage />} />
         <Route path="/daybook" element={<DaybookPage />} />
         <Route path="/safeguarding" element={<SafeguardingPage />} />

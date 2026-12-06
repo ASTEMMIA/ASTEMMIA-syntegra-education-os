@@ -89,7 +89,7 @@ async def test_the_integrated_record(sm, world):
         mine = await l360.learner_record(s, nneka, "learner", FRI)
         keys = {x.key: x for x in mine.sections}
         assert set(keys) == {
-            "enrolments", "learning", "transcripts", "entrance", "transfers",
+            "enrolments", "learning", "transcripts", "certificates", "entrance", "transfers",
             "lessons", "behaviour", "send", "fees", "safeguarding",
         }  # fmt: skip
         assert keys["fees"].status == "restricted" and "family" in keys["fees"].note

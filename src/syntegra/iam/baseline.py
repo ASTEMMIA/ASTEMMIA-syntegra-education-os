@@ -228,6 +228,12 @@ PERMISSIONS: dict[str, PermissionDef] = {
             T.CONFIDENTIAL,
         ),
         PermissionDef("entrance:register", "Entrance — register candidates", T.CONFIDENTIAL),
+        # Certificates (ADR-047): schools prepare award lists and ask for corrections.
+        PermissionDef(
+            "certificate:prepare",
+            "Certificate — prepare award lists and request corrections",
+            T.CONFIDENTIAL,
+        ),
         PermissionDef("entrance:mark", "Entrance — mark theory answers", T.CONFIDENTIAL),
         PermissionDef(
             "entrance:approve", "Entrance — approve the allocation of places", T.CONFIDENTIAL
@@ -510,6 +516,10 @@ def _parse() -> dict[str, dict[str, Cell]]:
         roles[role]["entrance:mark"] = Cell.YES
     for role in ("STA", "HEAD"):
         roles[role]["entrance:approve"] = Cell.YES
+    # Certificates (ADR-047): the head, institution administrator and registrar prepare a
+    # school's award lists; the certificate authority issues, and decides revocations.
+    for role in ("HEAD", "IADM", "REG"):
+        roles[role]["certificate:prepare"] = Cell.YES
     # Infrastructure and inspections (ADR-040).
     for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
         roles[role]["infrastructure:view"] = Cell.YES

@@ -76,6 +76,8 @@ export function summary(key: string, data: unknown): string[] {
     }
     case "transcripts":
       return arr(data).map((t) => `${str(t.reference)} · ${str(t.purpose)} · issued ${date(str(t.issued_on))}`);
+    case "certificates":
+      return arr(data).map((c) => `${str(c.award)} · ${str(c.certificate_no)} · issued ${date(str(c.issued_on))}${c.status === "valid" ? "" : ` · ${str(c.status)}`}`);
     case "entrance":
       return arr(data).map((r) => `${str(r.exam)} · ${str(r.number)} · ${r.placed_at ? `placed at ${str(r.placed_at)}` : r.published ? str(r.outcome).replace(/_/g, " ") : "results not out"}`);
     case "transfers":

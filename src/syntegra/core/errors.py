@@ -62,6 +62,12 @@ class PreconditionRequired(DomainError):
     title = "A required header is missing"
 
 
+class TooManyRequests(DomainError):
+    status = 429
+    type_slug = "too-many-requests"
+    title = "Too many requests"
+
+
 class InvariantViolation(DomainError):
     """A CEDA rule (e.g. P7 never overwrite) would be broken."""
 

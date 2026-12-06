@@ -11,7 +11,8 @@
 **Open:**
 * **P2-F's learner profile** (CEDA 24.3: competencies, portfolio, the curriculum compliance
   engine) will be one more section here, read from its own module, not a copy.
-* **Certificates** (P2-D) and the **LMS** (P2-E) likewise become sections when they are built.
+* **Certificates** (P2-D) joined as a section with ADR-047. The **LMS** (P2-E) becomes a
+  section when it is built.
 * **Export.** The record is a screen. A printable or signed copy of it is the transfer record
   (ADR-039) or a transcript (ADR-032); Learner 360 does not issue documents.
 
@@ -54,6 +55,7 @@ source (module and ADR), so anyone can see where a fact lives and correct it the
 | Schools and classes | Learners (ADR-029) | Yes | Yes | Yes |
 | This term (attendance, subjects, report cards, external exams) | Portal, attendance, assessment | Yes | Yes | Yes |
 | Transcripts | Assessment (ADR-032) | Yes | Yes | Yes |
+| Certificates | Certificate 360 (ADR-047) | Yes | Yes | Yes |
 | Entrance examinations | Entrance (ADR-045) | Yes | Yes | Yes |
 | Transfer records | Learners (ADR-039) | Yes | Yes | Yes |
 | Lessons published | Curriculum delivery (ADR-037) | No | Yes | Yes |

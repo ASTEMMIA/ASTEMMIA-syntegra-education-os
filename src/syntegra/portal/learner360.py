@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from syntegra.academic import api as academic
 from syntegra.assessment import api as assessment
 from syntegra.billing import api as billing
+from syntegra.certificates import api as certificates
 from syntegra.core.context import current_context
 from syntegra.core.errors import Forbidden, NotFound
 from syntegra.daybook import api as daybook
@@ -226,6 +227,12 @@ async def learner_record(
             "Transcripts",
             "Assessment (ADR-032)",
             lambda: assessment.transcripts(session, learner_id),
+        ),
+        await _section(
+            "certificates",
+            "Certificates",
+            "Certificate 360 (ADR-047)",
+            lambda: certificates.certificates_for(session, learner_id),
         ),
         await _section(
             "entrance",

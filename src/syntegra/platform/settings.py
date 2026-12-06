@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     # External examinations (ADR-036). No examination body offers schools an API yet: results
     # come in the body's results file. "auto" is the dev stand-in in dev/test and none elsewhere.
     exam_exchange: Literal["auto", "dev", "none"] = "auto"
+    # Certificates (ADR-047): the certificate authority's Ed25519 signing key, a base64url
+    # 32-byte seed from Secrets Manager. Unset, dev and test sign with a fixed development key and
+    # other environments cannot issue.
+    credential_signing_key: SecretStr | None = None
     idempotency_ttl_hours: int = 24
 
     # Single sign-on (ADR-016). Identity providers are configured per organisation in
