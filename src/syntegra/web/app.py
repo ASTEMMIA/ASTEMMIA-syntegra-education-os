@@ -62,6 +62,7 @@ from syntegra.web.routers import (
     inspection,
     institutions,
     learners,
+    lms,
     messaging,
     monitoring,
     notifications,
@@ -183,6 +184,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(entrance.kiosk)
     app.include_router(certificates.public)
     app.include_router(certificates.router)
+    app.include_router(lms.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():

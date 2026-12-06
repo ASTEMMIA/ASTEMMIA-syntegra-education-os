@@ -15,6 +15,7 @@ import syntegra.assessment.models
 import syntegra.attendance.models
 import syntegra.billing.models
 import syntegra.certificates.models
+import syntegra.lms.models
 import syntegra.curriculum.models
 import syntegra.daybook.models
 import syntegra.entrance.models

@@ -1,0 +1,316 @@
+"""The learning management system (CEDA §24.2, ADR-048): courses, resources, rubrics,
+assignments, submissions and the gradebook. Who may do what is decided in ``syntegra.lms.api``
+from the course's subject: its teacher, the school's head, the learners who take it and their
+parents."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+from urllib.parse import quote
+
+from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import JSONResponse, Response
+from pydantic import Field
+
+from syntegra.core.errors import ValidationFailed
+from syntegra.lms import api as lms
+from syntegra.platform.blobstore import BlobStore
+from syntegra.platform.scanning import Scanner
+from syntegra.web.deps import UowDep
+from syntegra.web.routers.common import dump
+from syntegra.web.schemas import Model
+
+router = APIRouter(prefix="/v1/lms", tags=["Learning (LMS)"])
+NO_STORE = {"Cache-Control": "no-store"}
+
+
+def _ok(v: Any, status: int = 200) -> JSONResponse:
+    return JSONResponse(dump(v), status_code=status)
+
+
+def _store(request: Request) -> BlobStore:
+    store: BlobStore = request.app.state.document_store
+    return store
+
+
+def _scanner(request: Request) -> Scanner:
+    scanner: Scanner = request.app.state.scanner
+    return scanner
+
+
+def _utc(d: datetime) -> datetime:
+    """Stored as naive UTC; a time without a zone is taken as UTC."""
+    return d.astimezone(UTC).replace(tzinfo=None) if d.tzinfo else d
+
+
+async def _files(files: list[UploadFile]) -> list[lms.FileIn]:
+    if len(files) > lms.MAX_FILES:
+        raise ValidationFailed(f"attach at most {lms.MAX_FILES} files")
+    out = []
+    for f in files:
+        data = await f.read(lms.MAX_FILE_BYTES + 1)
+        out.append(
+            lms.FileIn(data, (f.content_type or "").split(";")[0].strip(), f.filename or "file")
+        )
+    return out
+
+
+def _file(name: str, mime: str, data: bytes) -> Response:
+    return Response(
+        data,
+        media_type=mime,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
+            "X-Content-Type-Options": "nosniff",
+            **NO_STORE,
+        },
+    )
+
+
+class CourseBody(Model):
+    offering_id: uuid.UUID
+    title: str = Field(min_length=3, max_length=160)
+    description: str | None = Field(default=None, max_length=1000)
+
+
+class PublishBody(Model):
+    published: bool
+
+
+class LevelBody(Model):
+    label: str = Field(min_length=1, max_length=60)
+    points: Decimal = Field(ge=0, le=1000)
+    descriptor: str = Field(default="", max_length=300)
+
+
+class CriterionBody(Model):
+    title: str = Field(min_length=1, max_length=160)
+    levels: list[LevelBody] = Field(min_length=2, max_length=6)
+
+
+class RubricBody(Model):
+    institution_id: uuid.UUID
+    title: str = Field(min_length=3, max_length=160)
+    description: str | None = Field(default=None, max_length=1000)
+    criteria: list[CriterionBody] = Field(min_length=1, max_length=10)
+
+
+class AssignmentBody(Model):
+    title: str = Field(min_length=3, max_length=200)
+    instructions: str = Field(min_length=10, max_length=4000)
+    due_at: datetime
+    max_score: Decimal = Field(gt=0, le=1000)
+    late_policy: str = Field(default="accept", max_length=8)
+    rubric_id: uuid.UUID | None = None
+    term_id: uuid.UUID | None = None
+    component: str | None = Field(default=None, max_length=8)
+
+    def data(self) -> lms.AssignmentIn:
+        return lms.AssignmentIn(
+            self.title,
+            self.instructions,
+            _utc(self.due_at),
+            self.max_score,
+            self.late_policy,
+            self.rubric_id,
+            self.term_id,
+            self.component or None,
+        )
+
+
+class GradeBody(Model):
+    score: Decimal | None = Field(default=None, ge=0, le=1000)
+    levels: list[int] | None = Field(default=None, max_length=10)
+    feedback: str | None = Field(default=None, max_length=2000)
+
+
+class NoteBody(Model):
+    note: str = Field(min_length=3, max_length=500)
+
+
+# --------------------------------------------------------------------------- courses
+
+
+@router.get("/courses", summary="My courses: a teacher's subjects, a learner's or a child's")
+async def my_courses(uow: UowDep) -> JSONResponse:
+    return _ok({"items": await lms.my_courses(uow.session)})
+
+
+@router.post("/courses", summary="Open a subject's course (its teacher)")
+async def open_course(body: CourseBody, uow: UowDep) -> JSONResponse:
+    v = await lms.open_course(uow.session, body.offering_id, body.title, body.description)
+    return _ok(v, 201)
+
+
+@router.get("/courses/{course_id}", summary="A course: its resources and assignments")
+async def get_course(course_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.get_course(uow.session, course_id))
+
+
+@router.get("/courses/{course_id}/gradebook", summary="The gradebook (teacher and head)")
+async def gradebook(course_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.gradebook(uow.session, course_id))
+
+
+@router.post(
+    "/courses/{course_id}/resources",
+    summary="Add a resource: a document (multipart), a link or a video link",
+    status_code=201,
+)
+async def add_resource(
+    course_id: uuid.UUID,
+    request: Request,
+    uow: UowDep,
+    kind: str = Form(max_length=8),
+    title: str = Form(min_length=3, max_length=200),
+    note: str | None = Form(default=None, max_length=1000),
+    url: str | None = Form(default=None, max_length=1000),
+    publish: bool = Form(default=True),
+    file: UploadFile | None = File(default=None),  # noqa: B008
+) -> JSONResponse:
+    fin = (await _files([file]))[0] if file is not None else None
+    v = await lms.add_resource(
+        uow.session,
+        course_id,
+        kind=kind,
+        title=title,
+        note=note,
+        url=url,
+        file=fin,
+        store=_store(request),
+        scanner=_scanner(request),
+        publish=publish,
+    )
+    return _ok(v, 201)
+
+
+@router.put("/resources/{resource_id}/published", summary="Publish or withdraw a resource")
+async def publish_resource(resource_id: uuid.UUID, body: PublishBody, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.publish_resource(uow.session, resource_id, body.published))
+
+
+@router.get("/resources/{resource_id}/file", summary="Download a document resource")
+async def resource_file(resource_id: uuid.UUID, request: Request, uow: UowDep) -> Response:
+    return _file(*await lms.resource_file(uow.session, resource_id, _store(request)))
+
+
+# --------------------------------------------------------------------------- rubrics
+
+
+@router.get("/rubrics", summary="A school's rubrics")
+async def rubrics(institution_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok({"items": await lms.rubrics(uow.session, institution_id)})
+
+
+@router.post("/rubrics", summary="Make a rubric for the school")
+async def create_rubric(body: RubricBody, uow: UowDep) -> JSONResponse:
+    v = await lms.create_rubric(
+        uow.session,
+        body.institution_id,
+        body.title,
+        body.description,
+        [c.model_dump(mode="json") for c in body.criteria],
+    )
+    return _ok(v, 201)
+
+
+# --------------------------------------------------------------------------- assignments
+
+
+@router.post("/courses/{course_id}/assignments", summary="Draft an assignment")
+async def create_assignment(
+    course_id: uuid.UUID, body: AssignmentBody, uow: UowDep
+) -> JSONResponse:
+    return _ok(await lms.create_assignment(uow.session, course_id, body.data()), 201)
+
+
+@router.get("/assignments/{assignment_id}", summary="An assignment, with the work you may see")
+async def get_assignment(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.get_assignment(uow.session, assignment_id))
+
+
+@router.put("/assignments/{assignment_id}", summary="Change a draft assignment")
+async def update_assignment(
+    assignment_id: uuid.UUID, body: AssignmentBody, uow: UowDep
+) -> JSONResponse:
+    return _ok(await lms.update_assignment(uow.session, assignment_id, body.data()))
+
+
+@router.post("/assignments/{assignment_id}/set", summary="Set it: learners and families are told")
+async def set_assignment(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.set_assignment(uow.session, assignment_id))
+
+
+@router.post("/assignments/{assignment_id}/close", summary="Stop taking work")
+async def close_assignment(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.close_assignment(uow.session, assignment_id))
+
+
+@router.post(
+    "/assignments/{assignment_id}/submissions",
+    summary="Hand in work (multipart): a new version every time",
+    status_code=201,
+)
+async def submit(
+    assignment_id: uuid.UUID,
+    request: Request,
+    uow: UowDep,
+    text: str = Form(default="", max_length=20000),
+    files: list[UploadFile] = File(default=[]),  # noqa: B008
+) -> JSONResponse:
+    v = await lms.submit(
+        uow.session,
+        assignment_id,
+        text=text,
+        files=await _files(files),
+        store=_store(request),
+        scanner=_scanner(request),
+    )
+    return _ok(v, 201)
+
+
+@router.get("/submissions/{submission_id}/files/{index}", summary="Download a file of a submission")
+async def submission_file(
+    submission_id: uuid.UUID, index: int, request: Request, uow: UowDep
+) -> Response:
+    return _file(*await lms.submission_file(uow.session, submission_id, index, _store(request)))
+
+
+@router.put("/assignments/{assignment_id}/grades/{learner_id}", summary="Grade a learner's work")
+async def grade(
+    assignment_id: uuid.UUID, learner_id: uuid.UUID, body: GradeBody, uow: UowDep
+) -> JSONResponse:
+    v = await lms.grade(
+        uow.session,
+        assignment_id,
+        learner_id,
+        score=body.score,
+        levels=body.levels,
+        feedback=body.feedback,
+    )
+    return _ok(v)
+
+
+@router.post(
+    "/assignments/{assignment_id}/resubmissions/{learner_id}",
+    summary="Hand the work back for a new version",
+)
+async def ask_resubmission(
+    assignment_id: uuid.UUID, learner_id: uuid.UUID, body: NoteBody, uow: UowDep
+) -> JSONResponse:
+    return _ok(await lms.ask_resubmission(uow.session, assignment_id, learner_id, body.note))
+
+
+@router.post("/assignments/{assignment_id}/release", summary="Release the grades to families")
+async def release(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.release(uow.session, assignment_id))
+
+
+@router.post(
+    "/assignments/{assignment_id}/post", summary="Post released grades to the term's result sheet"
+)
+async def post_to_results(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.post_to_results(uow.session, assignment_id))
