@@ -26,6 +26,7 @@ import { AbsenceRequestsPage, LessonsPage } from "./pages/Absence";
 import { DevPayPage, FeesPage } from "./pages/Fees";
 import { CurriculumOversightPage, LessonPlansPage, SchemesPage } from "./pages/Curriculum";
 import { DaybookPage } from "./pages/Daybook";
+import { ReportConcernPage, SafeguardingCasePage, SafeguardingPage } from "./pages/Safeguarding";
 import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
@@ -48,6 +49,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   const teacher = me.grants.some((g) => g.role === "TCH");
   const school: NavItem[] = [
     { to: "/daybook", label: "Daybook", show: s.can("daybook:use") },
+    { to: "/safeguarding", label: "Safeguarding", show: s.can("safeguarding_case:manage", "safeguarding_case:view") },
+    { to: "/report-concern", label: "Report a concern", show: s.can("safeguarding_concern:record") && !s.can("safeguarding_case:manage") },
     { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend") },
     { to: "/lessons", label: "Lesson register", show: teacher && s.can("attendance:mark") },
     { to: "/absence-requests", label: "Absence requests", show: s.can("attendance:mark", "attendance:amend") },
@@ -225,6 +228,9 @@ export function App() {
         <Route path="/external-exams/:id" element={<ExamSeriesPage />} />
         <Route path="/lesson-plans" element={<LessonPlansPage />} />
         <Route path="/daybook" element={<DaybookPage />} />
+        <Route path="/safeguarding" element={<SafeguardingPage />} />
+        <Route path="/safeguarding/cases/:id" element={<SafeguardingCasePage />} />
+        <Route path="/report-concern" element={<ReportConcernPage />} />
         <Route path="/curriculum-oversight" element={<CurriculumOversightPage />} />
         <Route path="/schemes" element={<SchemesPage />} />
         <Route path="/report-cards/:id" element={<ReportCardPage />} />

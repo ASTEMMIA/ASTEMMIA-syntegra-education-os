@@ -455,3 +455,7 @@ li.panel.emergency { border-left: 4px solid var(--bad); }
 .finding { border-top: 1px solid var(--line); padding-top: 10px; }
 .finding h3 { margin: 0 0 4px; font-size: 1rem; }
 .report-summary { margin: 0; padding: 10px 12px; background: var(--soft); border-radius: var(--r); }
+
+/* Safeguarding (ADR-041) */
+.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; align-items: start; }
+.card-alert { border-left: 4px solid var(--bad); }

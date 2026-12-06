@@ -41,6 +41,8 @@ async def test_seed_for_browser_run(sm, world, engine):
         await _user(s, a, "scanner@contractor.example", "CAPT", a.school)
         await _user(s, a, "other@contractor.example", "CAPT", a.school)
         await _user(s, a, "archives@abia.example", "ARCH", root)
+        # The school's designated safeguarding lead (ADR-041).
+        await _user(s, a, "dsl@central.example", "DSL", a.school)
     async with sm() as s, s.begin(), as_(a, a.rec, a.school):
         series = {x.code: x for x in await rec.adopt_plan(s, a.aba.id)}
         pupil = await _person(s, "Chidi", "Eze", born=date(2016, 5, 1), sex="M")

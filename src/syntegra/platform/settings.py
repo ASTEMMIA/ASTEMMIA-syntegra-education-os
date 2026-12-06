@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # Messaging (ADR-030): "protected" conversations (pastoral, HR) use a separate key from the
     # institutional one, so reading them needs that key as well. Required outside dev/test.
     message_protected_kek_b64: SecretStr | None = None
+    # The separate key for safeguarding content (CEDA §10, §15; ADR-041).
+    safeguarding_kek_b64: SecretStr | None = None
 
     # Public forms (ADR-015). Production needs a real CAPTCHA and email sender.
     # "siteverify" works with Cloudflare Turnstile, hCaptcha and Google reCAPTCHA: all accept a

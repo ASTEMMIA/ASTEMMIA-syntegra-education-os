@@ -36,6 +36,7 @@ from syntegra.mdm.models import Person
 from syntegra.messaging.models import Conversation, Message
 from syntegra.platform.session import PLATFORM_BYPASS
 from syntegra.records.models import Document
+from syntegra.safeguarding import api as safeguarding
 
 BYPASS: dict[str, Any] = {PLATFORM_BYPASS: True}
 SCHOOL_TYPES = {"school"}
@@ -120,6 +121,8 @@ class Overview:
     schools: list[InstitutionStat] = field(default_factory=list)
     infrastructure: infra.Summary | None = None
     inspection: inspection.Summary | None = None
+    # Counts only: no child, reporter or content (ADR-041).
+    safeguarding: safeguarding.Summary | None = None
 
 
 def _ratio(learners: int, teachers: int) -> float | None:
@@ -337,4 +340,5 @@ async def overview(session: AsyncSession) -> Overview:
         schools=schools,
         infrastructure=await infra.summary(session, insts),
         inspection=await inspection.summary(session, [s.id for s in schools]),
+        safeguarding=await safeguarding.summary(session, [s.id for s in schools]),
     )

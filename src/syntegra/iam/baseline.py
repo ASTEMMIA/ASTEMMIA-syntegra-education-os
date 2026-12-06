@@ -185,6 +185,12 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "Infrastructure — broadband and solar installations",
             T.INTERNAL,
         ),
+        # Safeguarding (sg, CEDA §8.5, ADR-041): triage, record and decide on cases
+        PermissionDef(
+            "safeguarding_case:manage",
+            "Safeguarding — triage concerns and run cases (DSL)",
+            T.SPECIAL,
+        ),
         # Inspections (gov, CEDA §29.2, ADR-040)
         PermissionDef("inspection:configure", "Inspection — publish frameworks", T.INTERNAL),
         PermissionDef("inspection:conduct", "Inspection — plan, run and publish", T.CONFIDENTIAL),
@@ -437,6 +443,8 @@ def _parse() -> dict[str, dict[str, Cell]]:
     for role in ("HEAD", "IADM"):
         roles[role]["daybook:announce"] = Cell.YES
         roles[role]["daybook:supervise"] = Cell.YES
+    # Safeguarding (ADR-041): the designated safeguarding leads run the school's cases.
+    roles["DSL"]["safeguarding_case:manage"] = Cell.YES
     # Infrastructure and inspections (ADR-040).
     for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
         roles[role]["infrastructure:view"] = Cell.YES
