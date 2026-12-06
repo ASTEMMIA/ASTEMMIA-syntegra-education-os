@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { api } from "../api";
 import { useLoad } from "../session";
 import { ErrorNote, Loading, PageHead } from "../components/ui";
+import { NEED } from "./Send";
 
 interface SchoolStat {
   id: string;
@@ -74,6 +75,7 @@ export interface Overview {
   inspection: InspectionSummary;
   safeguarding: SafeguardingSummary;
   behaviour: BehaviourSummary;
+  send: SendSummary;
 }
 
 /** Counts only: no child, reporter or content (ADR-041). */
@@ -98,6 +100,24 @@ export interface BehaviourSummary {
   reviews_overdue: number;
   closed_90_days: number;
   met_90_days: number;
+}
+
+/** Counts only; null means one to four, which is not shown (ADR-043). */
+export interface SendSummary {
+  learners_enrolled: number;
+  learners_with_profile: number | null;
+  identification_rate: number | null;
+  by_stage: Record<string, number | null>;
+  by_need: Record<string, number | null>;
+  active_plans: number | null;
+  reviews_overdue: number | null;
+  adjustments_in_place: number | null;
+  access_arrangements: number | null;
+}
+
+/** A suppressed count says so instead of showing a number that could identify a child. */
+export function small(v: number | null): string {
+  return v === null ? "Fewer than 5" : v.toLocaleString("en-NG");
 }
 
 export interface InfraSummary {
@@ -351,6 +371,7 @@ export function MonitoringPage() {
       <InspectionSection x={d.inspection} />
       <SafeguardingSection x={d.safeguarding} />
       <BehaviourSection x={d.behaviour} />
+      <SendSection x={d.send} />
     </div>
   );
 }
@@ -445,3 +466,38 @@ function BehaviourSection({ x }: { x: BehaviourSummary }) {
     </section>
   );
 }
+
+/** A stage's count: suppressed (null) stays suppressed; a stage nobody is at is 0. */
+export function stageCount(x: Pick<SendSummary, "by_stage">, stage: string): string {
+  return stage in x.by_stage ? small(x.by_stage[stage] ?? null) : "0";
+}
+
+function SendSection({ x }: { x: SendSummary }) {
+  const needs = Object.entries(x.by_need).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
+  return (
+    <section className="panel stack" aria-label="Special educational needs">
+      <h2>Special educational needs</h2>
+      <p className="small muted">Counts only. A number from one to four is shown as &ldquo;fewer than 5&rdquo; so no child can be picked out.</p>
+      <div className="tiles">
+        <Tile
+          label="On the SEND register"
+          value={small(x.learners_with_profile)}
+          note={x.identification_rate !== null ? `${x.identification_rate}% of ${n(x.learners_enrolled)} learners` : `of ${n(x.learners_enrolled)} learners`}
+        />
+        <Tile label="Statutory plans" value={stageCount(x, "statutory_plan")} note={`${stageCount(x, "school_support")} on school support`} />
+        <Tile label="Active support plans" value={small(x.active_plans)} note={x.reviews_overdue === 0 ? "Reviews up to date" : `${small(x.reviews_overdue)} reviews overdue`} />
+        <Tile label="Classroom adjustments" value={small(x.adjustments_in_place)} note={`${small(x.access_arrangements)} exam arrangements`} />
+      </div>
+      {needs.length > 0 && (
+        <ul className="list small">
+          {needs.map(([need, count]) => (
+            <li key={need}>
+              {NEED[need] ?? need}: {small(count)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+

@@ -28,6 +28,7 @@ from syntegra.platform.crypto import (
     build_field_crypto,
     build_protected_cipher,
     build_safeguarding_cipher,
+    build_send_cipher,
 )
 from syntegra.platform.db import make_engine, make_sessionmaker
 from syntegra.platform.email import build_sender
@@ -54,6 +55,7 @@ from syntegra.web.routers import (
     governance,
     health,
     iam,
+    inclusion,
     infrastructure,
     inspection,
     institutions,
@@ -121,6 +123,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else None
         ),
     )
+    app.state.send_cipher = build_send_cipher(
+        env=settings.env,
+        kek_b64=settings.send_kek_b64.get_secret_value() if settings.send_kek_b64 else None,
+    )
     app.state.captcha = build_captcha(settings)  # refuses the dev stand-in outside dev/test
     app.state.email_sender = build_sender(settings)
     app.state.document_store = build_blob_store(settings)  # refuses local outside dev/test
@@ -170,6 +176,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(inspection.router)
     app.include_router(safeguarding.router)
     app.include_router(wellbeing.router)
+    app.include_router(inclusion.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():

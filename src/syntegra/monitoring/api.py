@@ -27,6 +27,7 @@ from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
 from syntegra.governance import api as governance
 from syntegra.hr.models import Staff, StaffPost
+from syntegra.inclusion import api as inclusion
 from syntegra.infrastructure import api as infra
 from syntegra.inspection import api as inspection
 from syntegra.institutions.models import Institution, InstitutionLevel
@@ -126,6 +127,8 @@ class Overview:
     safeguarding: safeguarding.Summary | None = None
     # Behaviour, wellbeing and interventions: counts only (ADR-042).
     behaviour: wellbeing.Summary | None = None
+    # SEND and inclusion: counts only, fewer than five shown as such (ADR-043).
+    send: inclusion.Summary | None = None
 
 
 def _ratio(learners: int, teachers: int) -> float | None:
@@ -345,4 +348,5 @@ async def overview(session: AsyncSession) -> Overview:
         inspection=await inspection.summary(session, [s.id for s in schools]),
         safeguarding=await safeguarding.summary(session, [s.id for s in schools]),
         behaviour=await wellbeing.summary(session, [s.id for s in schools]),
+        send=await inclusion.summary(session, [s.id for s in schools]),
     )

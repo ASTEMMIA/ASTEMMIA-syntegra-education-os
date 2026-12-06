@@ -209,3 +209,14 @@ def build_safeguarding_cipher(*, env: str, kek_b64: str | None) -> FieldCipher:
     else:
         kek = base64.b64decode(kek_b64)
     return FieldCipher(LocalKeyProvider(kek))
+
+
+def build_send_cipher(*, env: str, kek_b64: str | None) -> FieldCipher:
+    """The separate key for SEND profiles and review notes (ADR-043)."""
+    if kek_b64 is None:
+        if env not in ("dev", "test"):
+            raise RuntimeError("SYNTEGRA_SEND_KEK_B64 is required outside dev/test")
+        kek = _dev_key(b"send")
+    else:
+        kek = base64.b64decode(kek_b64)
+    return FieldCipher(LocalKeyProvider(kek))

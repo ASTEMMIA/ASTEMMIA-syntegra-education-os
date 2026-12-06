@@ -137,6 +137,9 @@ def test_dev_login_route_absent_when_disabled(monkeypatch):
     with pytest.raises(RuntimeError, match="SAFEGUARDING_KEK"):  # and the safeguarding key
         create_app(Settings(env="prod", dev_auth=False, token_signing_key_pem=pem, **keys))
     keys["safeguarding_kek_b64"] = base64.b64encode(os.urandom(32)).decode()
+    with pytest.raises(RuntimeError, match="SEND_KEK"):  # and the SEND key
+        create_app(Settings(env="prod", dev_auth=False, token_signing_key_pem=pem, **keys))
+    keys["send_kek_b64"] = base64.b64encode(os.urandom(32)).decode()
     with pytest.raises(RuntimeError, match="CAPTCHA"):  # public forms need a real CAPTCHA (ADR-015)
         create_app(Settings(env="prod", dev_auth=False, token_signing_key_pem=pem, **keys))
     captcha = {

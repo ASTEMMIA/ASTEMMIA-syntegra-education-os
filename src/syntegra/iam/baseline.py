@@ -209,6 +209,11 @@ PERMISSIONS: dict[str, PermissionDef] = {
         PermissionDef(
             "intervention:manage", "Interventions — plan, review and close", T.RESTRICTED
         ),
+        # SEND and inclusion (send, CEDA §23.2, ADR-043)
+        PermissionDef(
+            "send:manage", "SEND — profiles, plans, reviews and adjustments (SENCO)", T.SPECIAL
+        ),
+        PermissionDef("send_plan:approve", "SEND — approve support plans", T.SPECIAL),
         # Inspections (gov, CEDA §29.2, ADR-040)
         PermissionDef("inspection:configure", "Inspection — publish frameworks", T.INTERNAL),
         PermissionDef("inspection:conduct", "Inspection — plan, run and publish", T.CONFIDENTIAL),
@@ -472,6 +477,9 @@ def _parse() -> dict[str, dict[str, Cell]]:
         roles[role]["wellbeing:follow_up"] = Cell.YES
     for role in ("PAST", "DSL", "SENCO", "IADM", "HEAD"):
         roles[role]["intervention:manage"] = Cell.YES
+    # SEND (ADR-043): the SENCO runs the school's SEND register; the head approves plans.
+    roles["SENCO"]["send:manage"] = Cell.YES
+    roles["HEAD"]["send_plan:approve"] = Cell.YES
     # Infrastructure and inspections (ADR-040).
     for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
         roles[role]["infrastructure:view"] = Cell.YES

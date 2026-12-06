@@ -28,6 +28,7 @@ import { CurriculumOversightPage, LessonPlansPage, SchemesPage } from "./pages/C
 import { DaybookPage } from "./pages/Daybook";
 import { ReportConcernPage, SafeguardingCasePage, SafeguardingPage } from "./pages/Safeguarding";
 import { BehaviourLearnerPage, BehaviourPage, InterventionPage, MyBehaviourPage, WellbeingPage } from "./pages/Behaviour";
+import { AdjustmentsPage, MySendPage, SendApprovalPage, SendApprovalsPage, SendPage, SendProfilePage } from "./pages/Send";
 import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
@@ -54,6 +55,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/report-concern", label: "Report a concern", show: s.can("safeguarding_concern:record") && !s.can("safeguarding_case:manage") },
     { to: "/behaviour", label: "Behaviour", show: s.can("behaviour:record") },
     { to: "/wellbeing", label: "Wellbeing", show: s.can("wellbeing:follow_up", "intervention:manage") },
+    { to: "/send", label: "SEND", show: s.can("send:manage", "send_plan:approve") || (s.can("send_profile:view") && s.cell("send_profile:view") !== "A") },
+    { to: "/adjustments", label: "Adjustments", show: s.can("send_adjustments:view") && !s.can("send:manage") },
     { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend") },
     { to: "/lessons", label: "Lesson register", show: teacher && s.can("attendance:mark") },
     { to: "/absence-requests", label: "Absence requests", show: s.can("attendance:mark", "attendance:amend") },
@@ -101,6 +104,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {parentOnly && parent && <NavLink to="/children">My children</NavLink>}
             {parentOnly && parent && <NavLink to="/fees">Fees</NavLink>}
             {parentOnly && <NavLink to="/my-behaviour">{student ? "Behaviour and check-in" : "Behaviour"}</NavLink>}
+            {parentOnly && parent && <NavLink to="/my-send">Support</NavLink>}
             <NavLink to="/messages">
               Messages
               {unread > 0 && (
@@ -240,6 +244,12 @@ export function App() {
         <Route path="/wellbeing" element={<WellbeingPage />} />
         <Route path="/interventions/:id" element={<InterventionPage />} />
         <Route path="/my-behaviour" element={<MyBehaviourPage />} />
+        <Route path="/send" element={<SendPage />} />
+        <Route path="/send/profiles/:id" element={<SendProfilePage />} />
+        <Route path="/send/approvals" element={<SendApprovalsPage />} />
+        <Route path="/send/approvals/:planId" element={<SendApprovalPage />} />
+        <Route path="/adjustments" element={<AdjustmentsPage />} />
+        <Route path="/my-send" element={<MySendPage />} />
         <Route path="/curriculum-oversight" element={<CurriculumOversightPage />} />
         <Route path="/schemes" element={<SchemesPage />} />
         <Route path="/report-cards/:id" element={<ReportCardPage />} />

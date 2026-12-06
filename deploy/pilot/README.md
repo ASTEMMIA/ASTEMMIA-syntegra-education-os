@@ -42,6 +42,8 @@ stand-ins. Set:
 
 * `SYNTEGRA_SAFEGUARDING_KEK_B64`: the key for safeguarding concerns and case chronologies
   (ADR-041), 32 random bytes in base64, kept apart from the field and messaging keys.
+* `SYNTEGRA_SEND_KEK_B64`: the key for SEND profile backgrounds and review notes (ADR-043),
+  32 random bytes in base64, kept apart from every other key.
 * `SYNTEGRA_MALWARE_SCANNER=clamd`, `SYNTEGRA_CLAMD_HOST` (and `SYNTEGRA_CLAMD_PORT`, default
   3310): a clamd sidecar with freshclam updating its signatures. Required: records uploads are
   refused while it is down, and message attachments are held until it is back.

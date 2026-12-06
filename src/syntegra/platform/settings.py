@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     message_protected_kek_b64: SecretStr | None = None
     # The separate key for safeguarding content (CEDA §10, §15; ADR-041).
     safeguarding_kek_b64: SecretStr | None = None
+    # The separate key for SEND profiles and review notes (CEDA §10, §15; ADR-043).
+    send_kek_b64: SecretStr | None = None
 
     # Public forms (ADR-015). Production needs a real CAPTCHA and email sender.
     # "siteverify" works with Cloudflare Turnstile, hCaptcha and Google reCAPTCHA: all accept a

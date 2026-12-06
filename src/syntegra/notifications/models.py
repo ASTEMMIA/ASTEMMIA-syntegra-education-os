@@ -18,7 +18,7 @@ from syntegra.platform.db import Base
 
 S = "msg"
 _CATEGORIES = (
-    "'message','announcement','emergency','fees','attendance','results','behaviour','system'"
+    "'message','announcement','emergency','fees','attendance','results','behaviour','send','system'"
 )
 
 
