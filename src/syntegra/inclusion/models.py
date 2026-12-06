@@ -17,6 +17,17 @@ records the other professionals working with the learner.
 
 When the learner moves school, the SENCO hands the profile over and a SENCO at the receiving
 school accepts it (CEDA §8.4).
+
+ADR-044 adds the rest of the cycle:
+
+* **Statutory assessment.** When school support is not enough, the SENCO asks the State for a
+  statutory assessment, with the parents' consent and the evidence. A State SEND officer decides
+  whether to assess, gathers advice from professionals, and issues a statutory plan, which
+  replaces the school's plan. The deadlines are the State's to confirm.
+* **Exam boards.** The SENCO applies to WAEC, NECO or NABTEB for a learner's access arrangement
+  in an exam series, sends the board the list, and records the board's decision.
+* **Parents' responses.** A parent agrees or disagrees with the active plan in the portal. Each
+  response is kept; the newest is the parent's current view.
 """
 
 from __future__ import annotations
@@ -268,7 +279,10 @@ class ProfileAccess(Base, TenantScoped, Evidential):
     __tablename__ = "profile_access"
     __audit_entity__ = "send_profile_access"
     __table_args__ = (
-        CheckConstraint("mode IN ('senco','purpose','approval','handover','parent')", name="mode"),
+        CheckConstraint(
+            "mode IN ('senco','purpose','approval','handover','parent','state','learner')",
+            name="mode",
+        ),
         Index(None, "tenant_id", "profile_id", "at"),
         {"schema": S},
     )
@@ -312,3 +326,118 @@ class ProfileHandover(Base, TenantScoped):
     status: Mapped[str] = mapped_column(String(9), nullable=False, default="sent")
     accepted_by: Mapped[uuid.UUID | None]
     accepted_at: Mapped[datetime | None]
+
+
+STATUTORY_STATUSES = ("requested", "assessing", "declined", "issued", "withdrawn")
+APPLICATION_STATUSES = ("applied", "approved", "declined", "withdrawn")
+
+
+class StatutoryRequest(Base, TenantScoped, Permanent):
+    """The SENCO asks the State for a statutory assessment; a State SEND officer decides."""
+
+    __tablename__ = "statutory_request"
+    __audit_entity__ = "send_statutory_request"
+    __audit_exclude__ = frozenset({"row_version", "updated_at", "reason_enc"})
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_in(STATUTORY_STATUSES)})", name="status"),
+        CheckConstraint(
+            "status NOT IN ('declined','withdrawn') OR decision_note IS NOT NULL",
+            name="decision_note",
+        ),
+        CheckConstraint("status <> 'issued' OR plan_id IS NOT NULL", name="issued"),
+        Index(None, "tenant_id", "status", "decide_by"),
+        Index(None, "tenant_id", "profile_id"),
+        {"schema": S},
+    )
+
+    profile_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("send.send_profile.id"), nullable=False
+    )
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    requested_by: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    requested_at: Mapped[datetime] = mapped_column(nullable=False)
+    reason_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    # What the school has tried and what it sends: ["Two IEP reviews", "Reading age report"].
+    evidence: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    parent_consent_on: Mapped[date] = mapped_column(nullable=False)
+    decide_by: Mapped[date] = mapped_column(nullable=False)
+    issue_by: Mapped[date] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(9), nullable=False, default="requested")
+    assessing_at: Mapped[datetime | None]
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("send.support_plan.id"))
+
+
+class StatutoryAdvice(Base, TenantScoped, Evidential):
+    """Advice from a professional for a statutory assessment. Never changed."""
+
+    __tablename__ = "statutory_advice"
+    __audit_entity__ = "send_statutory_advice"
+    __audit_exclude__ = frozenset({"row_version", "updated_at", "summary_enc"})
+    __table_args__ = (
+        CheckConstraint(f"agency IN ({_in(AGENCIES)})", name="agency"),
+        Index(None, "tenant_id", "request_id", "received_on"),
+        {"schema": S},
+    )
+
+    request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("send.statutory_request.id"), nullable=False
+    )
+    agency: Mapped[str] = mapped_column(String(24), nullable=False)
+    professional: Mapped[str] = mapped_column(String(200), nullable=False)
+    received_on: Mapped[date] = mapped_column(nullable=False)
+    summary_enc: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    recorded_by: Mapped[uuid.UUID | None]
+
+
+class ArrangementApplication(Base, TenantScoped, Permanent):
+    """An access arrangement applied for with an exam board, for one series."""
+
+    __tablename__ = "arrangement_application"
+    __audit_entity__ = "send_arrangement_application"
+    __table_args__ = (
+        CheckConstraint(f"status IN ({_in(APPLICATION_STATUSES)})", name="status"),
+        CheckConstraint(
+            "status NOT IN ('approved','declined') OR decided_on IS NOT NULL", name="decided"
+        ),
+        Index(None, "tenant_id", "series_id", "status"),
+        Index(None, "tenant_id", "arrangement_id"),
+        {"schema": S},
+    )
+
+    arrangement_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("send.access_arrangement.id"), nullable=False
+    )
+    series_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.exam_series.id"), nullable=False)
+    entry_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.exam_entry.id"), nullable=False)
+    learner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.learner.id"), nullable=False)
+    status: Mapped[str] = mapped_column(String(9), nullable=False, default="applied")
+    applied_by: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    applied_at: Mapped[datetime] = mapped_column(nullable=False)
+    body_reference: Mapped[str | None] = mapped_column(String(60))
+    decided_on: Mapped[date | None]
+    recorded_by: Mapped[uuid.UUID | None]
+    note: Mapped[str | None] = mapped_column(String(500))
+
+
+class PlanResponse(Base, TenantScoped, Evidential):
+    """A parent agrees or disagrees with the active plan. The newest is their current view."""
+
+    __tablename__ = "plan_response"
+    __audit_entity__ = "send_plan_response"
+    __table_args__ = (
+        CheckConstraint("response IN ('agreed','disagreed')", name="response"),
+        CheckConstraint("response = 'agreed' OR comment IS NOT NULL", name="comment"),
+        Index(None, "tenant_id", "plan_id", "at"),
+        {"schema": S},
+    )
+
+    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("send.support_plan.id"), nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    response: Mapped[str] = mapped_column(String(9), nullable=False)
+    comment: Mapped[str | None] = mapped_column(String(1000))
+    at: Mapped[datetime] = mapped_column(nullable=False)

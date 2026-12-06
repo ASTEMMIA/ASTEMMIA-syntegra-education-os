@@ -4,6 +4,9 @@
  * outcomes, classroom adjustments and exam access arrangements, and the specialists involved.
  * Teachers see only what to do differently, never the needs. The head and the DSL open a profile
  * only for a stated reason; every reading is logged. Parents see their own child's support.
+ *
+ * ADR-044: the SENCO asks the State for a statutory assessment and applies to the exam boards
+ * for access arrangements; a parent agrees or disagrees with the plan; a learner reads their own.
  */
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -44,6 +47,47 @@ export interface Plan {
   reviews: Review[];
   can_edit: boolean;
   can_decide: boolean;
+  responses: PlanResponse[];
+}
+
+export interface PlanResponse {
+  who: string;
+  response: "agreed" | "disagreed";
+  comment: string | null;
+  at: string;
+  mine: boolean;
+}
+
+export interface Application {
+  id: string;
+  series_id: string;
+  series_name: string;
+  candidate_number: string;
+  status: string;
+  applied_at: string;
+  body_reference: string | null;
+  decided_on: string | null;
+  note: string | null;
+}
+
+export interface StatutoryRow {
+  id: string;
+  profile_id: string;
+  learner_name: string;
+  school: string;
+  status: string;
+  requested_by: string | null;
+  requested_at: string;
+  parent_consent_on: string;
+  evidence: string[];
+  decide_by: string;
+  issue_by: string;
+  overdue: boolean;
+  advice: number;
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  plan_id: string | null;
 }
 
 export interface Adjustment {
@@ -68,9 +112,10 @@ export interface Arrangement {
   ends_on: string | null;
   ended: boolean;
   end_reason: string | null;
+  applications?: Application[];
 }
 
-interface Involvement {
+export interface Involvement {
   id: string;
   agency: string;
   professional: string | null;
@@ -90,7 +135,7 @@ interface Handover {
   status: string;
 }
 
-interface Profile {
+export interface Profile {
   id: string;
   learner_id: string;
   learner_name: string;
@@ -111,8 +156,11 @@ interface Profile {
   involvement: Involvement[];
   access_log: { who: string; mode: string; purpose: string | null; at: string }[];
   handover: Handover | null;
-  access: "manage" | "purpose";
+  access: "manage" | "purpose" | "state";
   can_hand_over: boolean;
+  statutory: StatutoryRow[];
+  exam_entries: { series_id: string; series_name: string; candidate_number: string }[];
+  can_request_statutory: boolean;
 }
 
 interface Row {
@@ -160,6 +208,8 @@ interface Family {
   adjustments: Adjustment[];
   arrangements: Arrangement[];
   involvement: Involvement[];
+  statutory: string | null;
+  can_respond: boolean;
 }
 
 // --------------------------------------------------------------------------- words
@@ -234,6 +284,21 @@ export const ACCESS_MODE: Record<string, string> = {
   approval: "Plan approval",
   handover: "Handover",
   parent: "Parent",
+  state: "State SEND officer",
+  learner: "The learner",
+};
+export const STATUTORY: Record<string, string> = {
+  requested: "With the State to decide",
+  assessing: "Being assessed",
+  declined: "Not assessed",
+  issued: "Statutory plan issued",
+  withdrawn: "Withdrawn",
+};
+export const APPLICATION: Record<string, string> = {
+  applied: "Applied",
+  approved: "Approved by the board",
+  declined: "Refused by the board",
+  withdrawn: "Withdrawn",
 };
 
 export function arrangementText(x: Pick<Arrangement, "kind" | "extra_time_percent">): string {
@@ -560,11 +625,54 @@ function ProfileView({ p, reload }: { p: Profile; reload: () => void }) {
               {x.evidence && <span className="muted"> · {x.evidence}</span>}
               {x.ended && <span className="muted"> · ended: {x.end_reason}</span>}
               {manage && !x.ended && <EndWithReason path={`/v1/send/arrangements/${x.id}/end`} done={reload} />}
+              {(x.applications ?? []).length > 0 && (
+                <ul className="list small">
+                  {(x.applications ?? []).map((a) => (
+                    <li key={a.id}>
+                      {a.series_name} · {APPLICATION[a.status] ?? a.status}
+                      {a.body_reference && ` · ${a.body_reference}`}
+                      {a.note && <span className="muted"> · {a.note}</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {manage && !x.ended && p.exam_entries.length > 0 && <ApplyToBoard arrangement={x} entries={p.exam_entries} done={reload} />}
             </li>
           ))}
         </ul>
         {manage && <AddArrangement profileId={p.id} done={reload} />}
+        {manage && (
+          <p className="small">
+            <Link to="/send/exam-arrangements">Exam boards: send the lists and record decisions</Link>
+          </p>
+        )}
       </section>
+
+      {(p.statutory.length > 0 || p.can_request_statutory) && (
+        <section className="panel stack" aria-label="Statutory assessment">
+          <h2>Statutory assessment</h2>
+          <ul className="list">
+            {p.statutory.map((r) => (
+              <li key={r.id}>
+                <strong>{STATUTORY[r.status] ?? r.status}</strong> · asked {date(r.requested_at)}
+                {r.requested_by && ` by ${r.requested_by}`}
+                {["requested", "assessing"].includes(r.status) && (
+                  <span className="muted">
+                    {" "}
+                    · {r.status === "requested" ? `decision due ${date(r.decide_by)}` : `plan due ${date(r.issue_by)}`}
+                    {r.overdue && " (overdue)"}
+                  </span>
+                )}
+                {r.decision_note && <div className="small muted">{r.decision_note}</div>}
+                {p.access === "manage" && ["requested", "assessing"].includes(r.status) && (
+                  <EndWithReason path={`/v1/send/statutory/${r.id}/withdraw`} done={reload} label="Withdraw" />
+                )}
+              </li>
+            ))}
+          </ul>
+          {manage && p.can_request_statutory && <RequestStatutory profileId={p.id} done={reload} />}
+        </section>
+      )}
 
       <section className="panel stack" aria-label="Specialists">
         <h2>Specialists involved</h2>
@@ -732,6 +840,19 @@ function PlanCard({ plan, manage, done }: { plan: Plan; manage: boolean; done: (
         </div>
       )}
       <ErrorNote error={submit.error} />
+      {plan.responses.length > 0 && (
+        <>
+          <h4>Parents' responses</h4>
+          <ul className="list small">
+            {plan.responses.map((r, i) => (
+              <li key={i}>
+                <strong>{r.who}</strong> {r.response === "agreed" ? "agreed" : "disagreed"} · {dateTime(r.at)}
+                {r.comment && <span className="muted"> · {r.comment}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {plan.reviews.length > 0 && (
         <>
           <h4>Reviews</h4>
@@ -1005,6 +1126,96 @@ function AddArrangement({ profileId, done }: { profileId: string; done: () => vo
   );
 }
 
+function ApplyToBoard({ arrangement, entries, done }: { arrangement: Arrangement; entries: Profile["exam_entries"]; done: () => void }) {
+  const taken = new Set((arrangement.applications ?? []).filter((a) => a.status !== "withdrawn").map((a) => a.series_id));
+  const open = entries.filter((e) => !taken.has(e.series_id));
+  const [series, setSeries] = useState(open[0]?.series_id ?? "");
+  const apply = useAction(() => api(`/v1/send/arrangements/${arrangement.id}/applications`, { json: { series_id: series } }), done);
+  if (open.length === 0) return null;
+  return (
+    <form
+      className="row"
+      aria-label={`Apply to the exam board for ${arrangementText(arrangement)}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        void apply.run();
+      }}
+    >
+      <Field label="Exam series">
+        {(id) => (
+          <select id={id} value={series} onChange={(e) => setSeries(e.target.value)}>
+            {open.map((o) => (
+              <option key={o.series_id} value={o.series_id}>
+                {o.series_name} · {o.candidate_number}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Button type="submit" kind="secondary" busy={apply.busy}>
+        Apply to the board
+      </Button>
+      <ErrorNote error={apply.error} />
+    </form>
+  );
+}
+
+function RequestStatutory({ profileId, done }: { profileId: string; done: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const [evidence, setEvidence] = useState("");
+  const [consent, setConsent] = useState("");
+  const ask = useAction(
+    () =>
+      api(`/v1/send/profiles/${profileId}/statutory`, {
+        json: {
+          reason: reason.trim(),
+          evidence: evidence.split("\n").map((x) => x.trim()).filter(Boolean),
+          parent_consent_on: consent,
+        },
+      }),
+    () => {
+      setOpen(false);
+      done();
+    },
+  );
+  if (!open)
+    return (
+      <div className="row">
+        <Button kind="secondary" onClick={() => setOpen(true)}>
+          Ask the State for a statutory assessment
+        </Button>
+      </div>
+    );
+  return (
+    <form
+      className="stack"
+      aria-label="Ask for a statutory assessment"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void ask.run();
+      }}
+    >
+      <Field label="Why school support is not enough" hint="What has been tried, for how long, and what changed.">
+        {(id) => <textarea id={id} rows={4} minLength={20} maxLength={4000} value={reason} onChange={(e) => setReason(e.target.value)} />}
+      </Field>
+      <Field label="Evidence sent with the request" hint="One item per line, up to ten.">
+        {(id) => <textarea id={id} rows={3} value={evidence} onChange={(e) => setEvidence(e.target.value)} />}
+      </Field>
+      <Field label="Parents gave consent on">{(id) => <input id={id} type="date" value={consent} onChange={(e) => setConsent(e.target.value)} />}</Field>
+      <ErrorNote error={ask.error} />
+      <div className="row">
+        <Button type="submit" busy={ask.busy}>
+          Send to the State
+        </Button>
+        <Button kind="quiet" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function AddInvolvement({ profileId, done }: { profileId: string; done: () => void }) {
   const [agency, setAgency] = useState("educational_psychologist");
   const [who, setWho] = useState("");
@@ -1047,7 +1258,7 @@ function AddInvolvement({ profileId, done }: { profileId: string; done: () => vo
   );
 }
 
-function EndWithReason({ path, done }: { path: string; done: () => void }) {
+function EndWithReason({ path, done, label = "End" }: { path: string; done: () => void; label?: string }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const end = useAction(() => api(path, { json: { reason: reason.trim() } }), done);
@@ -1056,7 +1267,7 @@ function EndWithReason({ path, done }: { path: string; done: () => void }) {
       <>
         {" "}
         <button type="button" className="link" onClick={() => setOpen(true)}>
-          End
+          {label}
         </button>
       </>
     );
@@ -1068,9 +1279,9 @@ function EndWithReason({ path, done }: { path: string; done: () => void }) {
         void end.run();
       }}
     >
-      <Field label="Why it ends">{(id) => <input id={id} minLength={5} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+      <Field label="Why">{(id) => <input id={id} minLength={5} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
       <Button type="submit" kind="secondary" busy={end.busy}>
-        End it
+        {label === "End" ? "End it" : label}
       </Button>
       <ErrorNote error={end.error} />
     </form>
@@ -1304,10 +1515,11 @@ export function AdjustmentsPage() {
 // --------------------------------------------------------------------------- parents
 
 export function MySendPage() {
-  const v = useLoad(() => api<Items<Family>>("/v1/my/send"), []);
+  const v = useLoad(() => api<Items<Family> & { learner?: boolean }>("/v1/my/send"), []);
+  const learner = v.data?.learner === true;
   return (
     <div className="page">
-      <PageHead eyebrow="My children" title="Support at school" />
+      <PageHead eyebrow={learner ? "My support" : "My children"} title="Support at school" />
       {v.loading && !v.data && <Loading />}
       <ErrorNote error={v.error} />
       {v.data && v.data.items.length === 0 && <Empty title="Nothing to show" />}
@@ -1318,6 +1530,7 @@ export function MySendPage() {
             rows={[
               ["Main need", NEED[c.primary_need] ?? c.primary_need],
               ["Support", STAGE[c.stage] ?? c.stage],
+              ...(c.statutory ? ([["Statutory assessment", STATUTORY[c.statutory] ?? c.statutory]] as [string, string][]) : []),
             ]}
           />
           {c.plan && (
@@ -1330,6 +1543,7 @@ export function MySendPage() {
               </ol>
               <p className="prewrap">{c.plan.provision}</p>
               <p className="muted">Next review by {date(c.plan.review_due)}</p>
+              {c.can_respond && <RespondToPlan plan={c.plan} done={v.reload} />}
               {c.plan.reviews.slice(0, 1).map((r) => (
                 <div key={r.id} className="stack small">
                   <strong>Last review, {date(r.held_on)}</strong>
@@ -1371,6 +1585,52 @@ export function MySendPage() {
           )}
         </section>
       ))}
+    </div>
+  );
+}
+
+function RespondToPlan({ plan, done }: { plan: Plan; done: () => void }) {
+  const mine = plan.responses.find((r) => r.mine);
+  const [comment, setComment] = useState("");
+  const [changing, setChanging] = useState(!mine);
+  const say = useAction(
+    (agree: boolean) => api(`/v1/my/send/plans/${plan.id}/response`, { json: { agree, comment: comment.trim() || null } }),
+    () => {
+      setComment("");
+      setChanging(false);
+      done();
+    },
+  );
+  return (
+    <div className="card stack" aria-label="Your response to the plan">
+      {mine && (
+        <p role="status">
+          You {mine.response === "agreed" ? "agreed with" : "disagreed with"} this plan on {date(mine.at)}
+          {mine.comment ? `: ${mine.comment.replace(/[.!?]+$/, "")}.` : "."}
+        </p>
+      )}
+      {changing ? (
+        <>
+          <Field label="Your comments" hint="If you disagree, say what you would change.">
+            {(id) => <textarea id={id} rows={3} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} />}
+          </Field>
+          <ErrorNote error={say.error} />
+          <div className="row">
+            <Button busy={say.busy} onClick={() => say.run(true)}>
+              I agree with the plan
+            </Button>
+            <Button kind="secondary" busy={say.busy} onClick={() => say.run(false)}>
+              I disagree
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="row">
+          <Button kind="quiet" onClick={() => setChanging(true)}>
+            Change my response
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

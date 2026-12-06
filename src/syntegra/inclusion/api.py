@@ -13,11 +13,21 @@ specialist involvement and handover (CEDA §13 and §23.2, ADR-043).
 * **Background and review notes** are encrypted with the SEND key.
 * **Handover.** When the learner has transferred, the SENCO sends the profile to the receiving
   school; a SENCO there accepts it and the profile moves, with its plans and adjustments.
+* **Statutory assessment (ADR-044).** The SENCO asks, with the parents' consent; a State SEND
+  officer (``send_statutory:decide``) decides whether to assess, records the professionals'
+  advice and issues the statutory plan, which replaces the school's plan. Every reading by the
+  State is logged.
+* **Exam boards (ADR-044).** The SENCO applies for an access arrangement in an exam series,
+  downloads the list for the board and records the board's decision.
+* **Parents' responses and the learner's view (ADR-044).** A parent agrees or disagrees with the
+  active plan; a learner reads their own support, as a parent does, and the reading is logged.
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import uuid
 from collections.abc import Iterable, Sequence
 from contextlib import AbstractContextManager
@@ -30,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.academic import api as acad
 from syntegra.academic.models import ClassGroup
+from syntegra.assessment.models import ExamEntry, ExamSeries
 from syntegra.attendance import absence
 from syntegra.core.canonical import canonical_json
 from syntegra.core.clock import today, utcnow
@@ -49,14 +60,18 @@ from syntegra.inclusion.models import (
     STAGES,
     AccessArrangement,
     Adjustment,
+    ArrangementApplication,
     Involvement,
+    PlanResponse,
     PlanReview,
     ProfileAccess,
     ProfileHandover,
     SendProfile,
+    StatutoryAdvice,
+    StatutoryRequest,
     SupportPlan,
 )
-from syntegra.institutions.models import Institution
+from syntegra.institutions.models import EducationBody, Institution
 from syntegra.learners.models import ClassMembership, Enrolment, Learner, LearnerTransfer
 from syntegra.mdm.models import Person
 from syntegra.notifications import api as notifications
@@ -68,6 +83,12 @@ MANAGE = "send:manage"
 VIEW = "send_profile:view"
 ADJUST = "send_adjustments:view"
 APPROVE = "send_plan:approve"
+DECIDE = "send_statutory:decide"
+# ADR-044: defaults until the State confirms its own timescales.
+DECIDE_WITHIN = timedelta(weeks=6)
+ISSUE_WITHIN = timedelta(weeks=20)
+MAX_EVIDENCE = 10
+OPEN_REQUEST = ("requested", "assessing")
 REVIEW_AFTER = timedelta(weeks=12)  # a term, when the SENCO does not say
 MAX_OUTCOMES = 8
 SUPPRESS_BELOW = 5  # CEDA §13: cells under 5 are suppressed
@@ -104,6 +125,15 @@ class ReviewView:
 
 
 @dataclass(frozen=True, slots=True)
+class ResponseView:
+    who: str
+    response: str  # agreed or disagreed
+    comment: str | None
+    at: datetime
+    mine: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PlanView:
     id: uuid.UUID
     version: int
@@ -121,6 +151,7 @@ class PlanView:
     reviews: list[ReviewView]
     can_edit: bool = False
     can_decide: bool = False
+    responses: list[ResponseView] = field(default_factory=list)  # newest first
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +168,19 @@ class AdjustmentView:
 
 
 @dataclass(frozen=True, slots=True)
+class ApplicationView:
+    id: uuid.UUID
+    series_id: uuid.UUID
+    series_name: str
+    candidate_number: str
+    status: str
+    applied_at: datetime
+    body_reference: str | None
+    decided_on: date | None
+    note: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class ArrangementView:
     id: uuid.UUID
     learner_id: uuid.UUID
@@ -147,6 +191,7 @@ class ArrangementView:
     ends_on: date | None
     ended: bool
     end_reason: str | None
+    applications: list[ApplicationView] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -180,6 +225,46 @@ class HandoverView:
 
 
 @dataclass(frozen=True, slots=True)
+class StatutoryRow:
+    id: uuid.UUID
+    profile_id: uuid.UUID
+    learner_name: str
+    school: str
+    status: str
+    requested_by: str | None
+    requested_at: datetime
+    parent_consent_on: date
+    evidence: list[str]
+    decide_by: date
+    issue_by: date
+    overdue: bool
+    advice: int
+    decided_by: str | None
+    decided_at: datetime | None
+    decision_note: str | None
+    plan_id: uuid.UUID | None
+
+
+@dataclass(frozen=True, slots=True)
+class AdviceView:
+    id: uuid.UUID
+    agency: str
+    professional: str
+    received_on: date
+    summary: str
+    recorded_by: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class EntryOption:
+    """An exam series the learner is entered for, to apply for an arrangement in."""
+
+    series_id: uuid.UUID
+    series_name: str
+    candidate_number: str
+
+
+@dataclass(frozen=True, slots=True)
 class ProfileView:
     id: uuid.UUID
     learner_id: uuid.UUID
@@ -201,8 +286,11 @@ class ProfileView:
     involvement: list[InvolvementView]
     access_log: list[AccessView]  # the SENCO only
     handover: HandoverView | None
-    access: str  # "manage" or "purpose"
+    access: str  # "manage", "purpose" or "state"
     can_hand_over: bool
+    statutory: list[StatutoryRow] = field(default_factory=list)
+    exam_entries: list[EntryOption] = field(default_factory=list)  # the SENCO only
+    can_request_statutory: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -249,6 +337,43 @@ class FamilyView:
     adjustments: list[AdjustmentView]
     arrangements: list[ArrangementView]
     involvement: list[InvolvementView]
+    statutory: str | None = None  # the open request's status, if any
+    can_respond: bool = False  # a parent, when there is an active plan
+
+
+@dataclass(frozen=True, slots=True)
+class StatutoryView:
+    request: StatutoryRow
+    reason: str
+    advice: list[AdviceView]
+    profile: ProfileView
+    can_decide: bool  # requested: assess or decline
+    can_issue: bool  # assessing, with advice
+
+
+@dataclass(frozen=True, slots=True)
+class BoardApplication:
+    id: uuid.UUID
+    learner_name: str
+    candidate_number: str
+    kind: str
+    extra_time_percent: int | None
+    evidence: str
+    status: str
+    applied_at: datetime
+    body_reference: str | None
+    decided_on: date | None
+    note: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class SeriesArrangements:
+    series_id: uuid.UUID
+    series_name: str
+    school: str
+    centre_number: str | None
+    status: str
+    applications: list[BoardApplication]
 
 
 @dataclass(frozen=True, slots=True)
@@ -557,8 +682,26 @@ async def _plan_views(
     approve: bool = False,
 ) -> list[PlanView]:
     reviews = await _review_views(session, cipher, [p.id for p in plans])
-    people = await _names(session, [p.written_by for p in plans] + [p.decided_by for p in plans])
+    said: list[PlanResponse] = (
+        await _rows(
+            session,
+            select(PlanResponse)
+            .where(PlanResponse.plan_id.in_([p.id for p in plans]))
+            .order_by(PlanResponse.at.desc(), PlanResponse.id.desc()),
+        )
+        if plans
+        else []
+    )
+    people = await _names(
+        session,
+        [p.written_by for p in plans] + [p.decided_by for p in plans] + [r.user_id for r in said],
+    )
     me = current_context().user_id
+    responses: dict[uuid.UUID, list[ResponseView]] = {}
+    for r in said:
+        responses.setdefault(r.plan_id, []).append(
+            ResponseView(people.get(r.user_id, ""), r.response, r.comment, r.at, r.user_id == me)
+        )
     return [
         PlanView(
             p.id,
@@ -577,6 +720,7 @@ async def _plan_views(
             reviews.get(p.id, []),
             manage and p.status in ("draft", "returned"),
             approve and p.status == "submitted" and p.written_by != me,
+            responses.get(p.id, []),
         )
         for p in plans
     ]
@@ -603,8 +747,12 @@ async def _adjustment_views(
 
 
 def _arrangement_views(
-    items: list[AccessArrangement], *, staff: bool = True
+    items: list[AccessArrangement],
+    *,
+    staff: bool = True,
+    applications: dict[uuid.UUID, list[ApplicationView]] | None = None,
 ) -> list[ArrangementView]:
+    apps = applications or {}
     return [
         ArrangementView(
             a.id,
@@ -616,8 +764,143 @@ def _arrangement_views(
             a.ends_on,
             not _live(a.starts_on, a.ends_on, a.ended_at),
             a.end_reason,
+            apps.get(a.id, []),
         )
         for a in items
+    ]
+
+
+async def _series_names(
+    session: AsyncSession, series_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    wanted = list(set(series_ids))
+    if not wanted:
+        return {}
+    rows = await session.execute(
+        select(ExamSeries, EducationBody.code)
+        .join(EducationBody, EducationBody.id == ExamSeries.body_id)
+        .where(ExamSeries.id.in_(wanted))
+        .execution_options(**BYPASS)
+    )
+    return {s.id: f"{code} {s.exam_code} {s.sitting} {s.year}" for s, code in rows.all()}
+
+
+async def _application_views(
+    session: AsyncSession, arrangement_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[ApplicationView]]:
+    if not arrangement_ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(ArrangementApplication, ExamEntry.candidate_number)
+            .join(ExamEntry, ExamEntry.id == ArrangementApplication.entry_id)
+            .where(ArrangementApplication.arrangement_id.in_(arrangement_ids))
+            .order_by(ArrangementApplication.applied_at.desc(), ArrangementApplication.id.desc())
+            .execution_options(**BYPASS)
+        )
+    ).all()
+    series = await _series_names(session, (a.series_id for a, _ in rows))
+    out: dict[uuid.UUID, list[ApplicationView]] = {}
+    for a, number in rows:
+        out.setdefault(a.arrangement_id, []).append(
+            ApplicationView(
+                a.id,
+                a.series_id,
+                series[a.series_id],
+                number,
+                a.status,
+                a.applied_at,
+                a.body_reference,
+                a.decided_on,
+                a.note,
+            )
+        )
+    return out
+
+
+async def _entry_options(session: AsyncSession, p: SendProfile) -> list[EntryOption]:
+    """Open series at the profile's school that the learner is entered for."""
+    rows = (
+        await session.execute(
+            select(ExamEntry.series_id, ExamEntry.candidate_number)
+            .join(ExamSeries, ExamSeries.id == ExamEntry.series_id)
+            .where(
+                ExamEntry.learner_id == p.learner_id,
+                ExamEntry.status == "entered",
+                ExamSeries.institution_id == p.institution_id,
+                ExamSeries.status == "open",
+            )
+            .execution_options(**BYPASS)
+        )
+    ).all()
+    names = await _series_names(session, (sid for sid, _ in rows))
+    return sorted(
+        (EntryOption(sid, names[sid], number) for sid, number in rows),
+        key=lambda e: e.series_name,
+    )
+
+
+def _overdue(r: StatutoryRequest) -> bool:
+    d = today()
+    return (r.status == "requested" and d > r.decide_by) or (
+        r.status == "assessing" and d > r.issue_by
+    )
+
+
+async def _statutory_rows(
+    session: AsyncSession, items: list[StatutoryRequest]
+) -> list[StatutoryRow]:
+    if not items:
+        return []
+    profiles = {
+        p.id: p
+        for p in await _rows(
+            session, select(SendProfile).where(SendProfile.id.in_([r.profile_id for r in items]))
+        )
+    }
+    learners = await _learner_names(session, (p.learner_id for p in profiles.values()))
+    schools = {
+        i: n
+        for i, n in (
+            await session.execute(
+                select(Institution.id, Institution.name)
+                .where(Institution.id.in_([r.institution_id for r in items]))
+                .execution_options(**BYPASS)
+            )
+        ).all()
+    }
+    advice = dict(
+        (
+            await session.execute(
+                select(StatutoryAdvice.request_id, func.count())
+                .where(StatutoryAdvice.request_id.in_([r.id for r in items]))
+                .group_by(StatutoryAdvice.request_id)
+                .execution_options(**BYPASS)
+            )
+        ).all()
+    )
+    people = await _names(session, [r.requested_by for r in items] + [r.decided_by for r in items])
+    return [
+        StatutoryRow(
+            r.id,
+            r.profile_id,
+            learners.get(profiles[r.profile_id].learner_id, ""),
+            schools.get(r.institution_id, ""),
+            r.status,
+            people.get(r.requested_by),
+            r.requested_at,
+            r.parent_consent_on,
+            list(r.evidence),
+            r.decide_by,
+            r.issue_by,
+            _overdue(r),
+            int(advice.get(r.id, 0)),
+            people.get(r.decided_by) if r.decided_by else None,
+            r.decided_at,
+            r.decision_note,
+            r.plan_id,
+        )
+        for r in items
     ]
 
 
@@ -701,6 +984,14 @@ async def _view(
         .where(Involvement.profile_id == p.id)
         .order_by(Involvement.started_on.desc(), Involvement.id.desc()),
     )
+    applications = await _application_views(session, [a.id for a in arrangements])
+    requests: list[StatutoryRequest] = await _rows(
+        session,
+        select(StatutoryRequest)
+        .where(StatutoryRequest.profile_id == p.id)
+        .order_by(StatutoryRequest.requested_at.desc(), StatutoryRequest.id.desc()),
+    )
+    statutory = await _statutory_rows(session, requests)
     log: list[AccessView] = []
     if manage:
         entries: list[ProfileAccess] = await _rows(
@@ -742,7 +1033,7 @@ async def _view(
         p.closed_reason,
         await _plan_views(session, cipher, plans, manage=manage, approve=approve),
         await _adjustment_views(session, adjustments),
-        _arrangement_views(arrangements),
+        _arrangement_views(arrangements, applications=applications),
         _involvement_views(involvement),
         log,
         handover,
@@ -751,6 +1042,12 @@ async def _view(
         and p.status == "open"
         and handover is None
         and await _transfer_away(session, p) is not None,
+        statutory,
+        await _entry_options(session, p) if manage else [],
+        manage
+        and p.status == "open"
+        and not any(r.status in OPEN_REQUEST for r in requests)
+        and not any(x.kind == "statutory" and x.status == "active" for x in plans),
     )
 
 
@@ -1568,9 +1865,11 @@ async def adjustments_for_me(
 # --------------------------------------------------------------------------- families
 
 
-async def family_send(session: AsyncSession, learner_ids: Iterable[uuid.UUID]) -> list[FamilyView]:
-    """For a parent's children (the caller decides whose). No staff notes, no access log, no
-    professionals' names; each reading is logged."""
+async def family_send(
+    session: AsyncSession, learner_ids: Iterable[uuid.UUID], *, mode: str = "parent"
+) -> list[FamilyView]:
+    """For a parent's children, or a learner themselves (``mode="learner"``); the caller decides
+    whose. No staff notes, no access log, no professionals' names; each reading is logged."""
     out: list[FamilyView] = []
     names = await _learner_names(session, learner_ids)
     for lid in sorted(names, key=lambda i: (names[i], i)):
@@ -1583,9 +1882,19 @@ async def family_send(session: AsyncSession, learner_ids: Iterable[uuid.UUID]) -
         ).scalar_one_or_none()
         if p is None:
             continue
-        await _log(session, p, "parent", None)
+        await _log(session, p, mode, None)
         active = [x for x in await _plans(session, p.id) if x.status == "active"]
         plan = (await _plan_views(session, None, active))[0] if active else None
+        waiting = (
+            await session.execute(
+                select(StatutoryRequest.status)
+                .where(
+                    StatutoryRequest.profile_id == p.id,
+                    StatutoryRequest.status.in_(OPEN_REQUEST),
+                )
+                .execution_options(**BYPASS)
+            )
+        ).scalar_one_or_none()
         adj, arr = await _adjusted(session, [lid])
         involvement = await _rows(
             session,
@@ -1604,9 +1913,646 @@ async def family_send(session: AsyncSession, learner_ids: Iterable[uuid.UUID]) -
                 await _adjustment_views(session, adj.get(lid, []), staff=False),
                 _arrangement_views(arr.get(lid, []), staff=False),
                 _involvement_views(involvement, staff=False),
+                waiting,
+                mode == "parent" and plan is not None,
             )
         )
     return out
+
+
+async def respond_to_plan(
+    session: AsyncSession,
+    plan_id: uuid.UUID,
+    learner_ids: Iterable[uuid.UUID],
+    *,
+    agree: bool,
+    comment: str | None = None,
+    link: str | None = None,
+) -> list[FamilyView]:
+    """A parent agrees or disagrees with their child's active plan (the caller passes the
+    children). The SENCO is told; a disagreement says why."""
+    mine = set(learner_ids)
+    plan, p = await _plan(session, plan_id)
+    if p.learner_id not in mine:
+        raise NotFound("plan not found")
+    if plan.status != "active":
+        raise Conflict(f"the plan is {plan.status}")
+    text = _optional(comment, "the comment", 1000) if agree else _text(comment, "why", 5, 1000)
+    ctx = current_context()
+    assert ctx.user_id is not None
+    session.add(
+        PlanResponse(
+            tenant_id=ctx.tenant_id,
+            scope_node_id=p.scope_node_id,
+            plan_id=plan.id,
+            user_id=ctx.user_id,
+            response="agreed" if agree else "disagreed",
+            comment=text,
+            at=utcnow(),
+            created_by=ctx.user_id,
+        )
+    )
+    await session.flush()
+    first = await _given_name(session, p.learner_id)
+    await notifications.notify(
+        session,
+        await iam.users_with(session, MANAGE, p.scope_node_id),
+        category="send",
+        title=f"A parent {'agreed with' if agree else 'disagreed with'} {first}'s plan",
+        body=text or "",
+        link=link,
+        source=("send_plan_response", plan.id),
+    )
+    return await family_send(session, sorted(mine))
+
+
+# --------------------------------------------------------------------------- statutory assessment
+
+
+async def _request(session: AsyncSession, request_id: uuid.UUID) -> StatutoryRequest:
+    r = (
+        await session.execute(
+            select(StatutoryRequest)
+            .where(
+                StatutoryRequest.id == request_id,
+                StatutoryRequest.tenant_id == current_context().tenant_id,
+            )
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one_or_none()
+    if r is None:
+        raise NotFound("request not found")
+    return r
+
+
+async def _for_state(
+    session: AsyncSession, request_id: uuid.UUID
+) -> tuple[StatutoryRequest, SendProfile]:
+    r = await _request(session, request_id)
+    if not await _holds(session, DECIDE, r.scope_node_id):
+        raise NotFound("request not found")
+    return r, await _profile(session, r.profile_id)
+
+
+async def _tell_family(
+    session: AsyncSession, p: SendProfile, title: str, body: str, link: str | None, source: Any
+) -> None:
+    first = await _given_name(session, p.learner_id)
+    await notifications.notify(
+        session,
+        (await notifications.guardian_users(session, {p.learner_id})).get(p.learner_id, set()),
+        category="send",
+        title=title.format(first=first),
+        body=body.format(first=first),
+        link=link,
+        source=source,
+    )
+
+
+async def request_statutory(
+    session: AsyncSession,
+    cipher: FieldCipher,
+    profile_id: uuid.UUID,
+    *,
+    reason: str,
+    evidence: Sequence[str],
+    parent_consent_on: date,
+    link: str | None = None,
+) -> ProfileView:
+    """The SENCO asks the State to assess, with the parents' consent and what the school sends."""
+    p = await _profile(session, profile_id)
+    await _require_manage(session, p)
+    _require_open(p)
+    why = _text(reason, "the reason", 20, 4000)
+    items = [x.strip() for x in evidence if x.strip()]
+    if not 1 <= len(items) <= MAX_EVIDENCE or any(len(x) > 300 for x in items):
+        raise ValidationFailed(f"name 1 to {MAX_EVIDENCE} pieces of evidence, each up to 300")
+    if parent_consent_on > today():
+        raise ValidationFailed("the parents' consent cannot be in the future")
+    open_ones = await _rows(
+        session,
+        select(StatutoryRequest).where(
+            StatutoryRequest.profile_id == p.id, StatutoryRequest.status.in_(OPEN_REQUEST)
+        ),
+    )
+    if open_ones:
+        raise Conflict("a request for this learner is already with the State")
+    if any(x.kind == "statutory" and x.status == "active" for x in await _plans(session, p.id)):
+        raise Conflict("the learner already has a statutory plan")
+    ctx = current_context()
+    assert ctx.user_id is not None
+    now = utcnow()
+    r = StatutoryRequest(
+        id=uuid7(),
+        tenant_id=ctx.tenant_id,
+        scope_node_id=p.scope_node_id,
+        profile_id=p.id,
+        institution_id=p.institution_id,
+        requested_by=ctx.user_id,
+        requested_at=now,
+        evidence=items,
+        parent_consent_on=parent_consent_on,
+        decide_by=now.date() + DECIDE_WITHIN,
+        issue_by=now.date() + ISSUE_WITHIN,
+        created_by=ctx.user_id,
+    )
+    r.reason_enc = _seal(cipher, "statutory_request", "reason", r.id, why)
+    session.add(r)
+    await session.flush()
+    await notifications.notify(
+        session,
+        await iam.users_with(session, DECIDE, p.scope_node_id),
+        category="send",
+        title="A statutory assessment request",
+        body="A school has asked for a statutory assessment of a learner's needs.",
+        link=link and f"{link}/{r.id}",
+        source=("send_statutory", r.id),
+    )
+    return await _view(session, cipher, p, "manage")
+
+
+async def withdraw_statutory(
+    session: AsyncSession, cipher: FieldCipher, request_id: uuid.UUID, *, reason: str
+) -> ProfileView:
+    r = await _request(session, request_id)
+    p = await _profile(session, r.profile_id)
+    await _require_manage(session, p)
+    if r.status not in OPEN_REQUEST:
+        raise Conflict(f"the request is {r.status}")
+    why = _text(reason, "the reason", 5)
+    r.status, r.decision_note = "withdrawn", why
+    r.decided_by, r.decided_at = current_context().user_id, utcnow()
+    await session.flush()
+    return await _view(session, cipher, p, "manage")
+
+
+async def statutory_queue(
+    session: AsyncSession, *, include_closed: bool = False
+) -> list[StatutoryRow]:
+    """Requests the State SEND officer decides: overdue first, then the oldest."""
+    q = select(StatutoryRequest)
+    if not include_closed:
+        q = q.where(StatutoryRequest.status.in_(OPEN_REQUEST))
+    allowed: dict[uuid.UUID, bool] = {}
+    mine: list[StatutoryRequest] = []
+    q = q.where(StatutoryRequest.tenant_id == current_context().tenant_id)
+    for r in await _rows(session, q):
+        if r.scope_node_id not in allowed:
+            allowed[r.scope_node_id] = await _holds(session, DECIDE, r.scope_node_id)
+        if allowed[r.scope_node_id]:
+            mine.append(r)
+    rows = await _statutory_rows(session, mine)
+    return sorted(rows, key=lambda x: (not x.overdue, x.status not in OPEN_REQUEST, x.requested_at))
+
+
+async def _statutory_view(
+    session: AsyncSession, cipher: FieldCipher, r: StatutoryRequest, p: SendProfile
+) -> StatutoryView:
+    advice: list[StatutoryAdvice] = await _rows(
+        session,
+        select(StatutoryAdvice)
+        .where(StatutoryAdvice.request_id == r.id)
+        .order_by(StatutoryAdvice.received_on, StatutoryAdvice.id),
+    )
+    people = await _names(session, (a.recorded_by for a in advice))
+    return StatutoryView(
+        (await _statutory_rows(session, [r]))[0],
+        _open(cipher, "statutory_request", "reason", r.id, r.reason_enc),
+        [
+            AdviceView(
+                a.id,
+                a.agency,
+                a.professional,
+                a.received_on,
+                _open(cipher, "statutory_advice", "summary", a.id, a.summary_enc),
+                people.get(a.recorded_by) if a.recorded_by else None,
+            )
+            for a in advice
+        ],
+        await _view(session, cipher, p, "state"),
+        r.status == "requested",
+        r.status == "assessing" and bool(advice),
+    )
+
+
+async def get_statutory(
+    session: AsyncSession, cipher: FieldCipher, request_id: uuid.UUID
+) -> StatutoryView:
+    """The request, the advice and the learner's profile. Logged as a State reading."""
+    r, p = await _for_state(session, request_id)
+    await _log(session, p, "state", "Statutory assessment")
+    return await _statutory_view(session, cipher, r, p)
+
+
+async def decide_statutory(
+    session: AsyncSession,
+    cipher: FieldCipher,
+    request_id: uuid.UUID,
+    *,
+    assess: bool,
+    note: str | None = None,
+    link: str | None = None,
+    family_link: str | None = None,
+) -> StatutoryView:
+    """Assess (the State gathers advice) or decline with the reason, by the decision date."""
+    r, p = await _for_state(session, request_id)
+    if r.status != "requested":
+        raise Conflict(f"the request is {r.status}")
+    text = _optional(note, "the note") if assess else _text(note, "the reason", 5)
+    ctx = current_context()
+    now = utcnow()
+    r.decided_by, r.decided_at, r.decision_note = ctx.user_id, now, text
+    if assess:
+        r.status, r.assessing_at = "assessing", now
+    else:
+        r.status = "declined"
+    await session.flush()
+    await notifications.notify(
+        session,
+        {r.requested_by},
+        category="send",
+        title="Statutory assessment agreed" if assess else "Statutory assessment declined",
+        body=text or "The State will assess the learner's needs.",
+        link=link,
+        source=("send_statutory_decision", r.id),
+    )
+    if assess:
+        await _tell_family(
+            session,
+            p,
+            "{first}'s needs will be assessed",
+            "The State will assess {first}'s needs. Professionals may contact you.",
+            family_link,
+            ("send_statutory", r.id),
+        )
+    else:
+        await _tell_family(
+            session,
+            p,
+            "{first}'s statutory assessment",
+            "The State has decided not to assess {first}'s needs now. The school will explain "
+            "why and how {first} will be supported.",
+            family_link,
+            ("send_statutory", r.id),
+        )
+    await _log(session, p, "state", "Decided whether to assess")
+    return await _statutory_view(session, cipher, r, p)
+
+
+async def add_advice(
+    session: AsyncSession,
+    cipher: FieldCipher,
+    request_id: uuid.UUID,
+    *,
+    agency: str,
+    professional: str,
+    summary: str,
+    received_on: date | None = None,
+) -> StatutoryView:
+    r, p = await _for_state(session, request_id)
+    if r.status != "assessing":
+        raise Conflict(f"the request is {r.status}")
+    _one_of(agency, AGENCIES, "the agency")
+    who = _text(professional, "the professional", 2, 200)
+    text = _text(summary, "the summary", 10, 4000)
+    on = received_on or today()
+    if on > today():
+        raise ValidationFailed("advice cannot be received in the future")
+    ctx = current_context()
+    a = StatutoryAdvice(
+        id=uuid7(),
+        tenant_id=ctx.tenant_id,
+        scope_node_id=r.scope_node_id,
+        request_id=r.id,
+        agency=agency,
+        professional=who,
+        received_on=on,
+        recorded_by=ctx.user_id,
+        created_by=ctx.user_id,
+    )
+    a.summary_enc = _seal(cipher, "statutory_advice", "summary", a.id, text)
+    session.add(a)
+    await session.flush()
+    return await _statutory_view(session, cipher, r, p)
+
+
+async def issue_statutory_plan(
+    session: AsyncSession,
+    cipher: FieldCipher,
+    request_id: uuid.UUID,
+    *,
+    outcomes: Sequence[str],
+    provision: str,
+    starts_on: date | None = None,
+    review_due: date | None = None,
+    link: str | None = None,
+    family_link: str | None = None,
+) -> StatutoryView:
+    """The State issues the statutory plan: it replaces the active plan, the stage becomes
+    statutory, and the school and the parents are told."""
+    r, p = await _for_state(session, request_id)
+    if r.status != "assessing":
+        raise Conflict(f"the request is {r.status}")
+    _require_open(p)
+    has_advice = (
+        await session.execute(
+            select(func.count())
+            .select_from(StatutoryAdvice)
+            .where(StatutoryAdvice.request_id == r.id)
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one()
+    if not has_advice:
+        raise Conflict("record the professionals' advice before issuing the plan")
+    items = _outcomes(outcomes)
+    what = _text(provision, "the provision", 10, 2000)
+    starts, due = _dates(starts_on or today(), review_due)
+    plans = await _plans(session, p.id)
+    ctx = current_context()
+    now = utcnow()
+    for other in plans:
+        if other.status == "active":
+            other.status = "superseded"
+    plan = SupportPlan(
+        id=uuid7(),
+        tenant_id=ctx.tenant_id,
+        scope_node_id=p.scope_node_id,
+        profile_id=p.id,
+        institution_id=p.institution_id,
+        version=(plans[0].version + 1) if plans else 1,
+        kind="statutory",
+        outcomes=items,
+        provision=what,
+        starts_on=starts,
+        review_due=due,
+        status="active",
+        written_by=ctx.user_id,
+        submitted_at=now,
+        decided_by=ctx.user_id,
+        decided_at=now,
+        decision_note="Issued by the State after statutory assessment",
+        created_by=ctx.user_id,
+    )
+    plan.content_sha256 = plan_digest(plan)
+    session.add(plan)
+    await session.flush()
+    p.stage = "statutory_plan"
+    r.status, r.plan_id = "issued", plan.id
+    await session.flush()
+    await notifications.notify(
+        session,
+        await iam.users_with(session, MANAGE, p.scope_node_id),
+        category="send",
+        title="A statutory plan has been issued",
+        body="The State has issued a statutory plan. It replaces the school's plan.",
+        link=link,
+        source=("send_statutory_plan", plan.id),
+    )
+    first = await _given_name(session, p.learner_id)
+    told = await notifications.notify(
+        session,
+        (await notifications.guardian_users(session, {p.learner_id})).get(p.learner_id, set()),
+        category="send",
+        title=f"{first}'s statutory plan",
+        body=f"The State has issued a statutory plan for {first}. Read it in the portal and "
+        "tell the school whether you agree.",
+        link=family_link,
+        source=("send_plan", plan.id),
+    )
+    if told:
+        plan.parents_told_at = now
+        await session.flush()
+    await _log(session, p, "state", f"Issued statutory plan version {plan.version}")
+    return await _statutory_view(session, cipher, r, p)
+
+
+# --------------------------------------------------------------------------- exam boards
+
+
+async def apply_to_board(
+    session: AsyncSession, cipher: FieldCipher, arrangement_id: uuid.UUID, series_id: uuid.UUID
+) -> ProfileView:
+    """Apply for the arrangement in an exam series the learner is entered for."""
+    a, p = await _child(session, AccessArrangement, arrangement_id)
+    _require_open(p)
+    if not _live(a.starts_on, a.ends_on, a.ended_at):
+        raise Conflict("the arrangement is not in place")
+    entry = (
+        await session.execute(
+            select(ExamEntry)
+            .join(ExamSeries, ExamSeries.id == ExamEntry.series_id)
+            .where(
+                ExamEntry.series_id == series_id,
+                ExamEntry.learner_id == a.learner_id,
+                ExamEntry.status == "entered",
+                ExamSeries.institution_id == p.institution_id,
+                ExamSeries.status == "open",
+                ExamSeries.tenant_id == current_context().tenant_id,
+            )
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one_or_none()
+    if entry is None:
+        raise ValidationFailed("the learner is not entered for an open series with that id")
+    taken = await _rows(
+        session,
+        select(ArrangementApplication).where(
+            ArrangementApplication.arrangement_id == a.id,
+            ArrangementApplication.series_id == series_id,
+            ArrangementApplication.status != "withdrawn",
+        ),
+    )
+    if taken:
+        raise Conflict("this arrangement has already been applied for in that series")
+    ctx = current_context()
+    assert ctx.user_id is not None
+    session.add(
+        ArrangementApplication(
+            tenant_id=ctx.tenant_id,
+            scope_node_id=p.scope_node_id,
+            arrangement_id=a.id,
+            series_id=series_id,
+            entry_id=entry.id,
+            learner_id=a.learner_id,
+            applied_by=ctx.user_id,
+            applied_at=utcnow(),
+            created_by=ctx.user_id,
+        )
+    )
+    await session.flush()
+    return await _view(session, cipher, p, "manage")
+
+
+async def _series_for(session: AsyncSession, series_id: uuid.UUID) -> ExamSeries:
+    s = (
+        await session.execute(
+            select(ExamSeries)
+            .where(
+                ExamSeries.id == series_id,
+                ExamSeries.tenant_id == current_context().tenant_id,
+            )
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one_or_none()
+    if s is None or not await _holds(session, MANAGE, s.scope_node_id):
+        raise NotFound("series not found")
+    return s
+
+
+async def _board_view(session: AsyncSession, s: ExamSeries) -> SeriesArrangements:
+    rows = (
+        await session.execute(
+            select(ArrangementApplication, AccessArrangement, ExamEntry.candidate_number)
+            .join(AccessArrangement, AccessArrangement.id == ArrangementApplication.arrangement_id)
+            .join(ExamEntry, ExamEntry.id == ArrangementApplication.entry_id)
+            .where(ArrangementApplication.series_id == s.id)
+            .order_by(
+                ExamEntry.candidate_number,
+                AccessArrangement.kind,
+                ArrangementApplication.applied_at.desc(),
+                ArrangementApplication.id.desc(),
+            )
+            .execution_options(**BYPASS)
+        )
+    ).all()
+    names = await _learner_names(session, (x.learner_id for x, _, _ in rows))
+    return SeriesArrangements(
+        s.id,
+        (await _series_names(session, [s.id]))[s.id],
+        (await _institution(session, s.institution_id)).name,
+        s.centre_number,
+        s.status,
+        [
+            BoardApplication(
+                x.id,
+                names.get(x.learner_id, ""),
+                number,
+                a.kind,
+                a.extra_time_percent,
+                a.evidence,
+                x.status,
+                x.applied_at,
+                x.body_reference,
+                x.decided_on,
+                x.note,
+            )
+            for x, a, number in rows
+        ],
+    )
+
+
+async def board_arrangements(session: AsyncSession) -> list[SeriesArrangements]:
+    """Open series, and series with applications, at the schools whose SEND register I run."""
+    with_apps = select(ArrangementApplication.series_id)
+    series: list[ExamSeries] = await _rows(
+        session,
+        select(ExamSeries)
+        .where(
+            ExamSeries.tenant_id == current_context().tenant_id,
+            (ExamSeries.status == "open") | ExamSeries.id.in_(with_apps),
+        )
+        .order_by(ExamSeries.year.desc(), ExamSeries.exam_code),
+    )
+    out = []
+    for s in series:
+        if await _holds(session, MANAGE, s.scope_node_id):
+            out.append(await _board_view(session, s))
+    return out
+
+
+async def board_series(session: AsyncSession, series_id: uuid.UUID) -> SeriesArrangements:
+    return await _board_view(session, await _series_for(session, series_id))
+
+
+async def arrangements_csv(session: AsyncSession, series_id: uuid.UUID) -> str:
+    """The list for the board: one row per arrangement applied for, with the evidence."""
+    v = await board_series(session, series_id)
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(
+        [
+            "centre_number",
+            "candidate_number",
+            "candidate_name",
+            "arrangement",
+            "extra_time_percent",
+            "evidence",
+            "status",
+            "body_reference",
+        ]
+    )
+    for x in v.applications:
+        if x.status == "withdrawn":
+            continue
+        w.writerow(
+            [
+                v.centre_number or "",
+                x.candidate_number,
+                x.learner_name,
+                x.kind,
+                x.extra_time_percent if x.extra_time_percent is not None else "",
+                x.evidence,
+                x.status,
+                x.body_reference or "",
+            ]
+        )
+    return out.getvalue()
+
+
+async def _application(
+    session: AsyncSession, application_id: uuid.UUID
+) -> tuple[ArrangementApplication, ExamSeries]:
+    x = (
+        await session.execute(
+            select(ArrangementApplication)
+            .where(
+                ArrangementApplication.id == application_id,
+                ArrangementApplication.tenant_id == current_context().tenant_id,
+            )
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one_or_none()
+    if x is None:
+        raise NotFound("application not found")
+    return x, await _series_for(session, x.series_id)
+
+
+async def record_board_decision(
+    session: AsyncSession,
+    application_id: uuid.UUID,
+    *,
+    approved: bool,
+    decided_on: date | None = None,
+    body_reference: str | None = None,
+    note: str | None = None,
+) -> SeriesArrangements:
+    """What the board decided, with its reference. A refusal says why."""
+    x, s = await _application(session, application_id)
+    if x.status != "applied":
+        raise Conflict(f"the application is {x.status}")
+    on = decided_on or today()
+    if on > today():
+        raise ValidationFailed("the decision cannot be in the future")
+    ref = _optional(body_reference, "the board's reference", 60)
+    text = _optional(note, "the note") if approved else _text(note, "the board's reason", 5)
+    x.status = "approved" if approved else "declined"
+    x.decided_on, x.body_reference, x.note = on, ref, text
+    x.recorded_by = current_context().user_id
+    await session.flush()
+    return await _board_view(session, s)
+
+
+async def withdraw_application(
+    session: AsyncSession, application_id: uuid.UUID, *, reason: str
+) -> SeriesArrangements:
+    x, s = await _application(session, application_id)
+    if x.status == "withdrawn":
+        raise Conflict("the application is withdrawn")
+    why = _text(reason, "the reason", 5)
+    x.status, x.note = "withdrawn", why
+    x.recorded_by = current_context().user_id
+    await session.flush()
+    return await _board_view(session, s)
 
 
 # --------------------------------------------------------------------------- handover

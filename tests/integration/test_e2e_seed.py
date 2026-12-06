@@ -222,6 +222,10 @@ async def test_seed_for_browser_run(sm, world, engine):
         await lrn.give_student_account(s, ifeoma.learner_id, "ifeoma@example.org", sign_in_url="x")
     async with sm() as s, s.begin(), as_(a, scope=a.tenant.root_scope_node_id):
         await _user(s, a, "pastoral@secondary.example", "PAST", a.sec.scope_node_id)
+        # SEND open items (ADR-044): a SENCO at the secondary school, for Ifeoma's own view, and
+        # the State SEND officer who decides statutory assessments.
+        await _user(s, a, "senco@secondary.example", "SENCO", a.sec.scope_node_id)
+        await _user(s, a, "send@abia.example", "SSEN", a.tenant.root_scope_node_id)
     # Infrastructure and inspections (ADR-040): the State's infrastructure officer, an inspector,
     # and broadband and solar at the central school with three hours of telemetry.
     from datetime import timedelta

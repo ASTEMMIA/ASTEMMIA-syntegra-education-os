@@ -22,7 +22,7 @@ describe("SEND words", () => {
     ]);
     expect(Object.keys(AGENCY)).toHaveLength(10);
     expect(AGENCY.doctor).toBe("Medical doctor");
-    expect(Object.keys(ACCESS_MODE)).toEqual(["senco", "purpose", "approval", "handover", "parent"]);
+    expect(Object.keys(ACCESS_MODE)).toEqual(["senco", "purpose", "approval", "handover", "parent", "state", "learner"]);
   });
 
   it("says an arrangement as the exam room reads it", () => {
@@ -55,5 +55,21 @@ describe("SEND words", () => {
     expect(stageCount(x, "monitoring")).toBe("0");
     expect(stageCount(x, "statutory_plan")).toBe("7");
     expect(stageCount(x, "elsewhere")).toBe("0");
+  });
+});
+
+describe("SEND open items (ADR-044)", () => {
+  it("names every statutory and application status", async () => {
+    const { APPLICATION, STATUTORY } = await import("../pages/Send");
+    expect(Object.keys(STATUTORY)).toEqual(["requested", "assessing", "declined", "issued", "withdrawn"]);
+    expect(Object.keys(APPLICATION)).toEqual(["applied", "approved", "declined", "withdrawn"]);
+  });
+  it("says when the State's next step is due", async () => {
+    const { dueText } = await import("../pages/SendStatutory");
+    const r = { decide_by: "2027-01-04", issue_by: "2027-04-12", overdue: false };
+    expect(dueText({ ...r, status: "requested" })).toMatch(/^Decide by .*2027$/);
+    expect(dueText({ ...r, status: "assessing", overdue: true })).toMatch(/^Issue the plan by .*\(overdue\)$/);
+    expect(dueText({ ...r, status: "issued" })).toBe("Statutory plan issued");
+    expect(dueText({ ...r, status: "odd" })).toBe("odd");
   });
 });

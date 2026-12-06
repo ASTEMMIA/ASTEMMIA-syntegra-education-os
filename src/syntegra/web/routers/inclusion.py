@@ -1,7 +1,8 @@
-"""SEND and inclusion (CEDA §23.2, ADR-043).
+"""SEND and inclusion (CEDA §23.2, ADR-043 and ADR-044).
 
 Rights are checked in the domain against the profile's school. Teachers see the adjustments of
-the learners they teach; a parent sees their own child's profile without staff notes.
+the learners they teach; a parent sees their own child's profile without staff notes, and a
+learner sees their own. The State SEND officer decides statutory assessments.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import Field
 
 from syntegra.assessment import api as assessment
@@ -20,11 +21,18 @@ from syntegra.iam import api as iam
 from syntegra.inclusion import api as send
 from syntegra.platform.crypto import FieldCipher
 from syntegra.web.deps import UowDep
-from syntegra.web.routers.common import dump, is_parent_only, is_student_only, my_staff_ids
+from syntegra.web.routers.common import (
+    dump,
+    is_parent_only,
+    is_student_only,
+    my_learner_id,
+    my_staff_ids,
+)
 from syntegra.web.schemas import Model
 
 router = APIRouter(prefix="/v1", tags=["SEND and inclusion"])
 FAMILY = "/my-send"
+STATE = "/send/statutory"
 
 
 def _key(request: Request) -> FieldCipher:
@@ -106,6 +114,47 @@ class EndInvolvementBody(Model):
 
 class HandoverBody(Model):
     note: str | None = Field(default=None, max_length=1000)
+
+
+class StatutoryBody(Model):
+    reason: str = Field(min_length=20, max_length=4000)
+    evidence: list[str] = Field(min_length=1, max_length=10)
+    parent_consent_on: date
+
+
+class AssessBody(Model):
+    assess: bool
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AdviceBody(Model):
+    agency: str = Field(max_length=24)
+    professional: str = Field(min_length=2, max_length=200)
+    summary: str = Field(min_length=10, max_length=4000)
+    received_on: date | None = None
+
+
+class IssueBody(Model):
+    outcomes: list[str] = Field(min_length=1, max_length=8)
+    provision: str = Field(min_length=10, max_length=2000)
+    starts_on: date | None = None
+    review_due: date | None = None
+
+
+class ApplyBody(Model):
+    series_id: uuid.UUID
+
+
+class BoardDecisionBody(Model):
+    approved: bool
+    decided_on: date | None = None
+    body_reference: str | None = Field(default=None, max_length=60)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class ResponseBody(Model):
+    agree: bool
+    comment: str | None = Field(default=None, max_length=1000)
 
 
 def _ok(v: Any, status: int = 200) -> JSONResponse:
@@ -304,6 +353,143 @@ async def my_adjustments(uow: UowDep) -> JSONResponse:
     return JSONResponse({"items": dump(items)})
 
 
+# --------------------------------------------------------------------------- statutory assessment
+
+
+@router.post(
+    "/send/profiles/{profile_id}/statutory",
+    status_code=201,
+    summary="Ask the State for a statutory assessment",
+)
+async def request_statutory(
+    profile_id: uuid.UUID, body: StatutoryBody, request: Request, uow: UowDep
+) -> JSONResponse:
+    v = await send.request_statutory(
+        uow.session,
+        _key(request),
+        profile_id,
+        reason=body.reason,
+        evidence=body.evidence,
+        parent_consent_on=body.parent_consent_on,
+        link=STATE,
+    )
+    return _ok(v, 201)
+
+
+@router.post("/send/statutory/{request_id}/withdraw", summary="Withdraw a statutory request")
+async def withdraw_statutory(
+    request_id: uuid.UUID, body: ReasonBody, request: Request, uow: UowDep
+) -> JSONResponse:
+    v = await send.withdraw_statutory(uow.session, _key(request), request_id, reason=body.reason)
+    return _ok(v)
+
+
+@router.get("/send/statutory", summary="Statutory assessment requests I decide (the State)")
+async def statutory_queue(uow: UowDep, include_closed: bool = False) -> JSONResponse:
+    items = await send.statutory_queue(uow.session, include_closed=include_closed)
+    return JSONResponse({"items": dump(items)})
+
+
+@router.get("/send/statutory/{request_id}", summary="A statutory request, its advice and profile")
+async def get_statutory(request_id: uuid.UUID, request: Request, uow: UowDep) -> JSONResponse:
+    return _ok(await send.get_statutory(uow.session, _key(request), request_id))
+
+
+@router.post("/send/statutory/{request_id}/decide", summary="Assess, or decline with a reason")
+async def decide_statutory(
+    request_id: uuid.UUID, body: AssessBody, request: Request, uow: UowDep
+) -> JSONResponse:
+    v = await send.decide_statutory(
+        uow.session,
+        _key(request),
+        request_id,
+        assess=body.assess,
+        note=body.note,
+        link="/send",
+        family_link=FAMILY,
+    )
+    return _ok(v)
+
+
+@router.post(
+    "/send/statutory/{request_id}/advice", status_code=201, summary="A professional's advice"
+)
+async def add_advice(
+    request_id: uuid.UUID, body: AdviceBody, request: Request, uow: UowDep
+) -> JSONResponse:
+    v = await send.add_advice(uow.session, _key(request), request_id, **body.model_dump())
+    return _ok(v, 201)
+
+
+@router.post("/send/statutory/{request_id}/issue", summary="Issue the statutory plan")
+async def issue_plan(
+    request_id: uuid.UUID, body: IssueBody, request: Request, uow: UowDep
+) -> JSONResponse:
+    v = await send.issue_statutory_plan(
+        uow.session,
+        _key(request),
+        request_id,
+        **body.model_dump(),
+        link="/send",
+        family_link=FAMILY,
+    )
+    return _ok(v)
+
+
+# --------------------------------------------------------------------------- exam boards
+
+
+@router.post(
+    "/send/arrangements/{arrangement_id}/applications",
+    status_code=201,
+    summary="Apply to the exam board for an arrangement in a series",
+)
+async def apply_to_board(
+    arrangement_id: uuid.UUID, body: ApplyBody, request: Request, uow: UowDep
+) -> JSONResponse:
+    v = await send.apply_to_board(uow.session, _key(request), arrangement_id, body.series_id)
+    return _ok(v, 201)
+
+
+@router.get("/send/exam-arrangements", summary="Access arrangements by exam series")
+async def board_arrangements(uow: UowDep) -> JSONResponse:
+    return JSONResponse({"items": dump(await send.board_arrangements(uow.session))})
+
+
+@router.get("/send/exam-arrangements/{series_id}", summary="One series' arrangements")
+async def board_series(series_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await send.board_series(uow.session, series_id))
+
+
+@router.get(
+    "/send/exam-arrangements/{series_id}/arrangements.csv",
+    summary="The access arrangements list for the exam board",
+    response_class=PlainTextResponse,
+)
+async def arrangements_csv(series_id: uuid.UUID, uow: UowDep) -> PlainTextResponse:
+    return PlainTextResponse(
+        await send.arrangements_csv(uow.session, series_id),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="access-arrangements.csv"'},
+    )
+
+
+@router.post("/send/applications/{application_id}/decision", summary="The board's decision")
+async def board_decision(
+    application_id: uuid.UUID, body: BoardDecisionBody, uow: UowDep
+) -> JSONResponse:
+    v = await send.record_board_decision(uow.session, application_id, **body.model_dump())
+    return _ok(v)
+
+
+@router.post("/send/applications/{application_id}/withdraw", summary="Withdraw an application")
+async def withdraw_application(
+    application_id: uuid.UUID, body: ReasonBody, uow: UowDep
+) -> JSONResponse:
+    v = await send.withdraw_application(uow.session, application_id, reason=body.reason)
+    return _ok(v)
+
+
 # --------------------------------------------------------------------------- handover
 
 
@@ -330,10 +516,31 @@ async def withdraw_handover(handover_id: uuid.UUID, request: Request, uow: UowDe
 # --------------------------------------------------------------------------- families
 
 
-@router.get("/my/send", summary="My children's SEND support")
-async def mine(uow: UowDep) -> JSONResponse:
+async def _children(uow: UowDep) -> list[uuid.UUID]:
     if not await is_parent_only(uow):
-        raise Forbidden("this page is for parents")
+        raise Forbidden("this is for parents")
     person = await iam.person_of_user(uow.session, uow.principal.user_id)
-    ids = await assessment.children_of(uow.session, person)
+    return list(await assessment.children_of(uow.session, person))
+
+
+@router.get("/my/send", summary="My children's SEND support, or my own")
+async def mine(uow: UowDep) -> JSONResponse:
+    if await is_student_only(uow):
+        me = await my_learner_id(uow)
+        items = await send.family_send(uow.session, [me] if me else [], mode="learner")
+        return JSONResponse({"items": dump(items), "learner": True})
+    ids = await _children(uow)
     return JSONResponse({"items": dump(await send.family_send(uow.session, ids))})
+
+
+@router.post("/my/send/plans/{plan_id}/response", summary="Agree or disagree with a plan")
+async def respond(plan_id: uuid.UUID, body: ResponseBody, uow: UowDep) -> JSONResponse:
+    items = await send.respond_to_plan(
+        uow.session,
+        plan_id,
+        await _children(uow),
+        agree=body.agree,
+        comment=body.comment,
+        link="/send",
+    )
+    return JSONResponse({"items": dump(items)})
