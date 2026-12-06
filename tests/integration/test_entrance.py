@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.entrance import api as ent
-from syntegra.entrance.models import Item
+from syntegra.entrance.models import Item, Section
 from syntegra.learners import api as lrn
 from syntegra.learners.models import AdmissionApplication
 from tests.integration.test_attendance_exams import _class
@@ -136,10 +136,18 @@ async def _register(sm, a, exam_id, n, **kw):
 
 
 async def _answer_all(sm, a, token, section, right):
-    """Answer every item of a section on the kiosk: the first ``right`` correctly."""
+    """Answer every item of a section on the kiosk: the first ``right`` in the section's own
+    order correctly, whatever order this candidate was shown them in."""
     async with sm() as s, s.begin(), ent.Kiosk(s, "NG-AB"):
         paper = await ent.open_section(s, token, section)
-        for n, it in enumerate(paper.items):
+        sec = (
+            await s.execute(
+                select(Section).where(Section.id == section).execution_options(**BYPASS)
+            )
+        ).scalar_one()
+        order = [str(x) for x in sec.items]
+        for it in paper.items:
+            n = order.index(str(it.id))
             item = (
                 await s.execute(select(Item).where(Item.id == it.id).execution_options(**BYPASS))
             ).scalar_one()

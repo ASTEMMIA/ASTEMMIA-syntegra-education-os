@@ -975,7 +975,7 @@ export function MyChildrenPage() {
               {c.name} <DemoBadge demo={c.demo} />
             </h2>
             <p className="small muted">
-              {c.class_name} · {c.school}
+              {c.class_name} · {c.school} · <Link to={`/learners/${c.learner_id}/record`}>Whole record</Link>
             </p>
             {c.attendance && (
               <p>

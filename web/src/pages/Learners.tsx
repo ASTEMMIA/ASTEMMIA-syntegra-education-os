@@ -301,7 +301,11 @@ export function LearnerPage() {
   const cur = x.current;
   return (
     <div className="page">
-      <PageHead eyebrow={x.learner_number} title={`${x.first_name} ${x.other_names ? `${x.other_names} ` : ""}${x.surname}`} />
+      <PageHead eyebrow={x.learner_number} title={`${x.first_name} ${x.other_names ? `${x.other_names} ` : ""}${x.surname}`}>
+        <Link className="btn btn-quiet" to={`/learners/${id}/record`}>
+          Learner 360 record
+        </Link>
+      </PageHead>
       {x.demo && (
         <p className="demo-banner" role="note">
           <strong>Demonstration data.</strong> This learner and their guardian are made up for the demonstration; they are not real people.

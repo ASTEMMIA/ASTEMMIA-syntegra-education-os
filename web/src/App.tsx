@@ -14,6 +14,7 @@ import { OversightPage } from "./pages/Oversight";
 import { ClassPage, ClassesPage, MyClassesPage } from "./pages/Classes";
 import { AdmissionsPage } from "./pages/Admissions";
 import { ImportPage, LearnerPage, LearnersPage } from "./pages/Learners";
+import { LearnerRecordPage, MyRecordPage } from "./pages/LearnerRecord";
 import { CalendarPage } from "./pages/Calendar";
 import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
@@ -105,6 +106,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </span>
           </span>
           <nav aria-label="Main">
+            {parentOnly && student && <NavLink to="/my-record">My record</NavLink>}
             {parentOnly && student && <NavLink to="/learning">My learning</NavLink>}
             {parentOnly && parent && <NavLink to="/children">My children</NavLink>}
             {parentOnly && parent && <NavLink to="/fees">Fees</NavLink>}
@@ -284,6 +286,8 @@ export function App() {
         <Route path="/oversight" element={<OversightPage />} />
         <Route path="/learners" element={<LearnersPage />} />
         <Route path="/learners/:id" element={<LearnerPage />} />
+        <Route path="/learners/:id/record" element={<LearnerRecordPage />} />
+        <Route path="/my-record" element={<MyRecordPage />} />
         <Route path="/class-lists" element={<ImportPage />} />
         <Route path="/admissions" element={<AdmissionsPage />} />
         <Route path="/classes" element={<ClassesPage />} />

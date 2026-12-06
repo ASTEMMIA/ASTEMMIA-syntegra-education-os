@@ -13,8 +13,15 @@ from syntegra.core.errors import NotFound
 from syntegra.learners import api as lrn
 from syntegra.learners import record
 from syntegra.portal import api as portal
+from syntegra.portal import learner360
 from syntegra.web.deps import UowDep
-from syntegra.web.routers.common import dump, may_view_learner, my_learner_id
+from syntegra.web.routers.common import (
+    dump,
+    is_parent_only,
+    is_student_only,
+    may_view_learner,
+    my_learner_id,
+)
 
 router = APIRouter(prefix="/v1", tags=["portal"])
 
@@ -33,6 +40,35 @@ async def my_learning(uow: UowDep) -> JSONResponse:
         raise NotFound("no learner record is linked to your account")
     return JSONResponse(
         dump(await portal.my_learning(uow.session, learner_id, att.local_now().date()))
+    )
+
+
+@router.get("/me/record", summary="A student's own Learner 360 record, and how it was found")
+async def my_record(uow: UowDep) -> JSONResponse:
+    link = await learner360.find_my_record(uow.session, uow.principal.user_id)
+    rec = None
+    if link.learner_id is not None:
+        rec = await learner360.learner_record(
+            uow.session, link.learner_id, "learner", att.local_now().date()
+        )
+    return JSONResponse(dump({"link": link, "record": rec}))
+
+
+@router.get(
+    "/learners/{learner_id}/record", summary="Learner 360: the whole record, as you may see it"
+)
+async def learner_record(learner_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    await may_view_learner(uow, learner_id)
+    if await is_parent_only(uow):
+        viewer = "parent"
+    elif await is_student_only(uow):
+        viewer = "learner"
+    else:
+        viewer = "staff"
+    return JSONResponse(
+        dump(
+            await learner360.learner_record(uow.session, learner_id, viewer, att.local_now().date())
+        )
     )
 
 
