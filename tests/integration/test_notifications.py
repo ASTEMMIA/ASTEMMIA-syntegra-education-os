@@ -459,7 +459,10 @@ async def test_the_worker_does_everything_once(sm, world, clock, monkeypatch):
     async with sm() as s, s.begin(), as_(a, a.ada, a.school):
         await ntf.notify(s, [a.ngozi], category="attendance", title="Absent")
     out = await worker.run_once(sm, deps)
-    assert out == {"broadcasts": 0, "sent": 2, "skipped": 0, "failed": 0, "sms": 1, "scanned": 0}
+    assert out == {
+        "broadcasts": 0, "sent": 2, "skipped": 0, "failed": 0, "sms": 1, "scanned": 0,
+        "scanned_lms": 0,
+    }  # fmt: skip
     deps.sms = None
     async with sm() as s, s.begin(), as_(a, a.ada, a.school):
         await ntf.notify(s, [a.ngozi], category="attendance", title="Absent again")

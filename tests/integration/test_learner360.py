@@ -89,11 +89,12 @@ async def test_the_integrated_record(sm, world):
         mine = await l360.learner_record(s, nneka, "learner", FRI)
         keys = {x.key: x for x in mine.sections}
         assert set(keys) == {
-            "enrolments", "learning", "transcripts", "certificates", "entrance", "transfers",
-            "lessons", "behaviour", "send", "fees", "safeguarding",
+            "enrolments", "learning", "transcripts", "certificates", "coursework", "entrance",
+            "transfers", "lessons", "behaviour", "send", "fees", "safeguarding",
         }  # fmt: skip
         assert keys["fees"].status == "restricted" and "family" in keys["fees"].note
         assert keys["learning"].status == "shown" and keys["transcripts"].status == "empty"
+        assert keys["coursework"].status == "empty"
         assert keys["safeguarding"].status == "restricted"
         assert mine.completeness == [] and mine.profile.student_login is None
         assert all(g.phone is None for g in mine.profile.guardians)

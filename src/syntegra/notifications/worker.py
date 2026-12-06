@@ -1,6 +1,6 @@
 """The notifications worker (ADR-034), run as ``syntegra notify``: sends broadcasts that are due,
 dispatches due notifications (push now; email and SMS into their queues), sends queued texts, and
-scans documents held while the malware scanner was down."""
+scans documents (messages and the LMS) held while the malware scanner was down."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from syntegra.lms import api as lms
 from syntegra.messaging import api as msg
 from syntegra.messaging import broadcasts
 from syntegra.notifications import api as ntf
@@ -69,4 +70,5 @@ async def run_once(sessionmaker: async_sessionmaker[AsyncSession], deps: Deps) -
     out |= {"sent": d.sent, "skipped": d.skipped, "failed": d.failed}
     out["sms"] = await dispatch_sms_once(sessionmaker, deps.sms) if deps.sms else 0
     out["scanned"] = await msg.scan_pending(sessionmaker, deps.store, deps.scanner)
+    out["scanned_lms"] = await lms.scan_pending(sessionmaker, deps.store, deps.scanner)
     return out

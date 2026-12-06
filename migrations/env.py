@@ -27,6 +27,7 @@ import syntegra.infrastructure.models
 import syntegra.inspection.models
 import syntegra.institutions.models
 import syntegra.learners.models
+import syntegra.lms.models
 import syntegra.mdm.models
 import syntegra.messaging.models
 import syntegra.notifications.models

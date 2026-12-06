@@ -3,11 +3,11 @@
 
 Nothing is copied. Each section is read, when asked for, from the module that owns it, through
 that module's own rules: identity, guardians and enrolments (learners), learning this term and
-report cards (portal, assessment, attendance), transcripts, behaviour (wellbeing), SEND
-(inclusion), fees (billing), entrance examinations (entrance), transfer records, and recent
-activity (daybook). A section the viewer may not see is listed as restricted, with the reason and
-where to go; special-category records are never opened from here, so reading them stays logged
-with its purpose where it belongs.
+report cards (portal, assessment, attendance), transcripts, certificates, coursework (lms),
+behaviour (wellbeing), SEND (inclusion), fees (billing), entrance examinations (entrance),
+transfer records, and recent activity (daybook). A section the viewer may not see is listed as
+restricted, with the reason and where to go; special-category records are never opened from
+here, so reading them stays logged with its purpose where it belongs.
 
 **How the portal finds a student's own record.** A signed-in account (``iam.app_user``) points
 to the person it belongs to (``app_user.person_id``, set when the school gave the learner a
@@ -38,6 +38,7 @@ from syntegra.iam import api as iam
 from syntegra.inclusion import api as inclusion
 from syntegra.learners import api as lrn
 from syntegra.learners import record as transfer
+from syntegra.lms import api as lms
 from syntegra.portal import api as portal
 from syntegra.wellbeing import api as wellbeing
 
@@ -233,6 +234,12 @@ async def learner_record(
             "Certificates",
             "Certificate 360 (ADR-047)",
             lambda: certificates.certificates_for(session, learner_id),
+        ),
+        await _section(
+            "coursework",
+            "Coursework",
+            "Learning (LMS, ADR-048)",
+            lambda: lms.coursework_for(session, learner_id),
         ),
         await _section(
             "entrance",
