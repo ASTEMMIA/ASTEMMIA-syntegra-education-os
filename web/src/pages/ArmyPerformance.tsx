@@ -240,7 +240,7 @@ export function ArmyPerformancePage() {
                   <>
                     <td className="num">{n(x.learners)}</td>
                     <td className="num">{x.learners_per_teacher ?? "—"}</td>
-                    <td>
+                    <td style={{ whiteSpace: "nowrap" }}>
                       <Bar v={x.attendance_rate} /> <Rate v={x.attendance_rate} floor={0.9} />
                     </td>
                     <td className="num">
