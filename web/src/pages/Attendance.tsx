@@ -98,13 +98,11 @@ export function AttendancePage() {
   const all = useClasses(amend ? s.institution?.id : undefined, acad.session?.id);
   const mine = useLoad(() => (amend ? Promise.resolve({ items: [] as ClassRef[] }) : api<Items<ClassRef>>("/v1/my/classes")), [amend]);
   const classes = (amend ? all.data?.items : mine.data?.items) ?? [];
-  const [classId, setClassId] = useState("");
+  const [classIdPick, setClassId] = useState("");
   const [on, setOn] = useState(localToday());
   const [sess, setSess] = useState<"am" | "pm">(new Date().getHours() < 12 ? "am" : "pm");
   const [version, setVersion] = useState(0); // bumped on save, so the summaries refresh
-  useEffect(() => {
-    if (!classId && classes.length) setClassId(classes[0]!.id);
-  }, [classes, classId]);
+  const classId = classIdPick || classes[0]?.id || "";
   if (amend && !s.institution) return <NeedInstitution />;
   const cls = classes.find((c) => c.id === classId);
   const term = termOn(acad.session, on);

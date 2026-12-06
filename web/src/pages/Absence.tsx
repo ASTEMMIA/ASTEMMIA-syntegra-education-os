@@ -72,12 +72,10 @@ export function LessonsPage() {
   const s = useSession();
   const [on, setOn] = useState(localToday());
   const slots = useLoad(() => api<Items<LessonSlot>>("/v1/me/lessons", { query: { on } }), [on]);
-  const [offering, setOffering] = useState("");
+  const [offeringPick, setOffering] = useState("");
   const [period, setPeriod] = useState(1);
   const items = slots.data?.items ?? [];
-  useEffect(() => {
-    if (!offering && items.length) setOffering(items[0]!.offering_id);
-  }, [items, offering]);
+  const offering = offeringPick || items[0]?.offering_id || "";
   const slot = items.find((x) => x.offering_id === offering);
   return (
     <div className="page">

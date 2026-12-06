@@ -82,11 +82,9 @@ interface Taught {
 export function MarkbookPage() {
   const mine = useLoad(() => api<Items<Taught>>("/v1/my/subjects"), []);
   const items = mine.data?.items ?? [];
-  const [pick, setPick] = useState("");
+  const [pickPick, setPick] = useState("");
   const [term, setTerm] = useState("");
-  useEffect(() => {
-    if (!pick && items.length) setPick(items[0]!.offering_id);
-  }, [items, pick]);
+  const pick = pickPick || items[0]?.offering_id || "";
   const chosen = items.find((i) => i.offering_id === pick);
   useEffect(() => {
     if (!chosen) return;
@@ -311,11 +309,9 @@ interface SheetSummary {
 
 export function useTerm() {
   const acad = useAcademicSession();
-  const [term, setTerm] = useState("");
+  const [termPick, setTerm] = useState("");
   const parts: Period[] = acad.session?.parts ?? [];
-  useEffect(() => {
-    if (!term && parts.length) setTerm((termOn(acad.session, localToday()) ?? parts[0]!).id);
-  }, [parts, term, acad.session]);
+  const term = termPick || (termOn(acad.session, localToday()) ?? parts[0])?.id || "";
   return { acad, parts, term, setTerm };
 }
 

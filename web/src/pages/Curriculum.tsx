@@ -196,12 +196,10 @@ export function LessonPlansPage() {
 
 function MySubjects({ onOpen }: { onOpen: (planId: string) => void }) {
   const d = useLoad(() => api<Items<TeacherSubject>>("/v1/me/lesson-plans", { query: { on: localToday() } }), []);
-  const [offering, setOffering] = useState("");
+  const [offeringPick, setOffering] = useState("");
   const [writing, setWriting] = useState<SchemeTopic | null>(null);
   const items = d.data?.items ?? [];
-  useEffect(() => {
-    if (!offering && items.length) setOffering(items[0]!.offering_id);
-  }, [items, offering]);
+  const offering = offeringPick || items[0]?.offering_id || "";
   if (d.loading && !d.data) return <Loading />;
   if (d.error) return <ErrorNote error={d.error} />;
   if (!items.length) return <Empty title="No subjects">You are not assigned to teach any subject this term.</Empty>;
@@ -608,17 +606,13 @@ export function SchemesPage() {
   const s = useSession();
   const versions = useLoad(() => api<Items<CurriculumVersion>>("/v1/curricula"), []);
   const years = useYears();
-  const [version, setVersion] = useState("");
-  const [year, setYear] = useState("");
+  const [versionPick, setVersion] = useState("");
+  const [yearPick, setYear] = useState("");
   const [entry, setEntry] = useState<EntryScheme | null>(null);
   const vs = versions.data?.items ?? [];
   const ys = years.data?.items ?? [];
-  useEffect(() => {
-    if (!version && vs.length) setVersion(vs[0]!.version_id);
-  }, [vs, version]);
-  useEffect(() => {
-    if (!year && ys.length) setYear(ys[0]!.code);
-  }, [ys, year]);
+  const version = versionPick || vs[0]?.version_id || "";
+  const year = yearPick || ys[0]?.code || "";
   const list = useLoad(
     () => (version && year ? api<Items<EntryScheme>>(`/v1/curricula/${version}/years/${year}/scheme`) : Promise.resolve({ items: [] as EntryScheme[] })),
     [version, year],

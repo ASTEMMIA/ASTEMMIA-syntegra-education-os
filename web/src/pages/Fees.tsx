@@ -3,7 +3,7 @@
  * another), payments and receipts, refunds and fee rules. Families: what is owed for each child
  * and paying online on the gateway's own page. Nothing here ever blocks a child's education.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
 import { useAcademicSession } from "../academic";
@@ -408,11 +408,9 @@ function Runs({ institutionId }: { institutionId: string }) {
   const s = useSession();
   const acad = useAcademicSession();
   const terms = acad.session?.parts ?? [];
-  const [period, setPeriod] = useState("");
+  const [periodPick, setPeriod] = useState("");
   const [due, setDue] = useState("");
-  useEffect(() => {
-    if (!period && terms.length) setPeriod((terms.find((t) => t.status === "current") ?? terms[0]!).id);
-  }, [terms, period]);
+  const period = periodPick || (terms.find((t) => t.status === "current") ?? terms[0])?.id || "";
   const list = useLoad(() => api<Items<Run>>(`/v1/institutions/${institutionId}/billing-runs`), [institutionId]);
   const prepare = useAction(
     () => api<Run>(`/v1/institutions/${institutionId}/billing-runs`, { json: { period_id: period, due_on: due } }),
