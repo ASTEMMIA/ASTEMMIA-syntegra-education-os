@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import json
 from datetime import date
+from typing import Any
 
 import syntegra.academic.models
 import syntegra.assessment.models
@@ -150,19 +151,46 @@ async def seed_structure(
     }
 
 
-async def seed_army(platform_code: str, admin_login: str | None) -> dict[str, object]:
+def _crypto(settings: Any) -> Any:
+    from syntegra.platform.crypto import build_field_crypto
+
+    return build_field_crypto(
+        env=settings.env,
+        kek_b64=settings.field_kek_b64.get_secret_value() if settings.field_kek_b64 else None,
+        previous_keks_b64=settings.field_previous_keks_b64,
+        blind_index_key_b64=(
+            settings.blind_index_key_b64.get_secret_value()
+            if settings.blind_index_key_b64
+            else None
+        ),
+    )
+
+
+async def seed_army(
+    platform_code: str, admin_login: str | None, operations: bool = False
+) -> dict[str, object]:
     """The Nigerian Army as a service tenant (ADR-049): its education bodies and formations,
-    then its schools and institutions from the estate file, with their classes. Safe to run
+    then its schools and institutions from the estate file, with their classes; with
+    ``operations``, the Depot school's demonstration staff, learners and activity. Safe to run
     again."""
+    import dataclasses
     import uuid
 
     from syntegra.defence import api as defence
+    from syntegra.defence import operations as ops
 
+    settings = get_settings()
+    if operations and settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
     out = await seed_structure("ng-army", platform_code, admin_login)
     bodies = {k: uuid.UUID(str(v)) for k, v in dict(out["bodies"]).items()}  # type: ignore[call-overload]
-    engine = make_engine(get_settings().database_url)
+    tenant_id = uuid.UUID(str(out["tenant_id"]))
+    engine = make_engine(settings.database_url)
     async with make_sessionmaker(engine)() as session, session.begin():
-        out["estate"] = await defence.load_estate(session, uuid.UUID(str(out["tenant_id"])), bodies)
+        out["estate"] = await defence.load_estate(session, tenant_id, bodies)
+        if operations:
+            run = await ops.load_operations(session, _crypto(settings), tenant_id, bodies)
+            out["operations"] = dataclasses.asdict(run)
     await engine.dispose()
     return out
 
@@ -209,21 +237,11 @@ async def pilot(
     """Register the pilot institutions from the confidential file, and with ``demo_learners``
     fill them with demonstration data (ADR-031)."""
     from syntegra.pilot import api as pilot_api
-    from syntegra.platform.crypto import build_field_crypto
 
     settings = get_settings()
     if (demo_learners is not None or activity_days is not None) and settings.env == "prod":
         raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
-    crypto = build_field_crypto(
-        env=settings.env,
-        kek_b64=settings.field_kek_b64.get_secret_value() if settings.field_kek_b64 else None,
-        previous_keks_b64=settings.field_previous_keks_b64,
-        blind_index_key_b64=(
-            settings.blind_index_key_b64.get_secret_value()
-            if settings.blind_index_key_b64
-            else None
-        ),
-    )
+    crypto = _crypto(settings)
     engine = make_engine(settings.database_url)
     sm = make_sessionmaker(engine)
     async with sm() as session, session.begin():
@@ -561,6 +579,11 @@ def main() -> None:
     )
     ar.add_argument("--platform-code", default="SYNTEGRA")
     ar.add_argument("--admin", help="login for an Army education administrator (STA role)")
+    ar.add_argument(
+        "--operations",
+        action="store_true",
+        help="also staff and enrol the Depot school with demonstration data (not in prod)",
+    )
     imp = sub.add_parser(
         "import-institutions",
         aliases=["import-schools"],
@@ -641,7 +664,11 @@ def main() -> None:
         out = asyncio.run(seed_structure("ng-abia", args.platform_code, args.admin))
         print(json.dumps(out, indent=2))
     elif args.cmd == "seed-army":
-        print(json.dumps(asyncio.run(seed_army(args.platform_code, args.admin)), indent=2))
+        print(
+            json.dumps(
+                asyncio.run(seed_army(args.platform_code, args.admin, args.operations)), indent=2
+            )
+        )
     elif args.cmd in ("import-institutions", "import-schools"):
         from pathlib import Path
 

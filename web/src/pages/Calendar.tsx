@@ -3,7 +3,7 @@ import { api } from "../api";
 import { useAcademicSession, useYears } from "../academic";
 import { useLoad, useSession } from "../session";
 import { Button, Empty, ErrorNote, Field, PageHead, Status, useAction } from "../components/ui";
-import type { Curriculum, Items, SubjectRef } from "../types";
+import type { Curriculum, Items, Period, SubjectRef } from "../types";
 import { date, words } from "../format";
 
 /** Sessions with their terms or semesters, and the curriculum the state has adopted. */
@@ -19,7 +19,7 @@ export function CalendarPage() {
         {sess.sessions.length === 0 && !sess.loading && <Empty title="No session set" />}
         <div className="panels">
           {sess.sessions.map((x) => (
-            <SessionCard key={x.id} id={x.id} reload={sess.reload} />
+            <SessionCard key={x.id} x={x} reload={sess.reload} />
           ))}
         </div>
         {s.can("calendar:manage") && <NewSession done={sess.reload} />}
@@ -29,10 +29,8 @@ export function CalendarPage() {
   );
 }
 
-function SessionCard({ id, reload }: { id: string; reload: () => void }) {
+function SessionCard({ x, reload }: { x: Period; reload: () => void }) {
   const s = useSession();
-  const sess = useAcademicSession();
-  const x = sess.sessions.find((y) => y.id === id)!;
   const current = useAction((pid: string) => api(`/v1/periods/${pid}/current`, { method: "POST" }), reload);
   const mine = x.set_at === s.me?.active_scope_id;
   return (

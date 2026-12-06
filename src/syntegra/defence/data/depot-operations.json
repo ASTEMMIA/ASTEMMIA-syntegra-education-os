@@ -1,0 +1,287 @@
+{
+  "version": 1,
+  "note": "Demonstration staffing and enrolment for the Depot Nigerian Army Nursery and Primary School, Osogbo (ADR-049). Every person is made up and marked as demonstration data, never matched with real people. The Directorate replaces them with the real staff and pupils by import before go-live; the accounts, roles and fee rules stay.",
+  "school": "Depot Nigerian Army Nursery and Primary School",
+  "admission_prefix": "DNAPS",
+  "leadership": [
+    {
+      "position": "Head teacher",
+      "login": "head.depot@army.example",
+      "roles": [
+        "HEAD"
+      ],
+      "grade_level": 14
+    },
+    {
+      "position": "Assistant head teacher (administration)",
+      "login": "admin.depot@army.example",
+      "roles": [
+        "IADM"
+      ],
+      "grade_level": 12
+    },
+    {
+      "position": "Registrar",
+      "login": "registrar.depot@army.example",
+      "roles": [
+        "REG"
+      ],
+      "grade_level": 9,
+      "category": "non_teaching"
+    },
+    {
+      "position": "Bursar",
+      "login": "bursar.depot@army.example",
+      "roles": [
+        "FINO"
+      ],
+      "grade_level": 9,
+      "category": "non_teaching"
+    },
+    {
+      "position": "Designated safeguarding lead",
+      "login": "dsl.depot@army.example",
+      "roles": [
+        "DSL"
+      ],
+      "grade_level": 10
+    },
+    {
+      "position": "SEND coordinator",
+      "login": "senco.depot@army.example",
+      "roles": [
+        "SENCO"
+      ],
+      "grade_level": 10
+    },
+    {
+      "position": "Pastoral lead",
+      "login": "pastoral.depot@army.example",
+      "roles": [
+        "PAST"
+      ],
+      "grade_level": 10
+    },
+    {
+      "position": "Records officer",
+      "login": "records.depot@army.example",
+      "roles": [
+        "REC"
+      ],
+      "grade_level": 7,
+      "category": "non_teaching"
+    }
+  ],
+  "class_teacher_login": {
+    "P4A": "teacher.p4a.depot@army.example"
+  },
+  "class_teacher_keeps": [
+    "ENG",
+    "MTH",
+    "BSC",
+    "BST",
+    "NHIS",
+    "SCS",
+    "PVS",
+    "GRN"
+  ],
+  "specialists": {
+    "PHE": "Physical and health education teacher",
+    "CRS": "Christian religious studies teacher",
+    "IRS": "Islamic religious studies teacher",
+    "ARB": "Arabic teacher",
+    "FRE": "French teacher",
+    "CCA": "Cultural and creative arts teacher",
+    "BDL": "Business and digital literacy teacher",
+    "NGL": "Nigerian language teacher",
+    "DRL": "Drill instructor (Army)"
+  },
+  "learners_per_class": {
+    "CR": 12,
+    "N1": 20,
+    "N2": 22,
+    "KG": 25,
+    "P": 32
+  },
+  "fees": [
+    {
+      "charge_code": "TUITION",
+      "name": "Command Schools tuition (nursery)",
+      "amount_minor": 2500000,
+      "levels": [
+        "eccde"
+      ]
+    },
+    {
+      "charge_code": "TUITION",
+      "name": "Command Schools tuition (primary)",
+      "amount_minor": 3000000,
+      "levels": [
+        "primary"
+      ]
+    },
+    {
+      "charge_code": "PTA",
+      "name": "PTA levy",
+      "amount_minor": 300000
+    },
+    {
+      "charge_code": "DEVELOPMENT_LEVY",
+      "name": "Development levy",
+      "amount_minor": 500000,
+      "period": "session"
+    },
+    {
+      "charge_code": "BOOKS",
+      "name": "Books and materials (primary)",
+      "amount_minor": 1200000,
+      "levels": [
+        "primary"
+      ],
+      "period": "session"
+    }
+  ],
+  "parents": 3,
+  "authorities": [
+    {
+      "login": "commander.naec@army.example",
+      "name": "Commander, Nigerian Army Education Corps",
+      "roles": [
+        [
+          "STA",
+          "ROOT"
+        ]
+      ]
+    },
+    {
+      "login": "director.dcss@army.example",
+      "name": "Director, Command Schools Services",
+      "roles": [
+        [
+          "STA",
+          "DCSS"
+        ]
+      ]
+    },
+    {
+      "login": "esd.mod@army.example",
+      "name": "Director, Education Services (MoD)",
+      "roles": [
+        [
+          "STA",
+          "MOD-ESD"
+        ]
+      ]
+    },
+    {
+      "login": "inspector.dcss@army.example",
+      "name": "Inspector of Command Schools",
+      "roles": [
+        [
+          "INSP",
+          "DCSS"
+        ]
+      ]
+    },
+    {
+      "login": "curriculum@army.example",
+      "name": "Army curriculum authority",
+      "roles": [
+        [
+          "CURA",
+          "ROOT"
+        ]
+      ]
+    },
+    {
+      "login": "certificates@army.example",
+      "name": "Army certificate authority",
+      "roles": [
+        [
+          "CERT",
+          "ROOT"
+        ]
+      ]
+    },
+    {
+      "login": "hr.dcss@army.example",
+      "name": "Command Schools HR officer",
+      "roles": [
+        [
+          "HRO",
+          "DCSS"
+        ]
+      ]
+    },
+    {
+      "login": "finance.dcss@army.example",
+      "name": "Command Schools finance officer",
+      "roles": [
+        [
+          "FINO",
+          "DCSS"
+        ]
+      ]
+    },
+    {
+      "login": "send@army.example",
+      "name": "Army SEND officer",
+      "roles": [
+        [
+          "SSEN",
+          "ROOT"
+        ]
+      ]
+    },
+    {
+      "login": "archives@army.example",
+      "name": "Army records and archives officer",
+      "roles": [
+        [
+          "ARCH",
+          "ROOT"
+        ]
+      ]
+    },
+    {
+      "login": "dpo@army.example",
+      "name": "Army Data Protection Officer",
+      "roles": [
+        [
+          "DPO",
+          "ROOT"
+        ]
+      ]
+    }
+  ],
+  "qualifications": [
+    {
+      "code": "CS-PSLC",
+      "name": "Command Schools Primary School Leaving Certificate",
+      "kind": "certificate",
+      "year_code": "P6",
+      "description": "Awarded by the Army's certificate authority at the end of Primary 6 to Command School pupils who meet its rules."
+    },
+    {
+      "code": "CS-JSC",
+      "name": "Command Schools Junior Secondary Certificate",
+      "kind": "certificate",
+      "year_code": "JSS3",
+      "description": "Awarded at the end of JSS 3 in Command Secondary Schools, alongside the BECE."
+    },
+    {
+      "code": "DRILL",
+      "name": "Drill, discipline and leadership award",
+      "kind": "micro_credential",
+      "year_code": null,
+      "description": "For a pupil who leads drill, keeps discipline and serves the school community."
+    },
+    {
+      "code": "GREEN",
+      "name": "Green and environmental champion",
+      "kind": "micro_credential",
+      "year_code": null,
+      "description": "For a pupil who leads the school's tree planting, recycling or clean-up."
+    }
+  ]
+}

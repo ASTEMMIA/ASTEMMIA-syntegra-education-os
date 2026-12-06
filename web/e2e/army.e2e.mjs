@@ -27,7 +27,7 @@ p.on("console", (m) => m.type() === "error" && !/status of (401|403|404)/.test(m
 try {
   await p.goto(`${BASE}/app/`);
   await p.getByLabel("Organisation code").fill("NG-ARMY");
-  await p.getByLabel("Login (development sign-in)").fill("naec@army.example");
+  await p.getByLabel("Login (development sign-in)").fill("commander.naec@army.example");
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await p.getByRole("button", { name: "Sign out" }).waitFor();
 

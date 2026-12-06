@@ -194,3 +194,110 @@ async def test_http(client, sm, world):
     )
     assert r.status_code == 200 and r.json()["opened"] == [], r.text
     assert len(r.json()["already_open"]) == 19
+
+
+async def test_the_depot_school_is_staffed_enrolled_and_running(sm, world, client):
+    """Every school module needs people: staff with their roles, class and subject teachers,
+    learners with guardians, parents, fee rules, a file plan and the fortnight's activity."""
+    from syntegra.billing import api as billing
+    from syntegra.defence import operations as ops
+    from tests.integration.test_staff import CRYPTO
+
+    a = await _army(sm, world)
+    doc = json.loads(ops.OPERATIONS.read_text(encoding="utf-8"))
+    doc["learners_per_class"] = {"CR": 1, "N1": 1, "N2": 1, "KG": 1, "P": 2}
+    async with sm() as s, s.begin():
+        with _as(a, a.root):  # a tight weekly limit, so a second specialist is needed
+            await governance.set_config(
+                s, scope_node_id=a.root, key="academic.max_periods_per_week", value=24
+            )
+        out = await ops.load_operations(s, CRYPTO, a.tenant.id, a.bodies, doc=doc, activity_days=2)
+    assert out.school == DEPOT and not out.skipped
+    assert len(out.officers) == 11 and "certificates@army.example" in out.officers
+    assert out.qualifications == ["CS-PSLC", "CS-JSC", "DRILL", "GREEN"]
+    assert len(out.accounts) == 9 and "head.depot@army.example" in out.accounts
+    assert out.learners == 4 + 15 * 2 and len(out.parents) == 3
+    assert out.fee_rules == 5 and out.file_series > 0 and out.registers > 0
+    # 8 leaders, 19 class teachers, and at least one specialist for each of nine subjects.
+    assert out.staff >= 8 + 19 + 9
+    async with sm() as s, s.begin():
+        again = await ops.load_operations(s, CRYPTO, a.tenant.id, a.bodies, doc=doc)
+        assert again.skipped  # a school with learners is left as it is
+        assert again.officers == [] and again.qualifications == []  # officers kept
+        # Without a certificate authority, there are no qualifications to set.
+        bare = ops.OperationsSummary(DEPOT)
+        await ops.load_authorities(
+            s, a.tenant.id, a.bodies, {"authorities": doc["authorities"][:1]}, bare
+        )
+        assert bare.officers == [] and bare.qualifications == []
+        with _as(a, a.bodies["DCSS"]):
+            rules = [r for r in await billing.rules(s) if r.status == "published"]
+            assert {r.charge_code for r in rules} == {
+                "TUITION",
+                "PTA",
+                "DEVELOPMENT_LEVY",
+                "BOOKS",
+            }
+            depot = next(x for x in await defence.schools(s) if x.name == DEPOT)
+            sess = (await acad.sessions(s))[0]
+            classes = await acad.classes(s, depot.institution_id, session_id=sess.id)
+            assert all(c.class_teacher_name for c in classes)
+            for c in classes:
+                for o in await acad.class_offerings(s, c.id):
+                    assert o.teachers, f"{c.name} {o.subject.code} has no teacher"
+        assert depot.learners == out.learners
+
+    # The head teacher signs in at the school and sees its classes.
+    r = await client.post(
+        "/v1/auth/dev-login",
+        json={"tenant_code": a.tenant.code, "login": "head.depot@army.example"},
+    )
+    me = r.json()
+    h = {"Authorization": f"Bearer {me['access_token']}"}
+    r = await client.get("/v1/me", headers=h)
+    assert [g["role"] for g in r.json()["grants"]] == ["HEAD"]
+    r = await client.get(f"/v1/institutions/{depot.institution_id}/classes", headers=h)
+    assert len(r.json()["items"]) == 19
+
+    # A second Command School under the Directorate: the fee rules are already there, its
+    # only leader is its head, and there is no activity yet.
+    async with sm() as s, s.begin():
+        with _as(a, a.bodies["DCSS"]):
+            ede = await defence.register_school(
+                s,
+                defence.SchoolIn(
+                    name="Command Children School Ede",
+                    school_type="CCS",
+                    formation="2 Division",
+                    lga="Ede North",
+                    state="Osun",
+                    address_line1="Ede Barracks",
+                    town="Ede",
+                ),
+            )
+            ede_scope = (await inst.get_institution(s, ede.institution_id)).scope_node_id
+        with _as(a, ede_scope):
+            await defence.open_classes(s, ede.institution_id, sess.id, "nursery_and_primary")
+        second = await ops.load_operations(
+            s,
+            CRYPTO,
+            a.tenant.id,
+            a.bodies,
+            doc={
+                **doc,
+                "school": "Command Children School Ede",
+                "admission_prefix": "CCSE",
+                "leadership": [{**doc["leadership"][0], "login": "head.ede@army.example"}],
+                "class_teacher_login": {},
+                "parents": 0,
+            },
+            activity_days=0,
+        )
+    assert second.fee_rules == 0 and second.registers == 0 and second.learners == 34
+    assert second.accounts == ["head.ede@army.example"]
+
+    with pytest.raises(NotFound, match="not registered"):
+        async with sm() as s, s.begin():
+            await ops.load_operations(
+                s, CRYPTO, a.tenant.id, a.bodies, doc={**doc, "school": "Nowhere School"}
+            )
