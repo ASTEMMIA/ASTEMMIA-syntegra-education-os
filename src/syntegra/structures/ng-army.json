@@ -29,6 +29,8 @@
       "registers": [
         "adult",
         "tvet",
+        "nd",
+        "hnd",
         "nce",
         "degree",
         "postgraduate"
@@ -42,7 +44,8 @@
         "eccde",
         "primary",
         "jss",
-        "sss"
+        "sss",
+        "tvet"
       ],
       "units": {
         "label": "Formation",
@@ -60,6 +63,18 @@
           "Training and Doctrine Command"
         ]
       }
+    },
+    {
+      "code": "TRADOC",
+      "name": "Training and Doctrine Command",
+      "label": "Command",
+      "registers": [
+        "adult",
+        "tvet",
+        "nd",
+        "hnd",
+        "degree"
+      ]
     },
     {
       "code": "MOD-ESD",

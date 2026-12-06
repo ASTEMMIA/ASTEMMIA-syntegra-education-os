@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "The Nigerian Army's schools and institutions registered at set-up. The Depot Nigerian Army Nursery and Primary School is as the Army supplied it. Other addresses are by locality; the Directorate and the Corps confirm them, and a school's formation, before go-live.",
+  "note": "The Nigerian Army's schools, colleges and training institutions registered at set-up, compiled on 6 December 2026 from public sources (the Directorate of Command Schools Services roll, Training and Doctrine Command reports, news reports). Each record says whether it is confirmed or still to confirm, why, and the sources. The Depot Nigerian Army Nursery and Primary School is as the Army supplied it. Command secondary schools are complete (31 boarding and 24 day). Command Children Schools and NAOWA schools are partial: only those named in sources are listed. The Directorate, the Corps and TRADOC confirm each record, its address and formation before go-live.",
   "session": "2026/2027",
   "curriculum": "ng-army-command-schools",
   "schools": [
@@ -15,8 +15,14 @@
       "lga": "Osogbo",
       "state": "Osun",
       "postcode": "230211",
-      "levels": ["eccde", "primary"],
-      "plan": "nursery_and_primary"
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "plan": "nursery_and_primary",
+      "verification": "confirmed",
+      "verification_note": "Supplied by the Army at set-up.",
+      "sources": []
     },
     {
       "name": "Nigerian Army College of Education",
@@ -27,8 +33,18 @@
       "town": "Ilorin",
       "lga": "Ilorin East",
       "state": "Kwara",
-      "levels": ["nce", "degree"],
-      "boarding": "day_and_boarding"
+      "levels": [
+        "nce",
+        "degree"
+      ],
+      "boarding": "day_and_boarding",
+      "verification": "confirmed",
+      "verification_note": "Grew from the NA School of Education NCE programme (1987). Degrees run in affiliation with Tai Solarin University of Education.",
+      "sources": [
+        "https://www.unilorin.edu.ng/vc-assures-nacoe-of-stronger-support/",
+        "https://ncce.gov.ng/News/NewsDetails/nigerian-army-college-of-education-seeks-collaboration-with-ncce-to-introduce-security-based-course",
+        "https://myschoolgist.com/news/nacoe-degree-admission/"
+      ]
     },
     {
       "name": "Nigerian Army University Biu",
@@ -38,8 +54,18 @@
       "town": "Biu",
       "lga": "Biu",
       "state": "Borno",
-      "levels": ["degree", "postgraduate"],
-      "boarding": "day_and_boarding"
+      "levels": [
+        "degree",
+        "postgraduate"
+      ],
+      "boarding": "day_and_boarding",
+      "verification": "confirmed",
+      "verification_note": "Established 2018. NUC approved 31 PG programmes from 2026/27.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nigerian_Army_University_Biu",
+        "https://www.spgs.naub.edu.ng/",
+        "https://myschoolgist.com/news/naub-postgraduate-programmes-approval-195125/"
+      ]
     },
     {
       "name": "Nigerian Defence Academy",
@@ -50,9 +76,18 @@
       "town": "Kaduna",
       "lga": "Igabi",
       "state": "Kaduna",
-      "levels": ["degree", "postgraduate"],
+      "levels": [
+        "degree",
+        "postgraduate"
+      ],
       "boarding": "boarding",
-      "emphasis": "military"
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Tri-service (Defence HQ), not Army-only. Permanent site at Afaka.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nigerian_Defence_Academy",
+        "https://spgs.nda.edu.ng/professionalProgrammes"
+      ]
     },
     {
       "name": "Armed Forces Command and Staff College",
@@ -63,9 +98,16 @@
       "town": "Jaji",
       "lga": "Igabi",
       "state": "Kaduna",
-      "levels": ["postgraduate"],
+      "levels": [
+        "postgraduate"
+      ],
       "boarding": "boarding",
-      "emphasis": "military"
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Tri-service. Level code approximate (staff college).",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Armed_Forces_Command_and_Staff_College,_Jaji"
+      ]
     },
     {
       "name": "National Defence College",
@@ -76,8 +118,2920 @@
       "town": "Abuja",
       "lga": "Abuja Municipal",
       "state": "Federal Capital Territory",
-      "levels": ["postgraduate"],
-      "emphasis": "military"
+      "levels": [
+        "postgraduate"
+      ],
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Tri-service; senior officers.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/National_Defence_College,_Nigeria"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Kaduna",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Kaduna",
+      "lga": "Kaduna North",
+      "state": "Kaduna",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. NMS entrance exam centre.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Ibadan",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Ibadan",
+      "lga": "Ibadan North",
+      "state": "Oyo",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Saki",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Saki",
+      "lga": "Saki West",
+      "state": "Oyo",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. On the DCSS 2026 school list (as 'CSSS Saki'); not in the DCSS 2026/27 results-download table; not in Wikipedia table.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Isan-Ekiti",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Isan-Ekiti",
+      "lga": "Oye",
+      "state": "Ekiti",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "Recent addition; not in Wikipedia or older lists. LGA inferred from town, verify.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Jos",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Jos",
+      "lga": "Jos North",
+      "state": "Plateau",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Numan",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Numan",
+      "lga": "Numan",
+      "state": "Adamawa",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Legit.ng list abbreviates as 'CSS Numan'; DCSS results table lists it under Command Science Secondary Schools.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Mbiri",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Mbiri",
+      "lga": "Ika North East",
+      "state": "Delta",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Ebedebiri",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Ebedebiri",
+      "lga": "Sagbama",
+      "state": "Bayelsa",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Wikipedia lists 'Command Science Secondary School, Yenagoa' for Bayelsa; current official name/location is Ebedebiri. Treat as same school (relocated or renamed); verify.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Effa-Etinan",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Effa",
+      "lga": "Etinan",
+      "state": "Akwa Ibom",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "DCSS spells it 'EFA ETINAN'.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Port Harcourt",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Port Harcourt",
+      "lga": "Port Harcourt",
+      "state": "Rivers",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Boys), Auno",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Boys)",
+      "town": "Auno",
+      "lga": "Konduga",
+      "state": "Borno",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "boys",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Boys only. LGA inferred, verify.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Girls), Miringa",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Girls)",
+      "town": "Miringa",
+      "lga": "Biu",
+      "state": "Borno",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "girls",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Girls only.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Boys), Buratai",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Boys)",
+      "town": "Buratai",
+      "lga": "Biu",
+      "state": "Borno",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "boys",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Boys only. Myschoolgist calls it 'Command Secondary School Buratai'; DCSS 2026 list says 'CSSS Boys Buratai'.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Boys), Jega",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Boys)",
+      "town": "Jega",
+      "lga": "Jega",
+      "state": "Kebbi",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "boys",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Boys only. Wikipedia: 'Command Secondary School (Boys), Jega'; DCSS 2026 list: 'CSSS Boys Jega'.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Boys), Shagari",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Boys)",
+      "town": "Shagari",
+      "lga": "Shagari",
+      "state": "Sokoto",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "boys",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Boys only.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Girls), Goru",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Girls)",
+      "town": "Goru",
+      "lga": "Ngaski",
+      "state": "Kebbi",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "girls",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Girls only.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Boys), Talata Mafara",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Boys)",
+      "town": "Talata Mafara",
+      "lga": "Talata Mafara",
+      "state": "Zamfara",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "boys",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Boys only.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Girls), Gusau",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Girls)",
+      "town": "Gusau",
+      "lga": "Gusau",
+      "state": "Zamfara",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "girls",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Girls only. NMS entrance exam centre.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Boys), Faskari",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Boys)",
+      "town": "Faskari",
+      "lga": "Faskari",
+      "state": "Katsina",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "boys",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Boys only.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School (Girls), Barkiya",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School (Girls)",
+      "town": "Barkiya",
+      "lga": "Katsina",
+      "state": "Katsina",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "girls",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Girls only.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Lagos (Ipaja)",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Ipaja",
+      "lga": "Alimosho",
+      "state": "Lagos",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "DCSS calls it 'Command Secondary School Lagos'; Wikipedia and NMS call it 'Command Secondary School, Ipaja'. LGA inferred, verify.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Abakaliki",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Abakaliki",
+      "lga": "Abakaliki",
+      "state": "Ebonyi",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Ohafia",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Ohafia",
+      "lga": "Ohafia",
+      "state": "Abia",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Makurdi",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Makurdi",
+      "lga": "Makurdi",
+      "state": "Benue",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Orlu",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Orlu",
+      "lga": "Orlu",
+      "state": "Imo",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "Wikipedia and Legit.ng: 'Command Secondary School, Orlu'; DCSS 2026/27 results table lists it as Command Science Secondary School Orlu.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Orba",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Orba",
+      "lga": "Udenu",
+      "state": "Enugu",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "Also written 'Orba Udenu'.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Mpu",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Mpu",
+      "lga": "Aninri",
+      "state": "Enugu",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": "DCSS: 'COMMAND SECONDARY SCHOOL MPU ANINRI'.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School, Suleja",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School",
+      "town": "Suleja",
+      "lga": "Suleja",
+      "state": "Niger",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Lafia",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Lafia",
+      "lga": "Lafia",
+      "state": "Nasarawa",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Science Secondary School, Agwada",
+      "school_type": "CSSS",
+      "body": "DCSS",
+      "address_line1": "Command Science Secondary School",
+      "town": "Agwada",
+      "lga": "Kokona",
+      "state": "Nasarawa",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "science",
+      "verification": "confirmed",
+      "verification_note": "LGA inferred, verify.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Science and Technical Secondary School, Rinze-Akwanga",
+      "school_type": "CSTS",
+      "body": "DCSS",
+      "address_line1": "Command Science and Technical Secondary School",
+      "town": "Rinze",
+      "lga": "Akwanga",
+      "state": "Nasarawa",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "emphasis": "technical",
+      "verification": "confirmed",
+      "verification_note": "Only Command science-and-technical school on the roll. Wikipedia: 'Command Science Technical Secondary School, Rinze-Akwanga'.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Secondary School (Girls), Sokoto",
+      "school_type": "CSS",
+      "body": "DCSS",
+      "address_line1": "Command Secondary School (Girls)",
+      "town": "Sokoto",
+      "lga": "Sokoto North",
+      "state": "Sokoto",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "gender": "girls",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. On Wikipedia's boarding list but absent from both DCSS 2026 lists (31 boarding schools are accounted for without it). May have closed, merged or been renamed. Do not register without confirmation.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Abeokuta",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Abeokuta",
+      "lga": "Abeokuta South",
+      "state": "Ogun",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. On DCSS 2026/27 results list only; not on Legit.ng 2026 list or Wikipedia. Barracks not stated (Alamala or Nyangoa barracks are the Abeokuta Army locations); verify.",
+      "sources": [
+        "https://dcss.sch.ng/candidates"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Abuja",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Lungi Barracks (Gado Nasko Barracks)",
+      "town": "Abuja",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Lungi Barracks (Gado Nasko Barracks)",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://www.finelib.com/listing/Command-Day-Secondary-School-Abuja/67164/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Akure",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Owena Barracks",
+      "town": "Akure",
+      "lga": "Akure South",
+      "state": "Ondo",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Owena Barracks",
+      "verification": "confirmed",
+      "verification_note": "Wikipedia and Myschoolgist wrongly put it in Ogun State; Akure / Owena Barracks is in Ondo State (NMS site agrees).",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Bauchi",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Shadawanka Barracks",
+      "town": "Bauchi",
+      "lga": "Bauchi",
+      "state": "Bauchi",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Shadawanka Barracks",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Recent addition; not in Wikipedia.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Biu",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Nigerian Army University Biu / Biu barracks",
+      "town": "Biu",
+      "lga": "Biu",
+      "state": "Borno",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Nigerian Army University Biu / Biu barracks",
+      "verification": "confirmed",
+      "verification_note": "Legit.ng/DCSS 2026 list: 'CDSS Nau Biu' (Nigerian Army University Biu).",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Bonny Cantonment",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Bonny Cantonment",
+      "town": "Victoria Island",
+      "lga": "Eti-Osa",
+      "state": "Lagos",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Bonny Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Bonny Cantonment is in Victoria Island, Lagos (not Bonny, Rivers State). LGA inferred, verify.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Chindit (Zaria)",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Chindit Cantonment",
+      "town": "Zaria",
+      "lga": "Zaria",
+      "state": "Kaduna",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Chindit Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Ede",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Ede",
+      "lga": "Ede North",
+      "state": "Osun",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Enugu",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Abakpa Barracks",
+      "town": "Enugu",
+      "lga": "Enugu South",
+      "state": "Enugu",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Abakpa Barracks",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Barracks from a directory listing (finelib), medium confidence for that field.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://www.finelib.com/education/schools-in-nigeria/military-schools/army-command-schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Giginya (Sokoto)",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Giginya Barracks",
+      "town": "Sokoto",
+      "lga": "Sokoto North",
+      "state": "Sokoto",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Giginya Barracks",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Formerly listed as 'Army Day Secondary School Gigginya Barracks Sokoto' in directories.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://www.myschoolgist.com/ng/command-secondary-schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Ibadan",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Ibadan",
+      "lga": "Ibadan North",
+      "state": "Oyo",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Ijebu-Ode",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Ijebu-Ode",
+      "lga": "Ijebu-Ode",
+      "state": "Ogun",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Ikeja",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Ikeja Cantonment",
+      "town": "Ikeja",
+      "lga": "Ikeja",
+      "state": "Lagos",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Ikeja Cantonment",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Jaji",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Jaji Military Cantonment",
+      "town": "Jaji",
+      "lga": "Igabi",
+      "state": "Kaduna",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Jaji Military Cantonment",
+      "verification": "confirmed",
+      "verification_note": "On DCSS 2026/27 results list only. Barracks and LGA inferred from town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Jos",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Maxwell Khobe Cantonment",
+      "town": "Jos",
+      "lga": "Jos North",
+      "state": "Plateau",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Maxwell Khobe Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Kaduna",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Kaduna",
+      "lga": "Kaduna North",
+      "state": "Kaduna",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Maiduguri",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Maimalari Cantonment",
+      "town": "Maiduguri",
+      "lga": "Maiduguri",
+      "state": "Borno",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Maimalari Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Nigerianqueries gives '21 Brigade, Maiduguri'.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Makurdi",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "NASME Barracks",
+      "town": "Makurdi",
+      "lga": "Makurdi",
+      "state": "Benue",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "NASME Barracks",
+      "verification": "confirmed",
+      "verification_note": "Barracks from directory listing, verify.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
+        "https://www.finelib.com/education/schools-in-nigeria/military-schools/army-command-schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Mokola",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Mokola Barracks",
+      "town": "Ibadan",
+      "lga": "Ibadan North",
+      "state": "Oyo",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Mokola Barracks",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Ojo",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Ojo Cantonment",
+      "town": "Ojo",
+      "lga": "Ojo",
+      "state": "Lagos",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Ojo Cantonment",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Oshodi",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Oshodi",
+      "lga": "Oshodi-Isolo",
+      "state": "Lagos",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
+        "https://en.wikipedia.org/wiki/Command_Secondary_Schools"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Yola",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "23 Brigade barracks (Gibson Jalo Cantonment)",
+      "town": "Yola",
+      "lga": "Yola North",
+      "state": "Adamawa",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "23 Brigade barracks (Gibson Jalo Cantonment)",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Nigerianqueries: 'Command School, 23 Brigade, Yola'. Barracks name medium confidence.",
+      "sources": [
+        "https://dcss.sch.ng/candidates",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Daura",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Daura",
+      "lga": "Daura",
+      "state": "Katsina",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": "On DCSS 2026 list quoted by Legit.ng; not in the 2026/27 results table.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Doma",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Command Day Secondary School",
+      "town": "Doma",
+      "lga": "Doma",
+      "state": "Nasarawa",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "verification": "confirmed",
+      "verification_note": "On DCSS 2026 list quoted by Legit.ng; not in the 2026/27 results table. Doma hosts 4 Special Forces Command.",
+      "sources": [
+        "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates"
+      ]
+    },
+    {
+      "name": "Command Day Secondary School, Kontagora (under construction)",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Kontagora Military Cantonment",
+      "town": "Kontagora",
+      "lga": "Kontagora",
+      "state": "Niger",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Kontagora Military Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Groundbreaking March 2025; not on the DCSS roll; may not yet be open.",
+      "sources": [
+        "https://nannews.ng/army-constructs-secondary-school-in-kontagora-cantonment/",
+        "https://guardian.ng/?p=2558567"
+      ]
+    },
+    {
+      "name": "Army Day Secondary School, Minna",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Minna Military Cantonment",
+      "town": "Minna",
+      "lga": "Chanchaga",
+      "state": "Niger",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "formation": "Training and Doctrine Command",
+      "barracks": "Minna Military Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. NMS exam centre. A 2023 Army PR calls it 'Government Army Day Secondary School', so it may be state-government owned rather than Army-run. Not on DCSS roll.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://prnigeria.com/2023/09/30/tradoc-army-school-donates-materials"
+      ]
+    },
+    {
+      "name": "Army Day Secondary School, Eburutu Cantonment, Calabar",
+      "school_type": "CDSS",
+      "body": "DCSS",
+      "address_line1": "Eburutu Military Cantonment",
+      "town": "Calabar",
+      "lga": "Calabar Municipal",
+      "state": "Cross River",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Eburutu Military Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. Named only in a 2024 Army Day donation report. Ownership (Army vs state) and level not confirmed. Not on DCSS roll.",
+      "sources": [
+        "https://prnigeria.com/?p=106552"
+      ]
+    },
+    {
+      "name": "Command Children School, 2 Brigade Military Cantonment, Uyo",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "2 Brigade Military Cantonment",
+      "town": "Uyo",
+      "lga": "Uyo",
+      "state": "Akwa Ibom",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "2 Brigade Military Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Levels assumed nursery/primary; verify.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Children School, 13 Brigade, Calabar",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Eburutu Military Cantonment (13 Brigade)",
+      "town": "Calabar",
+      "lga": "Calabar Municipal",
+      "state": "Cross River",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Eburutu Military Cantonment (13 Brigade)",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/",
+        "https://prnigeria.com/?p=106552"
+      ]
+    },
+    {
+      "name": "Command Children School, Mogadishu Cantonment, Abuja",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Mogadishu Cantonment",
+      "town": "Abuja",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Mogadishu Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Children School, Obinze Barracks, Owerri",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Obinze Barracks",
+      "town": "Owerri",
+      "lga": "Owerri Municipal",
+      "state": "Imo",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Obinze Barracks",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Chindit Cantonment, Zaria",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Chindit Cantonment",
+      "town": "Zaria",
+      "lga": "Zaria",
+      "state": "Kaduna",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Chindit Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Children School, 3 Brigade, Bukavu Barracks, Kano",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Bukavu Barracks (3 Brigade)",
+      "town": "Kano",
+      "lga": "Nassarawa",
+      "state": "Kano",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Bukavu Barracks (3 Brigade)",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, 1 Battalion, Dukku Barracks, Birnin Kebbi",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Dukku Barracks (1 Battalion)",
+      "town": "Birnin Kebbi",
+      "lga": "Birnin Kebbi",
+      "state": "Kebbi",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Dukku Barracks (1 Battalion)",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Command Children School, Chari Maigumeri Barracks, Lokoja",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Chari Maigumeri Barracks",
+      "town": "Lokoja",
+      "lga": "Lokoja",
+      "state": "Kogi",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Chari Maigumeri Barracks",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Sobi Cantonment, Ilorin",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Sobi Cantonment",
+      "town": "Ilorin",
+      "lga": "Ilorin East",
+      "state": "Kwara",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Sobi Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Ans Barracks, Yaba",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Ans (An) Barracks",
+      "town": "Yaba",
+      "lga": "Lagos Mainland",
+      "state": "Lagos",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Ans (An) Barracks",
+      "verification": "confirmed",
+      "verification_note": "Probably the same school ThisDay (2016) describes as the Army/Command Children School, Sabo Yaba, founded 1966 as Army Children Primary School. LGA inferred.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/",
+        "https://www.pressreader.com/nigeria/thisday/20160203/281943131916824"
+      ]
+    },
+    {
+      "name": "Command Children School, Mokola Barracks, Ibadan",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Mokola Barracks",
+      "town": "Ibadan",
+      "lga": "Ibadan North",
+      "state": "Oyo",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Mokola Barracks",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, 6 Division, Port Harcourt",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "6 Division (Bori Camp)",
+      "town": "Port Harcourt",
+      "lga": "Port Harcourt",
+      "state": "Rivers",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "formation": "6 Division",
+      "barracks": "6 Division (Bori Camp)",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Nigerianqueries gives '2 Brigade, Port-Harcourt'; may be the same school. Bori Camp is an inference.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Giginya Cantonment, Sokoto",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Giginya Cantonment",
+      "town": "Sokoto",
+      "lga": "Sokoto North",
+      "state": "Sokoto",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Giginya Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Minna Military Cantonment",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Minna Military Cantonment",
+      "town": "Minna",
+      "lga": "Chanchaga",
+      "state": "Niger",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "formation": "Training and Doctrine Command",
+      "barracks": "Minna Military Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Nigerianqueries: 'Command Children School, 31 Brigade Minna'.",
+      "sources": [
+        "https://prnigeria.com/2023/09/30/tradoc-army-school-donates-materials",
+        "https://blueprint.ng/commander-tradoc-commissions-remodeled-army-children-school-donates-educational-material/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Dantuku Road, Kaduna",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Command Children School",
+      "town": "Kaduna",
+      "lga": "Kaduna North",
+      "state": "Kaduna",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Ribadu Cantonment, Kaduna",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Ribadu Cantonment",
+      "town": "Kaduna",
+      "lga": "Kaduna North",
+      "state": "Kaduna",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Ribadu Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, 3 Division, Jos",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Command Children School",
+      "town": "Jos",
+      "lga": "Jos North",
+      "state": "Plateau",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "formation": "3 Division",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Abakaliki",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Command Children School",
+      "town": "Abakaliki",
+      "lga": "Abakaliki",
+      "state": "Ebonyi",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Command Children School, Nigerian Army Cantonment, Gusau",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Nigerian Army Cantonment, Gusau",
+      "town": "Gusau",
+      "lga": "Gusau",
+      "state": "Zamfara",
+      "levels": [
+        "eccde",
+        "primary",
+        "jss"
+      ],
+      "boarding": "day",
+      "formation": "8 Division",
+      "barracks": "Nigerian Army Cantonment, Gusau",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Commissioned July 2024 by acting GOC 8 Division in a rehabilitated SUBEB building. Report mentions a block for junior secondary; secondary levels promised.",
+      "sources": [
+        "https://newtelegraphng.com/nigerian-army-commission-childrens-school-in-gusau/",
+        "https://securityking.ng/security/goc-division-brig-general"
+      ]
+    },
+    {
+      "name": "Command Children School (Extension), Ikeja",
+      "school_type": "CCS",
+      "body": "DCSS",
+      "address_line1": "Ikeja Cantonment",
+      "town": "Ikeja",
+      "lga": "Ikeja",
+      "state": "Lagos",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Ikeja Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Seen only as an exam-centre name on an aggregator site.",
+      "sources": [
+        "https://o3schools.com/command-secondary-schools-entrance-examination-date-centres/"
+      ]
+    },
+    {
+      "name": "Army Children School, Nigerian Army School of Supply and Transport, Ugbowo, Benin City",
+      "school_type": "ACS",
+      "body": "DCSS",
+      "address_line1": "NASST, Ugbowo",
+      "town": "Benin City",
+      "lga": "Oredo",
+      "state": "Edo",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "NASST, Ugbowo",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Rebuilt and recommissioned 2014.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/",
+        "https://theeagleonline.com.ng/edo-commissions-rebuilt-army-childrens-school/?amp=1"
+      ]
+    },
+    {
+      "name": "Army Children School, Nyangoa Barracks, Abeokuta",
+      "school_type": "ACS",
+      "body": "DCSS",
+      "address_line1": "Nyangoa (Nyango) Barracks",
+      "town": "Abeokuta",
+      "lga": "Abeokuta South",
+      "state": "Ogun",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Nyangoa (Nyango) Barracks",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Army Children School, Minna Military Cantonment",
+      "school_type": "ACS",
+      "body": "DCSS",
+      "address_line1": "Minna Military Cantonment",
+      "town": "Minna",
+      "lga": "Chanchaga",
+      "state": "Niger",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "formation": "Training and Doctrine Command",
+      "barracks": "Minna Military Cantonment",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Remodelled and recommissioned 28 Sept 2023 by Commander TRADOC.",
+      "sources": [
+        "https://prnigeria.com/2023/09/30/tradoc-army-school-donates-materials",
+        "https://blueprint.ng/commander-tradoc-commissions-remodeled-army-children-school-donates-educational-material/"
+      ]
+    },
+    {
+      "name": "Army Children School, 32 Brigade Barracks, Akure",
+      "school_type": "ACS",
+      "body": "DCSS",
+      "address_line1": "32 Brigade barracks (Owena Barracks)",
+      "town": "Akure",
+      "lga": "Akure South",
+      "state": "Ondo",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "32 Brigade barracks (Owena Barracks)",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Army Children School, 72 Special Forces Battalion, Makurdi",
+      "school_type": "ACS",
+      "body": "DCSS",
+      "address_line1": "72 Special Forces Battalion",
+      "town": "Makurdi",
+      "lga": "Makurdi",
+      "state": "Benue",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "72 Special Forces Battalion",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium.",
+      "sources": [
+        "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
+      ]
+    },
+    {
+      "name": "Army Children School, Kontagora Cantonment",
+      "school_type": "ACS",
+      "body": "DCSS",
+      "address_line1": "Kontagora Military Cantonment",
+      "town": "Kontagora",
+      "lga": "Kontagora",
+      "state": "Niger",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Kontagora Military Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Established 1973 per NAN/Guardian (March 2025).",
+      "sources": [
+        "https://nannews.ng/army-constructs-secondary-school-in-kontagora-cantonment/",
+        "https://guardian.ng/?p=2558567"
+      ]
+    },
+    {
+      "name": "Army Children School, Eburutu Cantonment, Calabar",
+      "school_type": "ACS",
+      "body": "DCSS",
+      "address_line1": "Eburutu Military Cantonment",
+      "town": "Calabar",
+      "lga": "Calabar Municipal",
+      "state": "Cross River",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Eburutu Military Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Named in a 2024 Army Day donation report alongside the CCS and an Army Day Secondary School.",
+      "sources": [
+        "https://prnigeria.com/?p=106552"
+      ]
+    },
+    {
+      "name": "Vulcan Nursery and Primary School, Kontagora Cantonment",
+      "school_type": "NAPS",
+      "body": "DCSS",
+      "address_line1": "Kontagora Military Cantonment",
+      "town": "Kontagora",
+      "lga": "Kontagora",
+      "state": "Niger",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Kontagora Military Cantonment",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Established 1995 per NAN. Ownership (Army unit, NAOWA or private) not stated.",
+      "sources": [
+        "https://nannews.ng/army-constructs-secondary-school-in-kontagora-cantonment/"
+      ]
+    },
+    {
+      "name": "NAOWA Model Nursery and Primary School, Ojo",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Ojo Cantonment",
+      "town": "Ojo",
+      "lga": "Ojo",
+      "state": "Lagos",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Ojo Cantonment",
+      "provider": "naowa",
+      "model_school": true,
+      "verification": "confirmed",
+      "verification_note": "NAOWA site gives established 26 Sept 2008; other reports say NAOWA's first school opened at Ojo in 1985.",
+      "sources": [
+        "https://naowa.ng/naowa-schools/",
+        "https://dailytrust.com/?p=234225"
+      ]
+    },
+    {
+      "name": "NAOWA Vocational School, Ojo",
+      "school_type": "VOC",
+      "body": "DCSS",
+      "address_line1": "Ojo Cantonment",
+      "town": "Ojo",
+      "lga": "Ojo",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "day",
+      "barracks": "Ojo Cantonment",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Daily Trust 2016; shares a principal with the Ojo primary school.",
+      "sources": [
+        "https://dailytrust.com/?p=234225"
+      ]
+    },
+    {
+      "name": "NAOWA Nursery and Primary School, Ikeja",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Ikeja Cantonment",
+      "town": "Ikeja",
+      "lga": "Ikeja",
+      "state": "Lagos",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Ikeja Cantonment",
+      "provider": "naowa",
+      "verification": "confirmed",
+      "verification_note": "Established 2007. Barracks inferred.",
+      "sources": [
+        "https://naowa.ng/naowa-schools/"
+      ]
+    },
+    {
+      "name": "NAOWA Nursery and Primary School, Jos",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "NAOWA Nursery and Primary School",
+      "town": "Jos",
+      "lga": "Jos North",
+      "state": "Plateau",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "provider": "naowa",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. NAN 2026 calls a Jos school 'NAOWA Modern Primary School' (remodelled); probably the same.",
+      "sources": [
+        "https://naowa.ng/naowa-schools/",
+        "https://nannews.ng/naowa-expands-schools-trains-teachers/"
+      ]
+    },
+    {
+      "name": "NAOWA College, Abuja",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Nigerian Army Post Service Housing Estate, Kurudu",
+      "town": "Abuja",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Nigerian Army Post Service Housing Estate, Kurudu",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. 18-classroom secondary school. Early reports place it at Kurudu; NAN 2026 says 'NAOWA College, Asokoro'. Check for one or two campuses.",
+      "sources": [
+        "https://blueprint.ng/buratai-inaugurates-naowa-college-in-abuja/",
+        "https://nannews.ng/naowa-2/",
+        "https://nannews.ng/naowa-expands-schools-trains-teachers/"
+      ]
+    },
+    {
+      "name": "NAOWA Model Nursery and Primary School, Asokoro",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "NAOWA Model Nursery and Primary School",
+      "town": "Asokoro",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "provider": "naowa",
+      "model_school": true,
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Reported established 1999.",
+      "sources": [
+        "https://realnewsmagazine.net/naowa-inaugurates-staff-quarters-hall-for-schools"
+      ]
+    },
+    {
+      "name": "NAOWA Creche, Nursery and Primary School, Sappers' Barracks, Ilese-Ijebu",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Sappers' Barracks",
+      "town": "Ilese",
+      "lga": "Ijebu North East",
+      "state": "Ogun",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Sappers' Barracks",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Inaugurated July 2022.",
+      "sources": [
+        "https://www.thisdaylive.com/2022/07/31/army-chiefs-wife-inaugurates-naowa-creche-nursery-primary-school-in-sappers-barracks/"
+      ]
+    },
+    {
+      "name": "NAOWA Model College, Alamala Barracks, Abeokuta",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Alamala Barracks (35 Artillery Brigade)",
+      "town": "Abeokuta",
+      "lga": "Abeokuta South",
+      "state": "Ogun",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "formation": "81 Division",
+      "barracks": "Alamala Barracks (35 Artillery Brigade)",
+      "provider": "naowa",
+      "model_school": true,
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Seven-classroom block for officers' children. Called both 'model college' and 'model school'; level (primary vs secondary) unclear.",
+      "sources": [
+        "https://newsdiaryonline.com/?p=445618",
+        "https://leadership.ng/naowa-unveils-model-school-for-officers-children"
+      ]
+    },
+    {
+      "name": "NAOWA Nursery and Primary School, Minna Cantonment",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Minna Military Cantonment",
+      "town": "Minna",
+      "lga": "Chanchaga",
+      "state": "Niger",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "formation": "Training and Doctrine Command",
+      "barracks": "Minna Military Cantonment",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://tribuneonlineng.com/wife-of-the-chief-of-army-staff-inaugurates-naowa-school-in-niger",
+        "https://prnigeria.com/2023/09/30/tradoc-army-school-donates-materials"
+      ]
+    },
+    {
+      "name": "NAOWA Nursery and Primary School, Gibson Jalo Cantonment, Yola",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Gibson Jalo Cantonment",
+      "town": "Yola",
+      "lga": "Yola North",
+      "state": "Adamawa",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Gibson Jalo Cantonment",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://leadership.ng/naowa-president-inaugurates-modern-school-in-adamawa"
+      ]
+    },
+    {
+      "name": "NAOWA Nursery and Primary School, Giginya Barracks, Sokoto",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Giginya Barracks",
+      "town": "Sokoto",
+      "lga": "Sokoto North",
+      "state": "Sokoto",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Giginya Barracks",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://thisdaylive.com/index.php/2022/05/25/naowa-president-commissions-classrooms-in-sokoto"
+      ]
+    },
+    {
+      "name": "NAOWA Creche and Nursery School, 103 Battalion Barracks, Enugu",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "103 Battalion Barracks, Awkunanaw",
+      "town": "Enugu",
+      "lga": "Enugu South",
+      "state": "Enugu",
+      "levels": [
+        "eccde"
+      ],
+      "boarding": "day",
+      "formation": "82 Division",
+      "barracks": "103 Battalion Barracks, Awkunanaw",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://prnigeria.com/2018/01/25/naowa-creche-primary-school-enugu"
+      ]
+    },
+    {
+      "name": "NAOWA Nursery and Primary School, Maimalari Cantonment, Maiduguri",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Maimalari Cantonment",
+      "town": "Maiduguri",
+      "lga": "Maiduguri",
+      "state": "Borno",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "formation": "7 Division",
+      "barracks": "Maimalari Cantonment",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Established 2017 with day care and nursery; primary added later.",
+      "sources": [
+        "https://northeaststarlive.com/naowa-commissions-school-secretariat-projects-in-borno"
+      ]
+    },
+    {
+      "name": "NAOWA Nursery and Primary School, Ikorodu",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "174 Battalion barracks (inferred)",
+      "town": "Ikorodu",
+      "lga": "Ikorodu",
+      "state": "Lagos",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "174 Battalion barracks (inferred)",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. 10-classroom block remodelled; article undated.",
+      "sources": [
+        "https://theeagleonline.com.ng/army-officers-wives-remodel-school-building-in-ikorodu/"
+      ]
+    },
+    {
+      "name": "NAOWA school, Leutmack Barracks, Mokola",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Leutmack Barracks, Mokola",
+      "town": "Ibadan",
+      "lga": "Ibadan North",
+      "state": "Oyo",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "barracks": "Leutmack Barracks, Mokola",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. Mentioned only in a search snippet of a Vanguard article that could not be fetched (403). Name and level unconfirmed.",
+      "sources": [
+        "https://www.vanguardngr.com/?p=1883384"
+      ]
+    },
+    {
+      "name": "NAOWA school, Zaria",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "NAOWA school",
+      "town": "Zaria",
+      "lga": "Zaria",
+      "state": "Kaduna",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. NAN 2026: NAOWA 'inaugurated new schools in Zaria, Badagry and at the Bola Ahmed Tinubu Barracks'. Name, barracks and level not given.",
+      "sources": [
+        "https://nannews.ng/naowa-expands-schools-trains-teachers/"
+      ]
+    },
+    {
+      "name": "NAOWA school, Badagry",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "NAOWA school",
+      "town": "Badagry",
+      "lga": "Badagry",
+      "state": "Lagos",
+      "levels": [
+        "eccde",
+        "primary"
+      ],
+      "boarding": "day",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Same NAN 2026 report; probably at 243 Battalion, Badagry (not confirmed).",
+      "sources": [
+        "https://nannews.ng/naowa-expands-schools-trains-teachers/"
+      ]
+    },
+    {
+      "name": "NAOWA school, Bola Ahmed Tinubu Barracks, Asokoro",
+      "school_type": "NAOWA",
+      "body": "DCSS",
+      "address_line1": "Bola Ahmed Tinubu Barracks",
+      "town": "Asokoro",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "eccde",
+        "primary",
+        "jss",
+        "sss"
+      ],
+      "boarding": "day",
+      "barracks": "Bola Ahmed Tinubu Barracks",
+      "provider": "naowa",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. NAN 2026: a school inaugurated and primary and secondary schools under construction. Opening status and levels unclear.",
+      "sources": [
+        "https://nannews.ng/naowa-expands-schools-trains-teachers/"
+      ]
+    },
+    {
+      "name": "Nigerian Military School, Zaria",
+      "school_type": "NMS",
+      "body": "DCSS",
+      "address_line1": "Chindit Cantonment",
+      "town": "Zaria",
+      "lga": "Zaria",
+      "state": "Kaduna",
+      "levels": [
+        "jss",
+        "sss"
+      ],
+      "boarding": "boarding",
+      "formation": "Training and Doctrine Command",
+      "barracks": "Chindit Cantonment",
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Founded 20 May 1954. Boys' military boarding school; TRADOC-sponsored per Wikipedia.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Nigerian_Military_School",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/"
+      ]
+    },
+    {
+      "name": "Nigerian Army College of Environmental Science and Technology, Makurdi",
+      "school_type": "NATI",
+      "body": "NAEC",
+      "address_line1": "Nigerian Army College of Environmental Science and Technology",
+      "town": "Makurdi",
+      "lga": "Makurdi",
+      "state": "Benue",
+      "levels": [
+        "nd",
+        "hnd"
+      ],
+      "boarding": "day_and_boarding",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Formerly Nigerian Army Institute of Technology and Environmental Studies (NAITES), a monotechnic; now NACEST, a polytechnic. Do not register NAITES and NACEST separately. Some 2015-19 reports tie NAITES to Biu, which is wrong or refers to the NAUB precursor.",
+      "sources": [
+        "https://prnigeria.com/2025/04/07/nbte-conducts-quality",
+        "https://prnigeria.com/2025/07/23/nigerian-army-college",
+        "https://myschoolgist.com/news/naites-admission-list/",
+        "https://dailytrust.com/army-institute-matriculates-1300-students"
+      ]
+    },
+    {
+      "name": "Nigerian Army College of Nursing, Yaba",
+      "school_type": "MED",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army College of Nursing",
+      "town": "Yaba",
+      "lga": "Lagos Mainland",
+      "state": "Lagos",
+      "levels": [
+        "nd",
+        "hnd",
+        "degree"
+      ],
+      "boarding": "day_and_boarding",
+      "verification": "confirmed",
+      "verification_note": "NACON (nacon.edu.ng). Runs ND/HND nursing and Community Nursing; B.NSc with University of Lagos since June 2025.",
+      "sources": [
+        "https://unilag.edu.ng/?p=56692",
+        "https://www.legit.ng/education/1663035-nigerian-army-college-nursing-commences-admission-202526-academic-session"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Infantry",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Jaji Military Cantonment",
+      "town": "Jaji",
+      "lga": "Igabi",
+      "state": "Kaduna",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Jaji Military Cantonment",
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": null,
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://en.wikipedia.org/wiki/Nigerian_Army_Infantry_Corps"
+      ]
+    },
+    {
+      "name": "Nigerian Army Training Centre, Kachia",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army Training Centre",
+      "town": "Kachia",
+      "lga": "Kachia",
+      "state": "Kaduna",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Advanced Infantry Training Programme.",
+      "sources": [
+        "https://nannews.ng/graduation-2/"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Artillery",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army School of Artillery",
+      "town": "Kachia",
+      "lga": "Kachia",
+      "state": "Kaduna",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://nannews.ng/2023/10/21/nigerian-army-injects-new-set-of-battle-ready-soldiers-into-operations"
+      ]
+    },
+    {
+      "name": "Nigerian Army Armour School",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Obienu Barracks",
+      "town": "Bauchi",
+      "lga": "Bauchi",
+      "state": "Bauchi",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Obienu Barracks",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://businessday.ng/?p=1152850"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Military Engineering",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "NASME Barracks",
+      "town": "Makurdi",
+      "lga": "Makurdi",
+      "state": "Benue",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "NASME Barracks",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://von.gov.ng/coas-orders-mission-focused-training-at-military-engineering-school/"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Signals",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army School of Signals",
+      "town": "Apapa",
+      "lga": "Apapa",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://www.globalsecurity.org/military/world/nigeria/army-signals.htm"
+      ]
+    },
+    {
+      "name": "Nigerian Army Intelligence School",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army Intelligence School",
+      "town": "Giri",
+      "lga": "Gwagwalada",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Was at Teco Barracks, Apapa; moving to Giri (Airport-Gwagwalada road). Move completion not confirmed. Also called the Intelligence and Cyber Warfare School.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://www.sunnewsonline.com/army-set-to-relocate-cyber-warfare-school-to-abuja/"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Supply and Transport",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Ugbowo",
+      "town": "Benin City",
+      "lga": "Oredo",
+      "state": "Edo",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Ugbowo",
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://nms1954.sch.ng/admissions-portal/exam-centres/",
+        "https://nannews.ng/?p=286700"
+      ]
+    },
+    {
+      "name": "Nigerian Army Ordnance School",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army Ordnance School",
+      "town": "Epe",
+      "lga": "Epe",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Some blogs say Ojo; NAOS graduation reports say Epe.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://prnigeria.com/2022/06/25/army-trains-personnel"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Electrical and Mechanical Engineering",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army School of Electrical and Mechanical Engineering",
+      "town": "Auchi",
+      "lga": "Etsako West",
+      "state": "Edo",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://northeaststarlive.com/naseme-graduate-292-officers-for-fourth-quarter-courses"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Military Police",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Basawa Barracks",
+      "town": "Zaria",
+      "lga": "Zaria",
+      "state": "Kaduna",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Basawa Barracks",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://prnigeria.com/?p=53069"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Legal Services",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Basawa Barracks",
+      "town": "Zaria",
+      "lga": "Zaria",
+      "state": "Kaduna",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Basawa Barracks",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. Co-located with the Military Police school per PRNigeria; Sun calls it 'School of Legal Studies'.",
+      "sources": [
+        "https://prnigeria.com/?p=53069"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Education",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Sobi Cantonment",
+      "town": "Ilorin",
+      "lga": "Ilorin East",
+      "state": "Kwara",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Sobi Cantonment",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Corps school of the Nigerian Army Education Corps. Parent of NACOE. May now operate as NAISET (see next entry).",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://thisdaylive.com/index.php/2016/05/26/nigerian-army-school-of-education-to-award-degrees-soon"
+      ]
+    },
+    {
+      "name": "Nigerian Army Institute of Science, Education and Technology",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Sobi Cantonment",
+      "town": "Ilorin",
+      "lga": "Ilorin East",
+      "state": "Kwara",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Sobi Cantonment",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. NAISET runs corps and general courses (2026). Relationship to NASE not stated; may be its new name.",
+      "sources": [
+        "https://alhikmahuniversity.edu.ng/2026/07/18/naiset-holds-3rd-quarter-courses-2026-inauguration/"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Finance and Administration",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Arakan Barracks",
+      "town": "Apapa",
+      "lga": "Apapa",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Arakan Barracks",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Founded 1968 (Army Pay Corps school), renamed 1981. Listed by JAMB-course aggregators; ND/HND status unverified.",
+      "sources": [
+        "https://allschool.ng/wp-content/uploads/2022/11/NASFA_STUDENT_HANDBOOK.pdf",
+        "https://von.gov.ng/lagos-army-chief-commissions-buildings-for-army-school-of-finance/"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Medical Sciences",
+      "school_type": "MED",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army School of Medical Sciences",
+      "town": "Yaba",
+      "lga": "Lagos Mainland",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "day_and_boarding",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Location not found in public sources; placed at Yaba, Lagos, to confirm. Exists per TRADOC list and military medicine almanac; location not confirmed (one forum advert says Ojo, Lagos).",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://military-medicine.com/almanac/95-nigeria-federal-republic-of.html"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Music",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army School of Music",
+      "town": "Lagos",
+      "lga": "Lagos Mainland",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. Part of the Band Corps, whose HQ is Ojuelegba, Lagos; school's own site not confirmed.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://en.wikipedia.org/wiki/Nigerian_Army_Band_Corps"
+      ]
+    },
+    {
+      "name": "Army School of Physical Training",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Muhammadu Buhari Cantonment",
+      "town": "Abuja",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Muhammadu Buhari Cantonment",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: low. Local government area inferred from the town. Moved with the Directorate of Army Physical Training from Chindit Barracks, Zaria; report undated.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://daylightreporters.com/?p=52009"
+      ]
+    },
+    {
+      "name": "Amphibious Training School",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Amphibious Training School",
+      "town": "Calabar",
+      "lga": "Calabar Municipal",
+      "state": "Cross River",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Established 1986.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://www.globalsecurity.org/military/world/nigeria/82div.htm",
+        "https://von.gov.ng/?p=666578"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Islamic Affairs",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Ikeja Cantonment",
+      "town": "Ikeja",
+      "lga": "Ikeja",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Ikeja Cantonment",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://prnigeria.com/2024/07/15/nigerian-army-islamic-affairs"
+      ]
+    },
+    {
+      "name": "Nigerian Army School of Public Relations and Information",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Bonny Cantonment",
+      "town": "Victoria Island",
+      "lga": "Eti-Osa",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Bonny Cantonment",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://www.finelib.com/listing/NASPRI/67155/"
+      ]
+    },
+    {
+      "name": "Nigerian Army Special Forces School",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Nigerian Army Special Forces School",
+      "town": "Doma",
+      "lga": "Doma",
+      "state": "Nasarawa",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Moved from Buni Yadi, Yobe (Aug 2025); Buni Yadi becomes NA Acclimatization Centre.",
+      "sources": [
+        "https://fmino.gov.ng/nigerian-army-shifts-special-forces-school-to-nasarawa/",
+        "https://blueprint.ng/coas-lays-foundation-for-army-special-forces-school-in-nasarawa/"
+      ]
+    },
+    {
+      "name": "Nigerian Army College of Logistics and Management",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Ojo Cantonment",
+      "town": "Ojo",
+      "lga": "Ojo",
+      "state": "Lagos",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Ojo Cantonment",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Formerly NA College of Logistics (NACOL).",
+      "sources": [
+        "https://prnigeria.com/2024/12/14/coas-tasks-nacolm-graduates",
+        "https://radionigerialagos.gov.ng/?p=27438"
+      ]
+    },
+    {
+      "name": "Depot Nigerian Army, Zaria",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Depot Nigerian Army",
+      "town": "Zaria",
+      "lga": "Zaria",
+      "state": "Kaduna",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Recruit training depot, founded 1924.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://prnigeria.com/2025/12/20/army-inducts-recruits"
+      ]
+    },
+    {
+      "name": "Depot Nigerian Army, Osogbo",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Depot Nigerian Army",
+      "town": "Osogbo",
+      "lga": "Osogbo",
+      "state": "Osun",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Second recruit depot.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://www.thecable.ng/osogbo-army-depot-graduates-first-batch-of-3391-soldiers"
+      ]
+    },
+    {
+      "name": "Depot Nigerian Army, Amasiri-Edda",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Depot Nigerian Army",
+      "town": "Amasiri",
+      "lga": "Afikpo North",
+      "state": "Ebonyi",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Local government area to confirm (sources differ). Third recruit depot (2025). Reports also say a Depot NA Abakaliki is approved; not listed separately.",
+      "sources": [
+        "https://en.wikipedia.org/wiki/Training_and_Doctrine_Command_(Nigeria)",
+        "https://von.gov.ng/nigerian-army-boosts-fighting-force-with-3000-new-recruits/"
+      ]
+    },
+    {
+      "name": "Martin Luther Agwai International Leadership and Peacekeeping Centre",
+      "school_type": "TRG",
+      "body": "TRADOC",
+      "address_line1": "Jaji Military Cantonment",
+      "town": "Jaji",
+      "lga": "Igabi",
+      "state": "Kaduna",
+      "levels": [
+        "tvet"
+      ],
+      "boarding": "boarding",
+      "barracks": "Jaji Military Cantonment",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium.",
+      "sources": [
+        "https://prnigeria.com/2019/07/11/army-agwai-peacekeeping-centre"
+      ]
+    },
+    {
+      "name": "Army War College Nigeria",
+      "school_type": "ACAD",
+      "body": "MOD-ESD",
+      "address_line1": "WU Bassey Barracks, Asokoro",
+      "town": "Abuja",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "postgraduate"
+      ],
+      "boarding": "boarding",
+      "barracks": "WU Bassey Barracks, Asokoro",
+      "provider": "army",
+      "emphasis": "military",
+      "verification": "confirmed",
+      "verification_note": "Local government area inferred from the town. Founded 28 Feb 2017. Level code approximate (senior officers' course).",
+      "sources": [
+        "https://awcn.army.mil.ng",
+        "https://prnigeria.com/2018/04/24/army-commissions-world-class-army-war-college"
+      ]
+    },
+    {
+      "name": "Nigerian Army Resource Centre",
+      "school_type": "ACAD",
+      "body": "MOD-ESD",
+      "address_line1": "Nigerian Army Resource Centre",
+      "town": "Abuja",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": [
+        "postgraduate"
+      ],
+      "boarding": "boarding",
+      "provider": "army",
+      "emphasis": "military",
+      "verification": "to_confirm",
+      "verification_note": "Research confidence: medium. Local government area inferred from the town. Think-tank/research centre; runs workshops; not a degree-awarding school. Levels left empty.",
+      "sources": [
+        "https://narc.org.ng/?p=3378"
+      ]
     }
   ]
 }

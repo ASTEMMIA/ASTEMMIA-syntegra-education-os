@@ -23,15 +23,22 @@ class SchoolType:
     name: str
     institution_type: InstitutionType
     levels: frozenset[Level]  # levels a school of this kind may offer
-    body: str  # the body that registers it: DCSS, NAEC or MOD-ESD
+    body: str  # the body that registers it: DCSS, NAEC, TRADOC or MOD-ESD
 
 
 _BASIC = frozenset({Level.ECCDE, Level.PRIMARY})
 _SECONDARY = frozenset({Level.JSS, Level.SSS})
+_MILITARY = frozenset({Level.TVET, Level.ND, Level.HND})
 SCHOOL_TYPES: dict[str, SchoolType] = {
     t.code: t
     for t in (
-        SchoolType("CCS", "Command Children School", InstitutionType.SCHOOL, _BASIC, "DCSS"),
+        SchoolType(
+            "CCS",
+            "Command Children School",
+            InstitutionType.SCHOOL,
+            _BASIC | {Level.JSS},  # a few run a junior secondary section
+            "DCSS",
+        ),
         SchoolType(
             "NAPS",
             "Nigerian Army Nursery and Primary School",
@@ -42,9 +49,9 @@ SCHOOL_TYPES: dict[str, SchoolType] = {
         SchoolType("ACS", "Army Children School", InstitutionType.SCHOOL, _BASIC, "DCSS"),
         SchoolType(
             "NAOWA",
-            "NAOWA Creche, Nursery and Primary School",
+            "NAOWA school (creche to college)",
             InstitutionType.SCHOOL,
-            _BASIC,
+            _BASIC | _SECONDARY,
             "DCSS",
         ),
         SchoolType("CSS", "Command Secondary School", InstitutionType.SCHOOL, _SECONDARY, "DCSS"),
@@ -60,6 +67,13 @@ SCHOOL_TYPES: dict[str, SchoolType] = {
         ),
         SchoolType(
             "CDSS", "Command Day Secondary School", InstitutionType.SCHOOL, _SECONDARY, "DCSS"
+        ),
+        SchoolType(
+            "VOC",
+            "Army or NAOWA vocational centre",
+            InstitutionType.TECHNICAL_COLLEGE,
+            frozenset({Level.TVET}),
+            "DCSS",
         ),
         SchoolType("NMS", "Nigerian Military School", InstitutionType.SCHOOL, _SECONDARY, "DCSS"),
         SchoolType(
@@ -78,8 +92,8 @@ SCHOOL_TYPES: dict[str, SchoolType] = {
         ),
         SchoolType(
             "NATI",
-            "Army college or institute of technology",
-            InstitutionType.OTHER_TERTIARY,
+            "Army polytechnic or college of technology",
+            InstitutionType.POLYTECHNIC,
             frozenset({Level.TVET, Level.ND, Level.HND}),
             "NAEC",
         ),
@@ -97,12 +111,29 @@ SCHOOL_TYPES: dict[str, SchoolType] = {
             frozenset({Level.DEGREE, Level.POSTGRADUATE}),
             "MOD-ESD",
         ),
+        SchoolType(
+            "TRG",
+            "Army training school, corps school or depot",
+            InstitutionType.OTHER_TERTIARY,
+            _MILITARY,
+            "TRADOC",
+        ),
+        SchoolType(
+            "MED",
+            "Army medical, nursing or health school",
+            InstitutionType.COLLEGE_OF_HEALTH,
+            frozenset({Level.TVET, Level.ND, Level.HND, Level.DEGREE}),
+            "TRADOC",
+        ),
     )
 }
 PROVIDERS = ("army", "naowa", "defence")  # the Army; the Officers' Wives Association; tri-service
 BOARDING = ("day", "boarding", "day_and_boarding")
 GENDERS = ("mixed", "boys", "girls")
 EMPHASES = ("general", "science", "technical", "military")
+# Whether a record has been confirmed against an official source, or is still to confirm (found
+# only in secondary sources, or with an inferred detail) before go-live.
+VERIFICATION = ("confirmed", "to_confirm")
 STATES = (
     "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno",
     "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "Federal Capital Territory",

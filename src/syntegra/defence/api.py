@@ -33,6 +33,7 @@ from syntegra.defence.domain import (
     PLANS,
     PROVIDERS,
     SCHOOL_TYPES,
+    VERIFICATION,
     state_name,
 )
 from syntegra.defence.models import MilitarySchool
@@ -63,6 +64,9 @@ class SchoolIn:
     model_school: bool = False
     phone: str | None = None
     email: str | None = None
+    verification: str = "confirmed"  # or to_confirm: not yet checked against an official source
+    verification_note: str | None = None
+    sources: list[str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +90,9 @@ class SchoolView:
     model_school: bool
     classes: int
     learners: int
+    verification: str
+    verification_note: str | None
+    sources: list[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +119,7 @@ class Overview:
     schools: list[SchoolView]
     by_type: dict[str, int]
     by_state: dict[str, int]
+    by_verification: dict[str, int]
     classes: int
     learners: int
 
@@ -143,6 +151,7 @@ async def register_school(session: AsyncSession, data: SchoolIn) -> SchoolView:
         (data.boarding, BOARDING, "boarding"),
         (data.gender, GENDERS, "gender"),
         (data.emphasis, EMPHASES, "emphasis"),
+        (data.verification, VERIFICATION, "verification"),
     ):
         _choice(value, allowed, what)
     try:
@@ -193,6 +202,9 @@ async def register_school(session: AsyncSession, data: SchoolIn) -> SchoolView:
             gender=data.gender,
             emphasis=data.emphasis,
             model_school=data.model_school,
+            verification=data.verification,
+            verification_note=(data.verification_note or "").strip()[:500] or None,
+            sources="\n".join(u.strip() for u in data.sources or [] if u.strip()) or None,
         )
     )
     await session.flush()
@@ -253,6 +265,9 @@ async def _views(
             model_school=m.model_school,
             classes=classes.get(i.id, 0),
             learners=learners.get(i.id, 0),
+            verification=m.verification,
+            verification_note=m.verification_note,
+            sources=(m.sources or "").split("\n") if m.sources else [],
         )
         for m, i in rows
     ]
@@ -314,6 +329,7 @@ async def overview(session: AsyncSession) -> Overview:
         schools=items,
         by_type=dict(Counter(s.school_type for s in items)),
         by_state=dict(Counter(s.state for s in items)),
+        by_verification=dict(Counter(s.verification for s in items)),
         classes=sum(s.classes for s in items),
         learners=sum(s.learners for s in items),
     )
@@ -385,7 +401,8 @@ async def load_estate(
     bodies: dict[str, uuid.UUID],
     estate: dict[str, Any] | None = None,
 ) -> list[str]:
-    """Register the Army's schools and institutions from the estate file, adopt the Command
+    """Register the Army's schools, colleges and training institutions from the estate file
+    (each marked confirmed or to confirm, with its sources), adopt the Command
     Schools curriculum and open each new school's classes for the session. Safe to run again:
     a school already registered (by name) is left as it is, and its classes are only added."""
     doc = estate or json.loads(ESTATE.read_text(encoding="utf-8"))

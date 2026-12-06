@@ -128,6 +128,9 @@ CREATE TABLE org.military_school (
 	gender VARCHAR(6) NOT NULL, 
 	emphasis VARCHAR(10) NOT NULL, 
 	model_school BOOL NOT NULL, 
+	verification VARCHAR(12) NOT NULL DEFAULT 'confirmed', 
+	verification_note VARCHAR(500), 
+	sources TEXT, 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 
@@ -140,11 +143,12 @@ CREATE TABLE org.military_school (
 	id BINARY(16) NOT NULL, 
 	CONSTRAINT pk_military_school PRIMARY KEY (id), 
 	CONSTRAINT uq_military_school_tenant_id_institution_id UNIQUE (tenant_id, institution_id), 
-	CONSTRAINT ck_military_school_school_type CHECK (school_type IN ('CCS', 'NAPS', 'ACS', 'NAOWA', 'CSS', 'CSSS', 'CSTS', 'CDSS', 'NMS', 'AEC', 'NACOE', 'NATI', 'NAU', 'ACAD')), 
+	CONSTRAINT ck_military_school_school_type CHECK (school_type IN ('CCS', 'NAPS', 'ACS', 'NAOWA', 'CSS', 'CSSS', 'CSTS', 'CDSS', 'VOC', 'NMS', 'AEC', 'NACOE', 'NATI', 'NAU', 'ACAD', 'TRG', 'MED')), 
 	CONSTRAINT ck_military_school_provider CHECK (provider IN ('army', 'naowa', 'defence')), 
 	CONSTRAINT ck_military_school_boarding CHECK (boarding IN ('day', 'boarding', 'day_and_boarding')), 
 	CONSTRAINT ck_military_school_gender CHECK (gender IN ('mixed', 'boys', 'girls')), 
 	CONSTRAINT ck_military_school_emphasis CHECK (emphasis IN ('general', 'science', 'technical', 'military')), 
+	CONSTRAINT ck_military_school_verification CHECK (verification IN ('confirmed', 'to_confirm')), 
 	CONSTRAINT fk_military_school_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

@@ -1,5 +1,7 @@
 // Army education (ADR-049): an Education Corps officer signs in to the Nigerian Army, sees the
-// estate by body and formation, and opens the Depot Nigerian Army Nursery and Primary School,
+// whole estate (143 schools, colleges and training institutions) by body and formation, filters
+// it to Training and Doctrine Command and to the records still to confirm, opens the nursing
+// college's record with its sources, and opens the Depot Nigerian Army Nursery and Primary School,
 // Osogbo, with its classes from Creche to Primary 5 (three arms a year).
 //   BASE=http://127.0.0.1:8077 SHOTS=/tmp/shots node web/e2e/army.e2e.mjs
 import { createRequire } from "node:module";
@@ -31,13 +33,16 @@ try {
   await p.getByRole("button", { name: "Sign in", exact: true }).click();
   await p.getByRole("button", { name: "Sign out" }).waitFor();
 
-  // 1. The estate: three education bodies, ten formations, six schools and institutions.
+  // 1. The estate: four education bodies, ten formations, 143 schools and institutions.
   await p.getByRole("link", { name: "Army education" }).click();
   await p.getByRole("heading", { name: "Army education" }).waitFor();
   const bodies = p.getByRole("region", { name: "Education bodies" });
   await bodies.getByText("Nigerian Army Education Corps").waitFor();
   await bodies.getByText("Directorate of Command Schools Services").waitFor();
   await bodies.getByText("Ministry of Defence, Education Services Department").waitFor();
+  await bodies.getByText("Training and Doctrine Command").waitFor();
+  await p.locator(".tile", { hasText: "Records confirmed" }).getByText("89", { exact: true }).waitFor();
+  await p.getByText("54 still to confirm").waitFor();
   const list = p.getByRole("region", { name: "Schools and institutions" });
   for (const name of [
     "Depot Nigerian Army Nursery and Primary School",
@@ -47,10 +52,34 @@ try {
     "Armed Forces Command and Staff College",
     "National Defence College",
   ])
-    await list.getByRole("link", { name }).waitFor();
+    await list.getByRole("link", { name, exact: true }).waitFor();
+  await list.getByText("(143 of 143)").waitFor();
   await shot(p, "army-estate");
 
-  // 2. The Depot school, Osogbo: its profile and its 19 classes.
+  // 2. Training and Doctrine Command: its training, corps and medical schools.
+  await list.getByLabel("Body").selectOption("TRADOC");
+  await list.getByText("(28 of 143)").waitFor();
+  await list.getByRole("link", { name: "Nigerian Army School of Infantry" }).waitFor();
+  await shot(p, "army-estate-tradoc");
+
+  // 3. Every record still to confirm, across the bodies.
+  await list.getByLabel("Body").selectOption("");
+  await list.getByLabel("Record").selectOption("to_confirm");
+  await list.getByText("(54 of 143)").waitFor();
+  await shot(p, "army-estate-to-confirm");
+
+  // 4. A medical school's record: confirmed, with its sources.
+  await list.getByLabel("Record").selectOption("");
+  await list.getByLabel("Search").fill("nursing");
+  await list.getByRole("link", { name: "Nigerian Army College of Nursing, Yaba" }).click();
+  const record = p.getByRole("region", { name: "Record" });
+  await record.getByText("Confirmed").waitFor();
+  await record.getByRole("link").first().waitFor();
+  await shot(p, "army-college-of-nursing");
+  await p.getByRole("link", { name: "All Army schools" }).click();
+  await p.getByRole("heading", { name: "Army education" }).waitFor();
+
+  // 5. The Depot school, Osogbo: its profile and its 19 classes.
   await list.getByRole("link", { name: "Depot Nigerian Army Nursery and Primary School" }).click();
   await p.getByText("Oke Baale Street, Osogbo, Osun State 230211, Nigeria").waitFor();
   const classes = p.getByRole("region", { name: "Classes" });
@@ -60,9 +89,9 @@ try {
   await classes.getByText("Primary 5A, Primary 5B, Primary 5C").waitFor();
   await shot(p, "depot-school-classes");
 
-  // 3. Back to the estate, and the National Defence College in Abuja.
+  // 6. Back to the estate, and the National Defence College in Abuja.
   await p.getByRole("link", { name: "All Army schools" }).click();
-  await p.getByRole("link", { name: "National Defence College" }).click();
+  await p.getByRole("link", { name: "National Defence College", exact: true }).click();
   await p.getByRole("heading", { name: "National Defence College" }).waitFor();
   await p.getByText("Abuja Municipal, Federal Capital Territory").waitFor();
   await shot(p, "national-defence-college");

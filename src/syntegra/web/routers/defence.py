@@ -37,6 +37,9 @@ class SchoolBody(Model):
     model_school: bool = False
     phone: str | None = Field(default=None, max_length=20)
     email: str | None = Field(default=None, max_length=254)
+    verification: Literal["confirmed", "to_confirm"] = "confirmed"
+    verification_note: str | None = Field(default=None, max_length=500)
+    sources: list[str] | None = Field(default=None, max_length=10)
 
 
 class ClassesBody(Model):

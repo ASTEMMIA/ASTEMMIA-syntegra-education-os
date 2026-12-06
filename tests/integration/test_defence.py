@@ -40,7 +40,12 @@ def _as(a, scope):
 
 async def test_the_army_estate_is_registered_with_its_classes(sm, world):
     a = await _army(sm, world)
-    assert a.tenant.name == "Nigerian Army" and set(a.bodies) == {"NAEC", "DCSS", "MOD-ESD"}
+    assert a.tenant.name == "Nigerian Army" and set(a.bodies) == {
+        "NAEC",
+        "DCSS",
+        "TRADOC",
+        "MOD-ESD",
+    }
     assert "curriculum adopted" in a.estate and DEPOT in a.estate
     assert f"{DEPOT}: 19 classes opened" in a.estate
     async with sm() as s, s.begin():
@@ -51,13 +56,34 @@ async def test_the_army_estate_is_registered_with_its_classes(sm, world):
             assert rules.state is None and rules.country == "Nigeria"  # a service, not a place
             o = await defence.overview(s)
     assert o.service == "Nigerian Army" and o.classes == 19 and o.learners == 0
-    assert o.by_type == {"NAPS": 1, "NACOE": 1, "NAU": 1, "ACAD": 3}
-    assert o.by_state["Kaduna"] == 2 and o.by_state["Osun"] == 1
-    dcss = next(b for b in o.bodies if b.code == "DCSS")
-    assert dcss.schools == 1 and len(dcss.formations) == 10
-    second = next(f for f in dcss.formations if f.name == "2 Division")
+    assert len(o.schools) == 143 and len(a.estate) == 143 + 2  # with the curriculum and classes
+    assert o.by_type == {
+        "NAPS": 2, "NACOE": 1, "NAU": 1, "ACAD": 5, "CSS": 13, "CSSS": 18, "CSTS": 1,
+        "CDSS": 27, "CCS": 20, "ACS": 7, "NAOWA": 17, "VOC": 1, "NMS": 1, "NATI": 1,
+        "MED": 2, "TRG": 26,
+    }  # fmt: skip
+    # every command secondary school on the Directorate's roll: 31 boarding and 24 day
+    assert sum(o.by_type[k] for k in ("CSS", "CSSS", "CSTS", "NMS", "CDSS")) == 60
+    assert o.by_verification == {"confirmed": 89, "to_confirm": 54}
+    assert o.by_state["Kaduna"] == 18 and o.by_state["Osun"] == 3 and len(o.by_state) == 32
+    bodies = {b.code: b for b in o.bodies}
+    assert {c: b.schools for c, b in bodies.items()} == {
+        "NAEC": 3,
+        "DCSS": 107,
+        "TRADOC": 28,
+        "MOD-ESD": 5,
+    }
+    assert len(bodies["DCSS"].formations) == 10 and bodies["TRADOC"].formations == []
+    second = next(f for f in bodies["DCSS"].formations if f.name == "2 Division")
     assert second.schools == 1 and second.by_type == {"NAPS": 1}
+    nursing = next(x for x in o.schools if x.name == "Nigerian Army College of Nursing, Yaba")
+    assert nursing.body == "TRADOC" and nursing.verification == "confirmed"
+    assert nursing.formation == "Training and Doctrine Command" and nursing.sources
+    medical = next(x for x in o.schools if x.name == "Nigerian Army School of Medical Sciences")
+    assert medical.verification == "to_confirm" and "to confirm" in medical.verification_note
+    assert medical.school_type_name == "Army medical, nursing or health school"
     depot = next(x for x in o.schools if x.name == DEPOT)
+    assert depot.verification == "confirmed" and depot.sources == []
     assert depot.formation == "2 Division" and depot.barracks == "Depot Nigerian Army, Osogbo"
     assert depot.address == "Oke Baale Street, Osogbo, Osun State 230211, Nigeria"
     assert depot.levels == ["ECCDE", "Primary"] and depot.classes == 19
@@ -94,6 +120,7 @@ async def test_registering_a_school_checks_what_it_is_and_where(sm, world):
                 (dataclasses.replace(good, school_type="NACOE"), "registered by NAEC"),
                 (dataclasses.replace(good, state="Lagosia"), "not a state of Nigeria"),
                 (dataclasses.replace(good, provider="navy"), "provider must be one of"),
+                (dataclasses.replace(good, verification="maybe"), "verification must be one of"),
                 (dataclasses.replace(good, levels=["sss"]), "does not offer SSS"),
                 (dataclasses.replace(good, levels=["sixth_form"]), "unknown level"),
                 (dataclasses.replace(good, formation="99 Division"), "not a formation of DCSS"),
@@ -102,9 +129,20 @@ async def test_registering_a_school_checks_what_it_is_and_where(sm, world):
             for data, message in bad:
                 with pytest.raises(ValidationFailed, match=message):
                     await defence.register_school(s, data)
-            v = await defence.register_school(s, good)
+            v = await defence.register_school(
+                s,
+                dataclasses.replace(
+                    good,
+                    levels=["eccde", "primary"],
+                    verification="to_confirm",
+                    verification_note="  Seen on the barracks notice board.  ",
+                    sources=["https://example.org/ede", " "],
+                ),
+            )
             assert v.state == "Osun" and v.lga == "Ede North" and v.classes == 0
-            assert v.levels == ["ECCDE", "Primary"]  # every level of a Command Children School
+            assert v.levels == ["ECCDE", "Primary"]
+            assert v.verification == "to_confirm" and v.sources == ["https://example.org/ede"]
+            assert v.verification_note == "Seen on the barracks notice board."
             with pytest.raises(NotFound, match="Army school not found"):
                 await defence.school(s, a.bodies["DCSS"])
             with pytest.raises(ValidationFailed, match="plan must be one of"):
@@ -138,11 +176,16 @@ def test_school_types_states_and_the_class_plan():
     assert state_name("Abuja") == "Federal Capital Territory"
     assert state_name("Akwa-Ibom State") == "Akwa Ibom" and state_name("Wakanda") is None
     assert SCHOOL_TYPES["CDSS"].body == "DCSS" and SCHOOL_TYPES["ACAD"].body == "MOD-ESD"
+    assert SCHOOL_TYPES["TRG"].body == SCHOOL_TYPES["MED"].body == "TRADOC"
     arms = {line.year_code: line.arms for line in NURSERY_AND_PRIMARY}
     assert arms["CR"] == ("A",) and arms["P5"] == ("A", "B", "C") and "P6" not in arms
     doc = json.loads(defence.ESTATE.read_text(encoding="utf-8"))
     depot = next(x for x in doc["schools"] if x["name"] == DEPOT)
     assert depot["postcode"] == "230211" and depot["address_line1"] == "Oke Baale Street"
+    names = [x["name"] for x in doc["schools"]]
+    assert len(names) == len(set(names))  # renamed schools are not registered twice
+    assert all(x["verification"] in ("confirmed", "to_confirm") for x in doc["schools"])
+    assert all(x["sources"] for x in doc["schools"] if x["name"] != DEPOT)
 
 
 async def test_http(client, sm, world):
