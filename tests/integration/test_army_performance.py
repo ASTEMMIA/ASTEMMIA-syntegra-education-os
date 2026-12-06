@@ -1,0 +1,91 @@
+"""The Army performance dashboard (ADR-049): every Army school from attendance to
+examinations, rolled up by body and school type, with the schools that need attention."""
+
+import json
+
+from syntegra.defence import operations as ops
+from syntegra.defence import performance as army
+from syntegra.iam import api as iam
+from tests.integration.test_defence import DEPOT, _army, _as
+from tests.integration.test_staff import CRYPTO
+
+KADUNA = "Command Secondary School, Kaduna"
+
+
+async def test_the_army_sees_every_school_from_attendance_to_examinations(sm, world, client):
+    a = await _army(sm, world)
+    small = [  # the demo file's schools, with three learners a class to keep the test quick
+        {**x, "learners_per_class": dict.fromkeys(x["learners_per_class"], 3)}
+        for x in json.loads(ops.DEMO_SCHOOLS.read_text(encoding="utf-8"))["schools"]
+    ]
+    async with sm() as s, s.begin():
+        demo = await ops.load_demo_schools(
+            s, CRYPTO, a.tenant.id, a.bodies, activity_days=2, schools=small
+        )
+        base = json.loads(ops.OPERATIONS.read_text(encoding="utf-8"))
+        base["learners_per_class"] = dict.fromkeys(base["learners_per_class"], 2)
+        depot = await ops.load_operations(
+            s, CRYPTO, a.tenant.id, a.bodies, doc=base, activity_days=2
+        )
+    assert [d.school for d in demo] == [
+        KADUNA,
+        "Command Day Secondary School, Abeokuta",
+        "Command Children School, Mokola Barracks, Ibadan",
+        "NAOWA Nursery and Primary School, Ikeja",
+    ]
+    assert all(d.learners and d.approved_sheets and d.registers for d in demo)
+    kaduna = demo[0]
+    assert kaduna.learners == 6 * 2 * 3  # JSS 1 to SSS 3, two arms each
+    assert kaduna.accounts == ["principal.css-kaduna@army.example"] and not kaduna.parents
+    assert depot.approved_sheets == 0 and depot.learners > 0  # no examinations asked for
+    async with sm() as s, s.begin():
+        again = await ops.load_demo_schools(s, CRYPTO, a.tenant.id, a.bodies)
+        assert all(d.skipped for d in again)
+        with _as(a, a.root):
+            p = await army.performance(s)
+
+    assert p.service == "Nigerian Army" and p.days == 30
+    assert p.total.schools == 143 and p.total.reporting == 5
+    assert p.total.learners == sum(x.learners for x in p.schools)
+    assert p.total.attendance_rate is not None and p.total.results > 0
+    assert p.total.average_score is not None and p.total.pass_rate is not None
+    assert [g.code for g in p.by_body] == ["NAEC", "DCSS", "TRADOC", "MOD-ESD"]
+    dcss = next(g for g in p.by_body if g.code == "DCSS")
+    assert dcss.schools == 107 and dcss.reporting == 5 and dcss.learners == p.total.learners
+    tradoc = next(g for g in p.by_body if g.code == "TRADOC")
+    assert tradoc.reporting == 0 and tradoc.attendance_rate is None and tradoc.results == 0
+    assert {g.code for g in p.by_type} >= {"CSS", "CDSS", "CCS", "NAOWA", "NAPS", "TRG"}
+    assert [x.reporting for x in p.schools[:5]] == [True] * 5  # reporting schools first
+    css = next(x for x in p.schools if x.name == KADUNA)
+    assert css.demo and css.teachers > 12 and css.learners_per_teacher is not None
+    assert css.attendance_rate is not None and css.staff_attendance_rate is not None
+    assert css.results > 0 and css.average_score is not None and css.pass_rate is not None
+    d = next(x for x in p.schools if x.name == DEPOT)
+    assert d.results == 0 and d.average_score is None and d.pass_rate is None
+    quiet = next(x for x in p.schools if x.school_type == "TRG")
+    assert not quiet.reporting and quiet.attention == [] and quiet.attendance_rate is None
+    assert all(x.attention for x in p.attention)
+
+    async with sm() as s, s.begin():
+        with _as(a, a.root):
+            u = await iam.user_by_login(s, a.tenant.id, "commander.naec@army.example")
+    assert u is not None
+    r = await client.post(
+        "/v1/auth/dev-login",
+        json={"tenant_code": a.tenant.code, "login": "commander.naec@army.example"},
+    )
+    h = {"Authorization": f"Bearer {r.json()['access_token']}", "X-Scope-Node-Id": str(a.root)}
+    r = await client.get("/v1/defence/performance", headers=h)
+    assert r.status_code == 200, r.text
+    assert r.json()["total"]["reporting"] == 5 and len(r.json()["schools"]) == 143
+
+
+def test_why_a_school_needs_attention():
+    assert army._attention(0, 0, 0, 0, 0, 0, 0) == []  # not yet reporting
+    assert army._attention(30, 0, 0, 0, 0, 0, 0) == ["No class registers in the last 30 days"]
+    assert army._attention(30, 100, 95, 20, 20, 10, 9) == []
+    assert army._attention(30, 100, 80, 20, 15, 10, 4) == [
+        "Learner attendance below 90%",
+        "Staff attendance below 90%",
+        "Pass rate below 50%",
+    ]

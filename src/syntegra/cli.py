@@ -191,6 +191,8 @@ async def seed_army(
         if operations:
             run = await ops.load_operations(session, _crypto(settings), tenant_id, bodies)
             out["operations"] = dataclasses.asdict(run)
+            demo = await ops.load_demo_schools(session, _crypto(settings), tenant_id, bodies)
+            out["demo_schools"] = [dataclasses.asdict(d) for d in demo]
     await engine.dispose()
     return out
 

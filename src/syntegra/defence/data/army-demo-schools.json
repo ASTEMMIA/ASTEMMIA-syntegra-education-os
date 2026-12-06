@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "note": "Demonstration staffing, enrolment, attendance and first-term examinations for a sample of Army schools besides the Depot school (ADR-049), so the Army performance dashboard shows schools side by side. Each entry changes the Depot's operations file. Every person is made up and marked as demonstration data; the Directorate replaces them with the real staff and pupils by import before go-live.",
+  "schools": [
+    {
+      "school": "Command Secondary School, Kaduna",
+      "admission_prefix": "CSSKD",
+      "login_tag": "css-kaduna",
+      "leadership": [
+        {"position": "Principal", "login": "principal.css-kaduna@army.example", "roles": ["HEAD"], "grade_level": 15}
+      ],
+      "class_teacher_login": {},
+      "class_teacher_keeps": [],
+      "learners_per_class": {"J": 18, "S": 16},
+      "parents": 0
+    },
+    {
+      "school": "Command Day Secondary School, Abeokuta",
+      "admission_prefix": "CDSSAB",
+      "login_tag": "cdss-abeokuta",
+      "leadership": [
+        {"position": "Principal", "login": "principal.cdss-abeokuta@army.example", "roles": ["HEAD"], "grade_level": 14}
+      ],
+      "class_teacher_login": {},
+      "class_teacher_keeps": [],
+      "learners_per_class": {"J": 20, "S": 14},
+      "parents": 0
+    },
+    {
+      "school": "Command Children School, Mokola Barracks, Ibadan",
+      "admission_prefix": "CCSMK",
+      "login_tag": "ccs-mokola",
+      "leadership": [
+        {"position": "Head teacher", "login": "head.ccs-mokola@army.example", "roles": ["HEAD"], "grade_level": 13}
+      ],
+      "class_teacher_login": {},
+      "learners_per_class": {"CR": 8, "N1": 10, "N2": 10, "KG": 12, "P": 16},
+      "parents": 0
+    },
+    {
+      "school": "NAOWA Nursery and Primary School, Ikeja",
+      "admission_prefix": "NAOWAIK",
+      "login_tag": "naowa-ikeja",
+      "leadership": [
+        {"position": "Head teacher", "login": "head.naowa-ikeja@army.example", "roles": ["HEAD"], "grade_level": 12}
+      ],
+      "class_teacher_login": {},
+      "learners_per_class": {"CR": 6, "N1": 9, "N2": 9, "KG": 10, "P": 14},
+      "parents": 0
+    }
+  ]
+}

@@ -148,7 +148,8 @@
         "https://www.legit.ng/education/1698938-command-secondary-schools-open-online-application-2026-admission-mentions-key-dates",
         "https://en.wikipedia.org/wiki/Command_Secondary_Schools",
         "https://nms1954.sch.ng/admissions-portal/exam-centres/"
-      ]
+      ],
+      "plan": "secondary"
     },
     {
       "name": "Command Secondary School, Ibadan",
@@ -841,7 +842,8 @@
       "verification_note": "Local government area inferred from the town. On DCSS 2026/27 results list only; not on Legit.ng 2026 list or Wikipedia. Barracks not stated (Alamala or Nyangoa barracks are the Abeokuta Army locations); verify.",
       "sources": [
         "https://dcss.sch.ng/candidates"
-      ]
+      ],
+      "plan": "secondary"
     },
     {
       "name": "Command Day Secondary School, Abuja",
@@ -1632,7 +1634,8 @@
       "sources": [
         "https://nms1954.sch.ng/admissions-portal/exam-centres/",
         "https://nigerianqueries.com/list-of-military-command-schools-in-nigeria/"
-      ]
+      ],
+      "plan": "nursery_and_primary"
     },
     {
       "name": "Command Children School, 6 Division, Port Harcourt",
@@ -2049,7 +2052,8 @@
       "verification_note": "Established 2007. Barracks inferred.",
       "sources": [
         "https://naowa.ng/naowa-schools/"
-      ]
+      ],
+      "plan": "nursery_and_primary"
     },
     {
       "name": "NAOWA Nursery and Primary School, Jos",

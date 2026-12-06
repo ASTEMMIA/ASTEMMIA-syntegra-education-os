@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from syntegra.defence import api as defence
+from syntegra.defence import performance as army_performance
 from syntegra.defence.domain import PLANS, SCHOOL_TYPES
 from syntegra.web.deps import UowDep
 from syntegra.web.routers.common import dump
@@ -74,6 +75,14 @@ async def reference(uow: UowDep) -> JSONResponse:
 async def overview(uow: UowDep) -> JSONResponse:
     await uow.require("monitoring:view")
     return JSONResponse(dump(await defence.overview(uow.session)))
+
+
+@router.get(
+    "/performance", summary="Every Army school from attendance to examinations, with attention"
+)
+async def performance(uow: UowDep) -> JSONResponse:
+    await uow.require("monitoring:view")
+    return JSONResponse(dump(await army_performance.performance(uow.session)))
 
 
 @router.post("/schools", status_code=201, summary="Register an Army school with its profile")

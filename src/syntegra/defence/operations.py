@@ -10,22 +10,31 @@
 * **Every class has a class teacher**, who teaches the core of the week; specialists teach PE,
   religious studies, languages, arts, business and digital literacy, and an Army instructor
   takes drill. A second specialist is appointed when one would pass the weekly limit.
+  In a secondary school every subject has its specialist teacher.
 * **Learners and their guardians** fill each class, a few guardians have parent accounts, and
-  the classes have registers, staff attendance and the term's first tests.
+  the classes have registers, staff attendance and the term's first tests; with
+  ``examinations`` the first-term examinations are taken, and the result sheets submitted and
+  approved, so the Army dashboard has results to show.
 * **The Directorate's fee rules** for Command Schools are published, and the school's file plan
   is adopted.
 
 The people are made up and marked as demonstration data (ADR-031), never matched with real
 people; the real staff and pupils replace them by import before go-live. Safe to run again: a
 school that already has learners is left as it is.
+
+``load_demo_schools`` does the same for a sample of other Army schools (a command secondary
+school, a Command Children School and a NAOWA school) from ``data/army-demo-schools.json``,
+each a set of changes to the Depot's file.
 """
 
 from __future__ import annotations
 
 import json
+import random
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +43,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.academic import api as academic
 from syntegra.academic.domain import year
+from syntegra.assessment import api as assessment
+from syntegra.attendance import api as attendance
 from syntegra.billing import api as billing
 from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import Conflict, NotFound
@@ -52,6 +63,7 @@ from syntegra.platform.crypto import FieldCrypto
 from syntegra.records import api as records
 
 OPERATIONS = Path(__file__).parent / "data" / "depot-operations.json"
+DEMO_SCHOOLS = Path(__file__).parent / "data" / "army-demo-schools.json"
 FEES_FROM = date(2026, 9, 1)
 STARTED = date(2019, 9, 2)
 
@@ -70,6 +82,7 @@ class OperationsSummary:
     file_series: int = 0
     registers: int = 0
     scores: int = 0
+    approved_sheets: int = 0
     skipped: bool = False
 
 
@@ -216,6 +229,7 @@ async def load_operations(
     *,
     doc: dict[str, Any] | None = None,
     activity_days: int = 10,
+    examinations: bool = False,
     seed: int = 2049,
 ) -> OperationsSummary:
     """Staff, enrol and set running the school named in the operations file (see above)."""
@@ -292,10 +306,13 @@ async def load_operations(
     specialists: dict[str, list[uuid.UUID]] = {}
     with use_context(_ctx(tenant_id, scope)):
         for c in classes:
-            early = year(c.year_code).level == "eccde"
+            level = year(c.year_code).level
             for o in await academic.class_offerings(session, c.id):
                 code = o.subject.code
-                if early or code in keeps or code not in doc["specialists"]:
+                title = doc["specialists"].get(code) or (
+                    f"{o.subject.name} teacher" if level in ("jss", "sss") else None
+                )
+                if level == "eccde" or code in keeps or title is None:
                     await academic.assign_teacher(session, o.id, teacher_of[c.id])
                     out.assignments += 1
                     continue
@@ -308,9 +325,7 @@ async def load_operations(
                     except Conflict:  # the weekly limit: a further specialist takes it
                         pass
                 with use_context(_ctx(tenant_id, dcss)):
-                    sid, _, _ = await _staff(
-                        session, crypto, names, inst_id, scope, doc["specialists"][code]
-                    )
+                    sid, _, _ = await _staff(session, crypto, names, inst_id, scope, title)
                 pool.append(sid)
                 out.staff += 1
                 await academic.assign_teacher(session, o.id, sid)
@@ -354,7 +369,7 @@ async def load_operations(
         # A few guardians have parent accounts (sign-in by a code to their email).
         for n, lid in enumerate(first_of_class[: int(doc.get("parents", 0))], start=1):
             ln = await learners.get_learner(session, lid)
-            email = f"parent{n}.depot@example.com"
+            email = f"parent{n}.{doc.get('login_tag', 'depot')}@example.com"
             await learners.give_guardian_account(
                 session, lid, ln.guardians[0].person_id, email, sign_in_url="/app/"
             )
@@ -365,4 +380,73 @@ async def load_operations(
         p = pilot.PilotInstitution(inst_id, school.name, "DCSS", dcss, scope, school.lga, False)
         act = await pilot.load_activity(session, tenant_id, [p], days=activity_days, seed=seed)
         out.registers, out.scores = act.registers, act.scores
+    if examinations:
+        with use_context(_ctx(tenant_id, scope)):
+            out.approved_sheets = await _examinations(session, classes, seed)
+    return out
+
+
+async def _examinations(session: AsyncSession, classes: list[academic.ClassView], seed: int) -> int:
+    """The first-term examinations for the demonstration learners: every part of every core
+    subject not yet marked is marked, and each sheet is submitted and approved. Returns the
+    number of sheets approved."""
+    r = random.Random(seed)  # noqa: S311 - demonstration marks, not security
+    today = attendance.local_now().date()
+    approved = 0
+    for c in classes:
+        term = await attendance.term_on(session, c.session_id, today)
+        if term is None:
+            continue  # pragma: no cover - the demonstration runs in term time
+        for o in await academic.class_offerings(session, c.id):
+            if o.kind != "core":
+                continue
+            sheet = await assessment.get_sheet(session, o.id, term.id)
+            parts = {x["code"]: x["max_score"] for x in sheet.rules["components"]}
+            entries: list[assessment.ScoreIn] = []
+            for line in sheet.lines:
+                ability = r.gauss(0.6, 0.16)
+                for code, top in parts.items():
+                    if line.scores.get(code, {}).get("score") is not None:
+                        continue
+                    v = max(0.0, min(1.0, r.gauss(ability, 0.1))) * top
+                    entries.append(
+                        assessment.ScoreIn(line.learner_id, code, Decimal(str(round(v * 2) / 2)))
+                    )
+            await assessment.enter_scores(session, o.id, term.id, entries)
+            await assessment.submit(session, o.id, term.id)
+            await assessment.approve(session, o.id, term.id)
+            approved += 1
+    return approved
+
+
+async def load_demo_schools(
+    session: AsyncSession,
+    crypto: FieldCrypto,
+    tenant_id: uuid.UUID,
+    bodies: dict[str, uuid.UUID],
+    *,
+    activity_days: int = 10,
+    examinations: bool = True,
+    schools: list[dict[str, Any]] | None = None,
+) -> list[OperationsSummary]:
+    """Staff, enrol and run the sample of Army schools in the demo file, each with its own
+    head teacher and the Depot's teaching pattern, and their first-term examinations. ``schools``
+    replaces the demo file's list."""
+    base = json.loads(OPERATIONS.read_text(encoding="utf-8"))
+    out: list[OperationsSummary] = []
+    if schools is None:
+        schools = json.loads(DEMO_SCHOOLS.read_text(encoding="utf-8"))["schools"]
+    for n, change in enumerate(schools):
+        out.append(
+            await load_operations(
+                session,
+                crypto,
+                tenant_id,
+                bodies,
+                doc={**base, **change},
+                activity_days=activity_days,
+                examinations=examinations,
+                seed=3000 + n,
+            )
+        )
     return out

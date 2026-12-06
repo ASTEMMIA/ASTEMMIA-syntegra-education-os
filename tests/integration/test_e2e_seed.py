@@ -589,5 +589,7 @@ async def test_seed_for_browser_run(sm, world, engine):
         await defence.load_estate(s, army.id, bodies)
         # The Depot school staffed, enrolled and running; the Army's officers (ADR-049).
         await ops.load_operations(s, CRYPTO, army.id, bodies, activity_days=5)
+        # Four more Army schools with their first-term examinations, for the dashboard.
+        await ops.load_demo_schools(s, CRYPTO, army.id, bodies, activity_days=5)
     await engine.dispose()
     shutil.copy(str(engine.url.database), str(TARGET))

@@ -2,7 +2,8 @@
 // whole estate (143 schools, colleges and training institutions) by body and formation, filters
 // it to Training and Doctrine Command and to the records still to confirm, opens the nursing
 // college's record with its sources, and opens the Depot Nigerian Army Nursery and Primary School,
-// Osogbo, with its classes from Creche to Primary 5 (three arms a year).
+// Osogbo, with its classes from Creche to Primary 5 (three arms a year). Then the Army performance
+// dashboard: every school from attendance to examinations, by body and type.
 //   BASE=http://127.0.0.1:8077 SHOTS=/tmp/shots node web/e2e/army.e2e.mjs
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -95,6 +96,21 @@ try {
   await p.getByRole("heading", { name: "National Defence College" }).waitFor();
   await p.getByText("Abuja Municipal, Federal Capital Territory").waitFor();
   await shot(p, "national-defence-college");
+
+  // 7. The Army performance dashboard: every school from attendance to examinations.
+  await p.getByRole("link", { name: "Army dashboard" }).click();
+  await p.getByRole("heading", { name: "Army performance dashboard" }).waitFor();
+  await p.getByText("5 of 143", { exact: true }).waitFor();
+  const every = p.getByRole("region", { name: "Every school" });
+  for (const name of ["Command Secondary School, Kaduna", "Depot Nigerian Army Nursery and Primary School"])
+    await every.getByRole("link", { name }).waitFor();
+  await p.getByRole("region", { name: "By body" }).getByText("Training and Doctrine Command").waitFor();
+  await shot(p, "army-performance-dashboard");
+
+  // 8. The schools not yet reporting, and one school's results to date.
+  await every.getByLabel("Show").selectOption("quiet");
+  await every.getByText("(138 shown)").waitFor();
+  await shot(p, "army-performance-not-yet-reporting");
 } catch (e) {
   await p.screenshot({ path: `${SHOTS}/FAILED.png`, fullPage: true }).catch(() => {});
   throw e;

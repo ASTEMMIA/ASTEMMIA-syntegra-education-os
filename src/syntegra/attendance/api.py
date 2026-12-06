@@ -894,6 +894,8 @@ class Rates:
     staff_days: int = 0
     staff_present: int = 0
     by_institution: dict[uuid.UUID, tuple[int, int]] = field(default_factory=dict)
+    # staff days and days present (or late, or on official duty), by institution
+    staff_by_institution: dict[uuid.UUID, tuple[int, int]] = field(default_factory=dict)
 
 
 async def rates(
@@ -918,18 +920,23 @@ async def rates(
         r.by_institution[inst_id] = (marks + n, present + ok)
         r.learner_marks += n
         r.learner_present += ok
-    for status, n in await session.execute(
-        select(StaffAttendance.status, func.count(StaffAttendance.id))
+    for inst_id, status, n in await session.execute(
+        select(
+            StaffAttendance.institution_id, StaffAttendance.status, func.count(StaffAttendance.id)
+        )
         .where(
             StaffAttendance.institution_id.in_(ids),
             StaffAttendance.on_date >= since,
             StaffAttendance.on_date <= until,
         )
-        .group_by(StaffAttendance.status)
+        .group_by(StaffAttendance.institution_id, StaffAttendance.status)
         .execution_options(**BYPASS)
     ):
+        ok = n if status in ("present", "late", "official_duty") else 0
+        days, present = r.staff_by_institution.get(inst_id, (0, 0))
+        r.staff_by_institution[inst_id] = (days + n, present + ok)
         r.staff_days += n
-        r.staff_present += n if status in ("present", "late", "official_duty") else 0
+        r.staff_present += ok
     return r
 
 

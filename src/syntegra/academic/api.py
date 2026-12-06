@@ -1180,6 +1180,14 @@ async def teaching_load(
     session: AsyncSession, staff_id: uuid.UUID
 ) -> tuple[int, list[OfferingView]]:
     """Periods per week across the staff member's current lead assignments, and the offerings."""
+    current = await _current_teaching(session, staff_id)
+    total = sum((o.periods_per_week or 0) for a, o in current if a.role == "lead")
+    return total, [await _oview(session, o) for _, o in current]
+
+
+async def _current_teaching(
+    session: AsyncSession, staff_id: uuid.UUID
+) -> list[tuple[TeachingAssignment, Offering]]:
     d = today()
     rows = (
         await session.execute(
@@ -1188,11 +1196,9 @@ async def teaching_load(
             .where(TeachingAssignment.staff_id == staff_id, Offering.active.is_(True))
         )
     ).all()
-    current = [
+    return [
         (a, o) for a, o in rows if a.valid_from <= d and (a.valid_to is None or a.valid_to >= d)
     ]
-    total = sum((o.periods_per_week or 0) for a, o in current if a.role == "lead")
-    return total, [await _oview(session, o) for _, o in current]
 
 
 @dataclass(frozen=True, slots=True)
@@ -1224,7 +1230,11 @@ async def assign_teacher(
     if any(a.role == role for a in mine):
         raise Conflict("this person already teaches it")
     if role == "lead":
-        load, _ = await teaching_load(session, staff_id)
+        load = sum(
+            (x.periods_per_week or 0)
+            for a, x in await _current_teaching(session, staff_id)
+            if a.role == "lead"
+        )  # the total only: building every offering's view here made assigning quadratic
         limit = await _max_periods(session, o.scope_node_id)
         if load + (o.periods_per_week or 0) > limit:
             raise Conflict(

@@ -131,7 +131,8 @@ export function ArmyPage() {
         <PageHead eyebrow={d.service} title="Army education">
           <span className="small muted">
             Nigerian Army Education Corps · Directorate of Command Schools Services · Training and Doctrine Command ·
-            Ministry of Defence, Education Services Department
+            Ministry of Defence, Education Services Department ·{" "}
+            <Link to="/army/performance">Performance dashboard</Link>
           </span>
         </PageHead>
       </div>

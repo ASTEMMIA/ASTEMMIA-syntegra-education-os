@@ -167,4 +167,8 @@ NURSERY_AND_PRIMARY: tuple[ClassLine, ...] = (
     ClassLine("KG", ("A",), 30),
     *(ClassLine(f"P{i}", ("A", "B", "C"), 40) for i in range(1, 6)),
 )
-PLANS = {"nursery_and_primary": NURSERY_AND_PRIMARY}
+# A command secondary school: two arms (A, B) of each year, JSS 1 to SSS 3.
+SECONDARY: tuple[ClassLine, ...] = tuple(
+    ClassLine(y, ("A", "B"), 40) for y in ("JSS1", "JSS2", "JSS3", "SSS1", "SSS2", "SSS3")
+)
+PLANS = {"nursery_and_primary": NURSERY_AND_PRIMARY, "secondary": SECONDARY}

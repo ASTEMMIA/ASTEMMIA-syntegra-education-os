@@ -11,7 +11,7 @@ from syntegra.academic import api as acad
 from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import NotFound, ValidationFailed
 from syntegra.defence import api as defence
-from syntegra.defence.domain import NURSERY_AND_PRIMARY, SCHOOL_TYPES, state_name
+from syntegra.defence.domain import NURSERY_AND_PRIMARY, SCHOOL_TYPES, SECONDARY, state_name
 from syntegra.governance import api as governance
 from syntegra.governance.structure import load_structure
 from syntegra.iam import api as iam
@@ -55,8 +55,8 @@ async def test_the_army_estate_is_registered_with_its_classes(sm, world):
             rules = await inst.address_rules(s)
             assert rules.state is None and rules.country == "Nigeria"  # a service, not a place
             o = await defence.overview(s)
-    assert o.service == "Nigerian Army" and o.classes == 19 and o.learners == 0
-    assert len(o.schools) == 143 and len(a.estate) == 143 + 2  # with the curriculum and classes
+    assert o.service == "Nigerian Army" and o.classes == 19 * 3 + 12 * 2 and o.learners == 0
+    assert len(o.schools) == 143 and len(a.estate) == 143 + 6  # with the curriculum and classes
     assert o.by_type == {
         "NAPS": 2, "NACOE": 1, "NAU": 1, "ACAD": 5, "CSS": 13, "CSSS": 18, "CSTS": 1,
         "CDSS": 27, "CCS": 20, "ACS": 7, "NAOWA": 17, "VOC": 1, "NMS": 1, "NATI": 1,
@@ -177,6 +177,14 @@ def test_school_types_states_and_the_class_plan():
     assert state_name("Akwa-Ibom State") == "Akwa Ibom" and state_name("Wakanda") is None
     assert SCHOOL_TYPES["CDSS"].body == "DCSS" and SCHOOL_TYPES["ACAD"].body == "MOD-ESD"
     assert SCHOOL_TYPES["TRG"].body == SCHOOL_TYPES["MED"].body == "TRADOC"
+    assert [line.year_code for line in SECONDARY] == [
+        "JSS1",
+        "JSS2",
+        "JSS3",
+        "SSS1",
+        "SSS2",
+        "SSS3",
+    ]
     arms = {line.year_code: line.arms for line in NURSERY_AND_PRIMARY}
     assert arms["CR"] == ("A",) and arms["P5"] == ("A", "B", "C") and "P6" not in arms
     doc = json.loads(defence.ESTATE.read_text(encoding="utf-8"))
@@ -207,7 +215,7 @@ async def test_http(client, sm, world):
     assert len(r.json()["school_types"]) == len(SCHOOL_TYPES)
     assert len(r.json()["plans"]["nursery_and_primary"]) == 9
     r = await client.get("/v1/defence/overview", headers=h)
-    assert r.json()["classes"] == 19, r.text
+    assert r.json()["classes"] == 81, r.text
     depot = next(x for x in r.json()["schools"] if x["name"] == DEPOT)
     r = await client.get(f"/v1/defence/schools/{depot['institution_id']}", headers=h)
     assert r.json()["state"] == "Osun"

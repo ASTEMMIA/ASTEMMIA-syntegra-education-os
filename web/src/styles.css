@@ -507,3 +507,6 @@ li.panel.emergency { border-left: 4px solid var(--bad); }
 .cbt-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 480px) { .cbt-sections li { flex-direction: column; align-items: stretch; } .cbt-clock { font-size: 24px; } }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+/* Army performance dashboard (ADR-049) */
+.perf-bar { display: inline-block; width: 80px; height: 8px; border-radius: 4px; background: var(--soft); vertical-align: middle; overflow: hidden; }
+.perf-bar > span { display: block; height: 100%; background: var(--good); }
