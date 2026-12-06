@@ -63,7 +63,8 @@ try {
   // 3. Back to the estate, and the National Defence College in Abuja.
   await p.getByRole("link", { name: "All Army schools" }).click();
   await p.getByRole("link", { name: "National Defence College" }).click();
-  await p.getByText("Federal Capital Territory", { exact: false }).first().waitFor();
+  await p.getByRole("heading", { name: "National Defence College" }).waitFor();
+  await p.getByText("Abuja Municipal, Federal Capital Territory").waitFor();
   await shot(p, "national-defence-college");
 } catch (e) {
   await p.screenshot({ path: `${SHOTS}/FAILED.png`, fullPage: true }).catch(() => {});

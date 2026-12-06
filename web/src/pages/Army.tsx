@@ -236,24 +236,26 @@ export function ArmySchoolPage() {
         </h2>
         {classes.error && <ErrorNote error={classes.error} />}
         {rows.length === 0 && !classes.loading && <p className="muted">No classes open yet.</p>}
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Year</th>
-              <th>Arms</th>
-              <th className="num">Places</th>
-            </tr>
-          </thead>
-          <tbody>
-            {Object.entries(years).map(([year, cs]) => (
-              <tr key={year}>
-                <td>{year}</td>
-                <td>{cs.map((c) => c.name).join(", ")}</td>
-                <td className="num">{n(cs.reduce((a, c) => a + c.capacity, 0))}</td>
+        {rows.length > 0 && (
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Year</th>
+                <th>Arms</th>
+                <th className="num">Places</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {Object.entries(years).map(([year, cs]) => (
+                <tr key={year}>
+                  <td>{year}</td>
+                  <td>{cs.map((c) => c.name).join(", ")}</td>
+                  <td className="num">{n(cs.reduce((a, c) => a + c.capacity, 0))}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </section>
     </div>
   );
