@@ -88,7 +88,7 @@ class AdmissionApplication(Base, TenantScoped):
             "'rejected','accepted','declined','enrolled','withdrawn','expired')",
             name="status",
         ),
-        CheckConstraint("channel IN ('school','online','transfer')", name="channel"),
+        CheckConstraint("channel IN ('school','online','transfer','entrance')", name="channel"),
         CheckConstraint(
             "assessment_score IS NULL OR assessment_score BETWEEN 0 AND 100", name="score"
         ),

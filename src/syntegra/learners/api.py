@@ -22,6 +22,7 @@ from __future__ import annotations
 import csv
 import io
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from typing import Any
@@ -985,6 +986,104 @@ async def submit_application(
     await session.flush()
     _publish(session, a, "admission_application", events.APPLICATION_SUBMITTED)
     return await _aview(session, a)
+
+
+def check_applicant(data: ApplicationIn) -> ApplicationIn:
+    """An applicant's details tidied and checked as an application checks them: names, sex,
+    date of birth and the main guardian. Used by the entrance examinations (ADR-045)."""
+    given, family = _names(data.given_name, data.family_name)
+    if data.date_of_birth >= today():
+        raise ValidationFailed("the date of birth is not in the past")
+    guardian = " ".join(data.guardian_name.split())
+    if len(guardian.split(" ")) < 2:
+        raise ValidationFailed("give the parent or guardian's first name and surname")
+    return replace(
+        data,
+        given_name=given,
+        family_name=family,
+        other_names=(data.other_names or "").strip() or None,
+        sex=_sex(data.sex).value,
+        guardian_name=guardian,
+        guardian_phone=_phone(data.guardian_phone),
+        guardian_email=(data.guardian_email or "").strip().lower() or None,
+        guardian_relationship=_relationship(data.guardian_relationship),
+        previous_school=(data.previous_school or "").strip() or None,
+    )
+
+
+async def offer_place(
+    session: AsyncSession,
+    institution_id: uuid.UUID,
+    data: ApplicationIn,
+    *,
+    score: Any,
+    note: str,
+    interview: bool,
+) -> ApplicationView:
+    """A place won in an entrance examination (ADR-045) becomes an application at the receiving
+    school: offered at once, or waiting for the school's interview when the examination has
+    one. The school then takes it through the usual steps (accept, enrol)."""
+    inst = await academic.institution(session, institution_id)
+    sess = await academic.get_session(session, data.session_id)
+    y = year(data.year_code)
+    if y.level not in await academic.institution_levels(session, inst.id):
+        raise ValidationFailed(f"{inst.name} does not admit into {y.name}")
+    d = check_applicant(data)
+    ctx = current_context()
+    seq = await next_value(session, ctx.tenant_id, f"adm.{today().year}")
+    status = "assessment" if interview else "offered"
+    a = AdmissionApplication(
+        tenant_id=inst.tenant_id,
+        scope_node_id=inst.scope_node_id,
+        reference=f"ADM-{today().year}-{seq:06d}",
+        institution_id=inst.id,
+        session_id=sess.id,
+        year_code=y.code,
+        status=status,
+        channel="entrance",
+        given_name=d.given_name,
+        family_name=d.family_name,
+        other_names=d.other_names,
+        date_of_birth=d.date_of_birth,
+        sex=d.sex,
+        previous_school=d.previous_school,
+        guardian_name=d.guardian_name,
+        guardian_phone=d.guardian_phone,
+        guardian_email=d.guardian_email,
+        guardian_relationship=d.guardian_relationship,
+        assessment_score=score,
+        assessment_note=note,
+        offer_expires_on=None if interview else today() + timedelta(days=OFFER_DAYS),
+        due_by=add_working_days(today(), DECISION_DAYS),
+        history=[],
+    )
+    if not interview:
+        a.decided_by, a.decided_at, a.decision_note = ctx.user_id, utcnow(), note
+    _log(a, "submitted", "via entrance examination")
+    _log(a, status, note)
+    session.add(a)
+    await session.flush()
+    _publish(session, a, "admission_application", events.APPLICATION_SUBMITTED)
+    if not interview:
+        _publish(session, a, "admission_application", events.APPLICATION_DECIDED, decision=status)
+    return await _aview(session, a)
+
+
+async def application_references(
+    session: AsyncSession, ids: Sequence[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """The references of applications (ADM-2027-000001), for the entrance results (ADR-045)."""
+    if not ids:
+        return {}
+    rows = await session.execute(
+        select(AdmissionApplication.id, AdmissionApplication.reference)
+        .where(
+            AdmissionApplication.tenant_id == current_context().tenant_id,
+            AdmissionApplication.id.in_(list(ids)),
+        )
+        .execution_options(**{PLATFORM_BYPASS: True})
+    )
+    return {i: ref for i, ref in rows.all()}
 
 
 async def _application(session: AsyncSession, application_id: uuid.UUID) -> AdmissionApplication:

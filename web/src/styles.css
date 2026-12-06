@@ -459,3 +459,47 @@ li.panel.emergency { border-left: 4px solid var(--bad); }
 /* Safeguarding (ADR-041) */
 .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 16px; align-items: start; }
 .card-alert { border-left: 4px solid var(--bad); }
+
+/* Entrance examinations (ADR-045). The slip prints on its own; the CBT kiosk is for children
+   aged 9-11: 18px body text and larger, big targets, one question at a time. */
+.prewrap { white-space: pre-wrap; }
+@media print {
+  body:has(.slip) .bar, body:has(.slip) .inst-bar, body:has(.slip) main > .page > :not(section[aria-label="Candidates"]) { display: none; }
+  .slip button { display: none; }
+}
+.cbt { min-height: 100vh; background: var(--bg); color: var(--ink); font-size: 18px; line-height: 1.5; }
+.cbt-bar { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 12px 20px; background: var(--accent); color: var(--accent-ink); font-size: 18px; }
+.cbt-main { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+.cbt-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px; margin-bottom: 16px; }
+.cbt h1 { font-size: 28px; margin: 0; }
+.cbt-big { font-size: 22px; font-weight: 600; }
+.cbt-field { display: grid; gap: 6px; font-weight: 600; }
+.cbt-field input { font-size: 24px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); letter-spacing: 0.06em; }
+.cbt-btn { font-size: 20px; font-weight: 700; padding: 14px 28px; min-height: 56px; border-radius: 12px; border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.cbt-btn:disabled { opacity: 0.5; cursor: default; }
+.cbt-btn-quiet { background: var(--soft); color: var(--ink); }
+.cbt-link { background: none; border: 0; color: var(--info); text-decoration: underline; font-size: 18px; cursor: pointer; justify-self: start; }
+.cbt-btn:focus-visible, .cbt-q:focus-visible, .cbt-option:focus-within, .cbt-link:focus-visible { outline: 4px solid var(--info); outline-offset: 2px; }
+.cbt-sections { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cbt-sections li { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
+.cbt-done { color: var(--good); font-weight: 700; }
+.cbt-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 12px; }
+.cbt-clock { font-family: var(--f-mono); font-size: 32px; font-weight: 700; padding: 6px 16px; border-radius: 10px; background: var(--panel); border: 2px solid var(--line); }
+.cbt-clock-low { color: var(--bad); border-color: var(--bad); }
+.cbt-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.cbt-q { width: 48px; height: 48px; font-size: 18px; font-weight: 700; border-radius: 10px; border: 2px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; position: relative; }
+.cbt-q-done { background: var(--accent-soft); border-color: var(--accent); }
+.cbt-q-now { outline: 3px solid var(--ink); }
+.cbt-q-flag::after { content: "⚑"; position: absolute; top: -10px; right: -6px; font-size: 16px; color: var(--warn); }
+.cbt-count { color: var(--muted); margin: 0; }
+.cbt-stem { font-size: 22px; font-weight: 600; margin: 0; }
+.cbt-options { border: 0; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cbt-option { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 56px; border: 2px solid var(--line); border-radius: 12px; font-size: 20px; cursor: pointer; }
+.cbt-option input { width: 24px; height: 24px; }
+.cbt-option-on { border-color: var(--accent); background: var(--accent-soft); }
+.cbt-letter { font-weight: 700; min-width: 1.2em; }
+.cbt-text { width: 100%; font-size: 20px; line-height: 1.6; padding: 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); box-sizing: border-box; }
+.cbt-flag { display: flex; gap: 10px; align-items: center; font-size: 18px; }
+.cbt-flag input { width: 22px; height: 22px; }
+.cbt-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 480px) { .cbt-sections li { flex-direction: column; align-items: stretch; } .cbt-clock { font-size: 24px; } }

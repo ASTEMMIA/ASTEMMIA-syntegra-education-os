@@ -86,6 +86,7 @@ export function AdmissionsPage() {
                         <div className="muted small">
                           {a.sex} · born {date(a.date_of_birth)}
                           {a.channel === "online" && " · applied online"}
+                          {a.channel === "entrance" && " · from the entrance examination"}
                         </div>
                       </td>
                       <td>{a.year_name}</td>

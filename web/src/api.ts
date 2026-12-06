@@ -96,7 +96,7 @@ export function newKey(): string {
   return crypto.randomUUID();
 }
 
-async function toError(r: Response): Promise<ApiError> {
+export async function toError(r: Response): Promise<ApiError> {
   let body: Record<string, unknown> = {};
   try {
     body = await r.json();

@@ -349,7 +349,7 @@ export interface Application {
   year_code: string;
   year_name: string;
   status: string;
-  channel: "school" | "online" | "transfer";
+  channel: "school" | "online" | "transfer" | "entrance";
   applicant_name: string;
   date_of_birth: string;
   sex: string;

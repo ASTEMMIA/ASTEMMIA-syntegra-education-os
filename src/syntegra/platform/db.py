@@ -17,11 +17,11 @@ from syntegra.core.clock import utcnow
 from syntegra.core.ids import uuid7
 
 # The domain schemas of §11.1 (plus msg, ADR-030; infra, §28 and ADR-040; and send, special-
-# category data segregated from well under its own key, §8.1 and ADR-043). On MySQL each is a
-# database in the regional cluster.
+# category data segregated from well under its own key, §8.1 and ADR-043; and ent, the entrance
+# examinations and their item banks, ADR-045). On MySQL each is a database in the regional cluster.
 SCHEMAS = (
     "gov", "iam", "mdm", "org", "acad", "att", "lms", "sg", "well", "send", "fin", "rec", "msg",
-    "ops", "infra",
+    "ops", "infra", "ent",
 )  # fmt: skip
 
 NAMING = {

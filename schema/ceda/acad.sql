@@ -238,7 +238,7 @@ CREATE TABLE acad.admission_application (
 	CONSTRAINT pk_admission_application PRIMARY KEY (id), 
 	CONSTRAINT uq_admission_application_tenant_id_reference UNIQUE (tenant_id, reference), 
 	CONSTRAINT ck_admission_application_status CHECK (status IN ('submitted','under_review','assessment','offered','waitlisted','rejected','accepted','declined','enrolled','withdrawn','expired')), 
-	CONSTRAINT ck_admission_application_channel CHECK (channel IN ('school','online','transfer')), 
+	CONSTRAINT ck_admission_application_channel CHECK (channel IN ('school','online','transfer','entrance')), 
 	CONSTRAINT ck_admission_application_score CHECK (assessment_score IS NULL OR assessment_score BETWEEN 0 AND 100), 
 	CONSTRAINT fk_admission_application_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
 	CONSTRAINT fk_admission_application_session_id_academic_period FOREIGN KEY(session_id) REFERENCES acad.academic_period (id), 

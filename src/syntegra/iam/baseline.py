@@ -221,6 +221,17 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "SEND — statutory assessments and plans (State)",
             T.SPECIAL,
         ),
+        # Entrance examinations, Primary to JSS 1 (ent, CEDA §24.4, ADR-045)
+        PermissionDef(
+            "entrance:manage",
+            "Entrance — set examinations, items, places and results",
+            T.CONFIDENTIAL,
+        ),
+        PermissionDef("entrance:register", "Entrance — register candidates", T.CONFIDENTIAL),
+        PermissionDef("entrance:mark", "Entrance — mark theory answers", T.CONFIDENTIAL),
+        PermissionDef(
+            "entrance:approve", "Entrance — approve the allocation of places", T.CONFIDENTIAL
+        ),
         # Inspections (gov, CEDA §29.2, ADR-040)
         PermissionDef("inspection:configure", "Inspection — publish frameworks", T.INTERNAL),
         PermissionDef("inspection:conduct", "Inspection — plan, run and publish", T.CONFIDENTIAL),
@@ -489,6 +500,16 @@ def _parse() -> dict[str, dict[str, Cell]]:
     roles["HEAD"]["send_plan:approve"] = Cell.YES
     # ADR-044: the State SEND officer decides statutory assessments and issues the plans.
     roles["SSEN"]["send_statutory:decide"] = Cell.YES
+    # Entrance examinations (ADR-045): the State or the school organises, registrars register,
+    # teachers mark theory, and the head or the State approves the places.
+    for role in ("STA", "HEAD", "IADM"):
+        roles[role]["entrance:manage"] = Cell.YES
+    for role in ("REG", "HEAD", "IADM"):
+        roles[role]["entrance:register"] = Cell.YES
+    for role in ("TCH", "STA", "HEAD", "IADM"):
+        roles[role]["entrance:mark"] = Cell.YES
+    for role in ("STA", "HEAD"):
+        roles[role]["entrance:approve"] = Cell.YES
     # Infrastructure and inspections (ADR-040).
     for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
         roles[role]["infrastructure:view"] = Cell.YES

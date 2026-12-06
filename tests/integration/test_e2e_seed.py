@@ -25,6 +25,229 @@ from tests.integration.test_staff import _person, as_
 
 TARGET = os.environ.get("SYNTEGRA_E2E_SEED_TO")
 
+# (area, topic, level, question, options, key): the State's entrance examination item bank.
+ENTRANCE_BANK = [
+    ("mathematics", "fractions", "P5", "What is 3/4 of 24?", ["16", "18", "20", "21"], 1),
+    ("mathematics", "percentages", "P6", "What is 15% of 200?", ["15", "20", "30", "45"], 2),
+    (
+        "mathematics",
+        "roman_numerals",
+        "P4",
+        "Write 49 in Roman numerals.",
+        ["XLIX", "IL", "XXXXIX", "LIX"],
+        0,
+    ),
+    (
+        "mathematics",
+        "money",
+        "P5",
+        "Ada buys 3 pencils at ₦45 each. How much change from ₦200?",
+        ["₦55", "₦65", "₦75", "₦135"],
+        1,
+    ),
+    (
+        "mathematics",
+        "geometry",
+        "P6",
+        "How many degrees are there in a right angle?",
+        ["45", "60", "180", "90"],
+        3,
+    ),
+    (
+        "english",
+        "vocabulary",
+        "P5",
+        "Choose the word nearest in meaning to RAPID.",
+        ["slow", "quick", "heavy", "late"],
+        1,
+    ),
+    (
+        "english",
+        "grammar",
+        "P6",
+        "Choose the right word: The children ___ playing football.",
+        ["is", "was", "are", "has"],
+        2,
+    ),
+    (
+        "english",
+        "spelling",
+        "P5",
+        "Which word is spelt correctly?",
+        ["recieve", "receive", "receeve", "riceive"],
+        1,
+    ),
+    (
+        "english",
+        "punctuation",
+        "P4",
+        "Which sentence ends with the right mark?",
+        ["Where is my bag.", "Where is my bag?", "Where is my bag,", "Where is my bag;"],
+        1,
+    ),
+    (
+        "english",
+        "vocabulary",
+        "P6",
+        "Choose the word opposite in meaning to ANCIENT.",
+        ["modern", "old", "broken", "famous"],
+        0,
+    ),
+    (
+        "basic_science",
+        "living_things",
+        "P4",
+        "Which of these is a mammal?",
+        ["Lizard", "Goat", "Frog", "Hen"],
+        1,
+    ),
+    (
+        "basic_science",
+        "health",
+        "P5",
+        "Which disease is spread by the female Anopheles mosquito?",
+        ["Cholera", "Typhoid", "Malaria", "Measles"],
+        2,
+    ),
+    (
+        "basic_science",
+        "materials",
+        "P5",
+        "Which material lets electricity pass through it?",
+        ["Rubber", "Wood", "Plastic", "Copper"],
+        3,
+    ),
+    (
+        "basic_science",
+        "energy",
+        "P6",
+        "A solar panel turns sunlight into ___ energy.",
+        ["electrical", "sound", "chemical", "wind"],
+        0,
+    ),
+    (
+        "basic_science",
+        "technology",
+        "P6",
+        "Which of these is an input device of a computer?",
+        ["Printer", "Monitor", "Keyboard", "Speaker"],
+        2,
+    ),
+    (
+        "social_studies",
+        "national_values",
+        "P4",
+        "What colours are on the Nigerian flag?",
+        ["Green and white", "Red and white", "Green and yellow", "Blue and white"],
+        0,
+    ),
+    (
+        "social_studies",
+        "civic_education",
+        "P6",
+        "Who is the head of a State government in Nigeria?",
+        ["The President", "The Governor", "The Senator", "The Chairman"],
+        1,
+    ),
+    (
+        "social_studies",
+        "culture",
+        "P5",
+        "The New Yam Festival is celebrated mostly by which people?",
+        ["Igbo", "Hausa", "Kanuri", "Tiv"],
+        0,
+    ),
+    (
+        "social_studies",
+        "family",
+        "P4",
+        "Your father's sister is your ___.",
+        ["niece", "cousin", "aunt", "grandmother"],
+        2,
+    ),
+    (
+        "social_studies",
+        "environment",
+        "P5",
+        "Which of these helps to stop soil erosion?",
+        ["Bush burning", "Planting trees", "Sand mining", "Cutting grass"],
+        1,
+    ),
+    (
+        "quantitative",
+        "sequences",
+        "P6",
+        "What comes next? 2, 5, 11, 23, ___",
+        ["35", "44", "47", "46"],
+        2,
+    ),
+    (
+        "quantitative",
+        "sequences",
+        "P5",
+        "What comes next? 81, 27, 9, 3, ___",
+        ["1", "0", "2", "6"],
+        0,
+    ),
+    (
+        "quantitative",
+        "coded_arithmetic",
+        "P6",
+        "If 3 ★ 4 = 19 and 2 ★ 5 = 15, what is 4 ★ 3?",
+        ["16", "19", "21", "25"],
+        1,
+    ),
+    ("quantitative", "analogies", "P5", "4 is to 16 as 6 is to ___", ["12", "24", "30", "36"], 3),
+    (
+        "quantitative",
+        "puzzles",
+        "P6",
+        "Half of a number is 7 more than 5. What is the number?",
+        ["12", "17", "24", "26"],
+        2,
+    ),
+    (
+        "verbal",
+        "analogies",
+        "P5",
+        "Bird is to nest as bee is to ___",
+        ["hive", "honey", "flower", "sting"],
+        0,
+    ),
+    (
+        "verbal",
+        "odd_one_out",
+        "P4",
+        "Which is the odd one out?",
+        ["Mango", "Orange", "Cassava", "Pawpaw"],
+        2,
+    ),
+    (
+        "verbal",
+        "word_relations",
+        "P6",
+        "Doctor is to hospital as teacher is to ___",
+        ["pupil", "school", "chalk", "lesson"],
+        1,
+    ),
+    (
+        "verbal",
+        "odd_one_out",
+        "P5",
+        "Which is the odd one out?",
+        ["Lagos", "Kano", "Ghana", "Enugu"],
+        2,
+    ),
+    (
+        "verbal",
+        "analogies",
+        "P6",
+        "Hot is to cold as tall is to ___",
+        ["long", "short", "big", "high"],
+        1,
+    ),
+]
+
 
 @pytest.mark.skipif(not TARGET, reason="set SYNTEGRA_E2E_SEED_TO to seed a browser run")
 async def test_seed_for_browser_run(sm, world, engine):
@@ -255,6 +478,15 @@ async def test_seed_for_browser_run(sm, world, engine):
     ]
     async with sm() as s, s.begin(), as_(a, None, root):
         assert (await infra.ingest(s, hours)).accepted == 3
+    # Entrance examinations (ADR-045): a second State officer to approve the placement, and the
+    # State's item bank, five Primary 4-6 questions for each section of Papers I and II.
+    from syntegra.entrance import api as ent
+
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        await _user(s, a, "placement@abia.example", "STA", root)
+    async with sm() as s, s.begin(), as_(a, a.infra, root):
+        for area, topic, level, stem, options, key in ENTRANCE_BANK:
+            await ent.add_item(s, ent.ItemIn(area, topic, level, stem, options, key))
     # Made-up pilot institutions with demonstration learners, for the monitoring walk-through.
     from syntegra.pilot import api as pilot
     from tests.integration.test_pilot import PILOT
