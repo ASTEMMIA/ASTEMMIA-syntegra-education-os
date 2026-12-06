@@ -1,0 +1,832 @@
+{
+ "code": "NG-ARMY-CS",
+ "name": "Nigerian Army Command Schools curriculum",
+ "authority": "NERDC (national curriculum), adopted by the Directorate of Command Schools Services, Nigerian Army Education Corps",
+ "note": "Model subject list for Command Schools, arranged as the NERDC Basic and Senior Secondary Education Curriculum offerings of 8 September 2025 (phased in from Primary 1, Primary 4, JSS 1 and SSS 1), with the early-childhood years from Creche to Kindergarten 1. Religion is one of Christian Religious Studies or Islamic Studies; JSS and SSS learners take one trade; SSS learners take electives from the science, humanities or business groups. Army additions: drill, discipline and leadership (co-curricular) and the green and environmental sustainability strand the Ministry of Defence set for all Armed Forces schools in 2025. Early-years subject areas and periods per week are guides. The Directorate confirms it before adopting it.",
+ "subjects": [
+  {
+   "code": "LIT_E",
+   "name": "Language and literacy (early years)",
+   "group": "Early years"
+  },
+  {
+   "code": "NUM_E",
+   "name": "Numeracy (early years)",
+   "group": "Early years"
+  },
+  {
+   "code": "SCI_E",
+   "name": "Discovering the world (early years)",
+   "group": "Early years"
+  },
+  {
+   "code": "CRE_E",
+   "name": "Creative play, music and movement (early years)",
+   "group": "Early years"
+  },
+  {
+   "code": "PSD_E",
+   "name": "Personal, social and emotional development (early years)",
+   "group": "Early years"
+  },
+  {
+   "code": "PHD_E",
+   "name": "Physical development and care routines (early years)",
+   "group": "Early years"
+  },
+  {
+   "code": "ENG",
+   "name": "English Studies",
+   "group": "Languages"
+  },
+  {
+   "code": "ENGL",
+   "name": "English Language",
+   "group": "Languages"
+  },
+  {
+   "code": "NGL",
+   "name": "Nigerian Language",
+   "group": "Languages"
+  },
+  {
+   "code": "FRE",
+   "name": "French",
+   "group": "Languages"
+  },
+  {
+   "code": "ARB",
+   "name": "Arabic",
+   "group": "Languages"
+  },
+  {
+   "code": "MTH",
+   "name": "Mathematics",
+   "group": "Mathematics"
+  },
+  {
+   "code": "FMT",
+   "name": "Further Mathematics",
+   "group": "Mathematics"
+  },
+  {
+   "code": "BSC",
+   "name": "Basic Science",
+   "group": "Sciences"
+  },
+  {
+   "code": "BST",
+   "name": "Basic Science and Technology",
+   "group": "Sciences"
+  },
+  {
+   "code": "ISC",
+   "name": "Intermediate Science",
+   "group": "Sciences"
+  },
+  {
+   "code": "BDL",
+   "name": "Basic Digital Literacy",
+   "group": "Digital"
+  },
+  {
+   "code": "DGT",
+   "name": "Digital Technologies",
+   "group": "Digital"
+  },
+  {
+   "code": "PHE",
+   "name": "Physical and Health Education",
+   "group": "Health and physical education"
+  },
+  {
+   "code": "CRS",
+   "name": "Christian Religious Studies",
+   "group": "Religion"
+  },
+  {
+   "code": "IRS",
+   "name": "Islamic Studies",
+   "group": "Religion"
+  },
+  {
+   "code": "NHIS",
+   "name": "Nigerian History",
+   "group": "Humanities"
+  },
+  {
+   "code": "SCS",
+   "name": "Social and Citizenship Studies",
+   "group": "Humanities"
+  },
+  {
+   "code": "CHS",
+   "name": "Citizenship and Heritage Studies",
+   "group": "Humanities"
+  },
+  {
+   "code": "CCA",
+   "name": "Cultural and Creative Arts",
+   "group": "Arts"
+  },
+  {
+   "code": "PVS",
+   "name": "Pre-vocational Studies",
+   "group": "Vocational"
+  },
+  {
+   "code": "BUS",
+   "name": "Business Studies",
+   "group": "Business"
+  },
+  {
+   "code": "TR_SPV",
+   "name": "Solar PV installation and maintenance (trade)",
+   "group": "Trade/entrepreneurship"
+  },
+  {
+   "code": "TR_FDG",
+   "name": "Fashion design and garment making (trade)",
+   "group": "Trade/entrepreneurship"
+  },
+  {
+   "code": "TR_LVS",
+   "name": "Livestock farming (trade)",
+   "group": "Trade/entrepreneurship"
+  },
+  {
+   "code": "TR_BCO",
+   "name": "Beauty and cosmetology (trade)",
+   "group": "Trade/entrepreneurship"
+  },
+  {
+   "code": "TR_CHG",
+   "name": "Computer hardware and GSM repairs (trade)",
+   "group": "Trade/entrepreneurship"
+  },
+  {
+   "code": "TR_HCP",
+   "name": "Horticulture and crop production (trade)",
+   "group": "Trade/entrepreneurship"
+  },
+  {
+   "code": "BIO",
+   "name": "Biology",
+   "group": "Sciences"
+  },
+  {
+   "code": "CHE",
+   "name": "Chemistry",
+   "group": "Sciences"
+  },
+  {
+   "code": "PHY",
+   "name": "Physics",
+   "group": "Sciences"
+  },
+  {
+   "code": "AGR",
+   "name": "Agriculture",
+   "group": "Sciences"
+  },
+  {
+   "code": "PED",
+   "name": "Physical Education",
+   "group": "Health and physical education"
+  },
+  {
+   "code": "HED",
+   "name": "Health Education",
+   "group": "Health and physical education"
+  },
+  {
+   "code": "FNU",
+   "name": "Foods and Nutrition",
+   "group": "Sciences"
+  },
+  {
+   "code": "GEO",
+   "name": "Geography",
+   "group": "Sciences"
+  },
+  {
+   "code": "TDR",
+   "name": "Technical Drawing",
+   "group": "Sciences"
+  },
+  {
+   "code": "GOV",
+   "name": "Government",
+   "group": "Humanities"
+  },
+  {
+   "code": "VAR",
+   "name": "Visual Arts",
+   "group": "Arts"
+  },
+  {
+   "code": "MUS",
+   "name": "Music",
+   "group": "Arts"
+  },
+  {
+   "code": "LIT",
+   "name": "Literature in English",
+   "group": "Humanities"
+  },
+  {
+   "code": "HMG",
+   "name": "Home Management",
+   "group": "Humanities"
+  },
+  {
+   "code": "CAT",
+   "name": "Catering Craft Practice",
+   "group": "Humanities"
+  },
+  {
+   "code": "ACC",
+   "name": "Accounting",
+   "group": "Business"
+  },
+  {
+   "code": "COM",
+   "name": "Commerce",
+   "group": "Business"
+  },
+  {
+   "code": "MKT",
+   "name": "Marketing",
+   "group": "Business"
+  },
+  {
+   "code": "ECO",
+   "name": "Economics",
+   "group": "Business"
+  },
+  {
+   "code": "DRL",
+   "name": "Drill, discipline and leadership (Army co-curricular)",
+   "group": "Army co-curricular"
+  },
+  {
+   "code": "GRN",
+   "name": "Green and environmental sustainability (Armed Forces schools)",
+   "group": "Army co-curricular"
+  }
+ ],
+ "timetable": [
+  {
+   "years": [
+    "CR"
+   ],
+   "subjects": [
+    [
+     "PSD_E",
+     "core",
+     5
+    ],
+    [
+     "PHD_E",
+     "core",
+     5
+    ],
+    [
+     "LIT_E",
+     "core",
+     3
+    ],
+    [
+     "CRE_E",
+     "core",
+     3
+    ]
+   ]
+  },
+  {
+   "years": [
+    "N1",
+    "N2",
+    "KG"
+   ],
+   "subjects": [
+    [
+     "LIT_E",
+     "core",
+     5
+    ],
+    [
+     "NUM_E",
+     "core",
+     5
+    ],
+    [
+     "SCI_E",
+     "core",
+     3
+    ],
+    [
+     "CRE_E",
+     "core",
+     3
+    ],
+    [
+     "PSD_E",
+     "core",
+     2
+    ],
+    [
+     "PHD_E",
+     "core",
+     2
+    ],
+    [
+     "NGL",
+     "core",
+     2
+    ]
+   ]
+  },
+  {
+   "years": [
+    "P1",
+    "P2",
+    "P3"
+   ],
+   "subjects": [
+    [
+     "ENG",
+     "core",
+     6
+    ],
+    [
+     "MTH",
+     "core",
+     6
+    ],
+    [
+     "NGL",
+     "core",
+     2
+    ],
+    [
+     "BSC",
+     "core",
+     3
+    ],
+    [
+     "PHE",
+     "core",
+     2
+    ],
+    [
+     "CRS",
+     "elective",
+     2
+    ],
+    [
+     "IRS",
+     "elective",
+     2
+    ],
+    [
+     "NHIS",
+     "core",
+     2
+    ],
+    [
+     "SCS",
+     "core",
+     2
+    ],
+    [
+     "CCA",
+     "core",
+     2
+    ],
+    [
+     "ARB",
+     "optional",
+     2
+    ],
+    [
+     "GRN",
+     "core",
+     1
+    ],
+    [
+     "DRL",
+     "core",
+     1
+    ]
+   ]
+  },
+  {
+   "years": [
+    "P4",
+    "P5",
+    "P6"
+   ],
+   "subjects": [
+    [
+     "ENG",
+     "core",
+     6
+    ],
+    [
+     "MTH",
+     "core",
+     6
+    ],
+    [
+     "NGL",
+     "core",
+     2
+    ],
+    [
+     "BST",
+     "core",
+     3
+    ],
+    [
+     "PHE",
+     "core",
+     2
+    ],
+    [
+     "BDL",
+     "core",
+     2
+    ],
+    [
+     "CRS",
+     "elective",
+     2
+    ],
+    [
+     "IRS",
+     "elective",
+     2
+    ],
+    [
+     "NHIS",
+     "core",
+     2
+    ],
+    [
+     "SCS",
+     "core",
+     2
+    ],
+    [
+     "CCA",
+     "core",
+     2
+    ],
+    [
+     "PVS",
+     "core",
+     2
+    ],
+    [
+     "FRE",
+     "optional",
+     2
+    ],
+    [
+     "ARB",
+     "optional",
+     2
+    ],
+    [
+     "GRN",
+     "core",
+     1
+    ],
+    [
+     "DRL",
+     "core",
+     1
+    ]
+   ]
+  },
+  {
+   "years": [
+    "JSS1",
+    "JSS2",
+    "JSS3"
+   ],
+   "subjects": [
+    [
+     "ENG",
+     "core",
+     5
+    ],
+    [
+     "MTH",
+     "core",
+     5
+    ],
+    [
+     "NGL",
+     "core",
+     2
+    ],
+    [
+     "ISC",
+     "core",
+     3
+    ],
+    [
+     "PHE",
+     "core",
+     2
+    ],
+    [
+     "DGT",
+     "core",
+     2
+    ],
+    [
+     "CRS",
+     "elective",
+     2
+    ],
+    [
+     "IRS",
+     "elective",
+     2
+    ],
+    [
+     "NHIS",
+     "core",
+     2
+    ],
+    [
+     "SCS",
+     "core",
+     2
+    ],
+    [
+     "CCA",
+     "core",
+     2
+    ],
+    [
+     "TR_SPV",
+     "elective",
+     3
+    ],
+    [
+     "TR_FDG",
+     "elective",
+     3
+    ],
+    [
+     "TR_LVS",
+     "elective",
+     3
+    ],
+    [
+     "TR_BCO",
+     "elective",
+     3
+    ],
+    [
+     "TR_CHG",
+     "elective",
+     3
+    ],
+    [
+     "TR_HCP",
+     "elective",
+     3
+    ],
+    [
+     "BUS",
+     "core",
+     2
+    ],
+    [
+     "FRE",
+     "optional",
+     2
+    ],
+    [
+     "ARB",
+     "optional",
+     2
+    ],
+    [
+     "GRN",
+     "core",
+     1
+    ],
+    [
+     "DRL",
+     "core",
+     1
+    ]
+   ]
+  },
+  {
+   "years": [
+    "SSS1",
+    "SSS2",
+    "SSS3"
+   ],
+   "subjects": [
+    [
+     "ENGL",
+     "core",
+     5
+    ],
+    [
+     "MTH",
+     "core",
+     5
+    ],
+    [
+     "TR_SPV",
+     "elective",
+     3
+    ],
+    [
+     "TR_FDG",
+     "elective",
+     3
+    ],
+    [
+     "TR_LVS",
+     "elective",
+     3
+    ],
+    [
+     "TR_BCO",
+     "elective",
+     3
+    ],
+    [
+     "TR_CHG",
+     "elective",
+     3
+    ],
+    [
+     "TR_HCP",
+     "elective",
+     3
+    ],
+    [
+     "CHS",
+     "core",
+     2
+    ],
+    [
+     "DGT",
+     "core",
+     2
+    ],
+    [
+     "BIO",
+     "elective",
+     4
+    ],
+    [
+     "CHE",
+     "elective",
+     4
+    ],
+    [
+     "PHY",
+     "elective",
+     4
+    ],
+    [
+     "AGR",
+     "elective",
+     4
+    ],
+    [
+     "FMT",
+     "elective",
+     4
+    ],
+    [
+     "PED",
+     "elective",
+     4
+    ],
+    [
+     "HED",
+     "elective",
+     4
+    ],
+    [
+     "FNU",
+     "elective",
+     4
+    ],
+    [
+     "GEO",
+     "elective",
+     4
+    ],
+    [
+     "TDR",
+     "elective",
+     4
+    ],
+    [
+     "NHIS",
+     "elective",
+     4
+    ],
+    [
+     "GOV",
+     "elective",
+     4
+    ],
+    [
+     "CRS",
+     "elective",
+     4
+    ],
+    [
+     "IRS",
+     "elective",
+     4
+    ],
+    [
+     "NGL",
+     "elective",
+     4
+    ],
+    [
+     "FRE",
+     "elective",
+     4
+    ],
+    [
+     "ARB",
+     "elective",
+     4
+    ],
+    [
+     "VAR",
+     "elective",
+     4
+    ],
+    [
+     "MUS",
+     "elective",
+     4
+    ],
+    [
+     "LIT",
+     "elective",
+     4
+    ],
+    [
+     "HMG",
+     "elective",
+     4
+    ],
+    [
+     "CAT",
+     "elective",
+     4
+    ],
+    [
+     "ACC",
+     "elective",
+     4
+    ],
+    [
+     "COM",
+     "elective",
+     4
+    ],
+    [
+     "MKT",
+     "elective",
+     4
+    ],
+    [
+     "ECO",
+     "elective",
+     4
+    ],
+    [
+     "DRL",
+     "core",
+     1
+    ],
+    [
+     "GRN",
+     "core",
+     1
+    ]
+   ]
+  }
+ ]
+}

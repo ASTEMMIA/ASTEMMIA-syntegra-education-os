@@ -279,6 +279,40 @@ async def register_institution(
     return await get_institution(session, inst.id)
 
 
+async def register_under(
+    session: AsyncSession,
+    raw: dict[str, str],
+    *,
+    parent_scope_id: uuid.UUID,
+    managing_body: str | None = None,
+) -> InstitutionView:
+    """Register one institution directly below a unit of the caller's body (a formation of a
+    service, say), keeping ``lga`` as the real local government area rather than the unit's
+    name. Same validation as an import row."""
+    ctx = current_context()
+    node = await governance.get_scope_node(session, parent_scope_id)
+    if node.level >= GovernanceLevel.INSTITUTION or not await governance.is_within(
+        session, ctx.scope_node_id, parent_scope_id
+    ):
+        raise NotFound("unit not found")
+    result = validate_row(
+        1,
+        raw,
+        Placement(str(parent_scope_id), {}, {}),
+        allowed=await allowed_levels(session),
+        address=await address_rules(session),
+        self_registering=await self_registering_levels(session),
+    )
+    codes, names = await _existing(session)
+    mark_duplicates([result], existing_codes=codes, existing_names=names)
+    if result.clean is None:
+        raise ValidationFailed(
+            "; ".join(result.errors), next_action="Correct the details and try again."
+        )
+    inst = await _create(session, result.clean, managing_body=managing_body)
+    return await get_institution(session, inst.id)
+
+
 def _parse_csv(text: str) -> list[dict[str, str]]:
     if len(text.encode("utf-8")) > MAX_BYTES:
         raise ValidationFailed(
@@ -479,6 +513,11 @@ async def _views(session: AsyncSession, items: list[Institution]) -> list[Instit
         )
         for i in items
     ]
+
+
+async def views_of(session: AsyncSession, items: list[Institution]) -> list[InstitutionView]:
+    """Views of institutions another module has already selected."""
+    return await _views(session, items)
 
 
 async def list_institutions(

@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "country": {
+    "code": "NG",
+    "name": "Nigeria",
+    "time_zone": "Africa/Lagos",
+    "label": "Federal Ministry of Education",
+    "address": {
+      "postcode_label": "postcode",
+      "postcode_pattern": "^[0-9]{6}$",
+      "postcode_example": "230211"
+    }
+  },
+  "jurisdiction": {
+    "code": "NG-ARMY",
+    "name": "Nigerian Army",
+    "label": "Service",
+    "territorial": false
+  },
+  "address_required": [
+    "address_line1",
+    "town"
+  ],
+  "bodies": [
+    {
+      "code": "NAEC",
+      "name": "Nigerian Army Education Corps",
+      "label": "Corps",
+      "registers": [
+        "adult",
+        "tvet",
+        "nce",
+        "degree",
+        "postgraduate"
+      ]
+    },
+    {
+      "code": "DCSS",
+      "name": "Directorate of Command Schools Services",
+      "label": "Directorate",
+      "registers": [
+        "eccde",
+        "primary",
+        "jss",
+        "sss"
+      ],
+      "units": {
+        "label": "Formation",
+        "code_prefix": "FMN",
+        "names": [
+          "1 Division",
+          "2 Division",
+          "3 Division",
+          "6 Division",
+          "7 Division",
+          "8 Division",
+          "81 Division",
+          "82 Division",
+          "Army Headquarters Garrison",
+          "Training and Doctrine Command"
+        ]
+      }
+    },
+    {
+      "code": "MOD-ESD",
+      "name": "Ministry of Defence, Education Services Department",
+      "label": "Department",
+      "registers": [
+        "degree",
+        "postgraduate"
+      ]
+    }
+  ],
+  "education_bodies": [
+    "ng",
+    "international",
+    "africa"
+  ]
+}

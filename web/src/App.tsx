@@ -18,6 +18,7 @@ import { LearnerRecordPage, MyRecordPage } from "./pages/LearnerRecord";
 import { CalendarPage } from "./pages/Calendar";
 import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
+import { ArmyPage, ArmySchoolPage } from "./pages/Army";
 import { InfrastructurePage, SitePage } from "./pages/Infrastructure";
 import { InspectionPage, InspectionsPage } from "./pages/Inspections";
 import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
@@ -124,6 +125,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
             </NavLink>
+            {s.can("monitoring:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army">Army education</NavLink>}
             {s.can("monitoring:view") && <NavLink to="/monitoring">Monitoring</NavLink>}
             {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure">Infrastructure</NavLink>}
             {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">Inspections</NavLink>}
@@ -234,6 +236,8 @@ export function App() {
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/broadcasts" element={<BroadcastsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
+        <Route path="/army" element={<ArmyPage />} />
+        <Route path="/army/schools/:id" element={<ArmySchoolPage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
         <Route path="/infrastructure/:id" element={<SitePage />} />
         <Route path="/inspections" element={<InspectionsPage />} />

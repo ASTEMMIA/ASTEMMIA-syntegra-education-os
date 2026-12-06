@@ -150,6 +150,23 @@ async def seed_structure(
     }
 
 
+async def seed_army(platform_code: str, admin_login: str | None) -> dict[str, object]:
+    """The Nigerian Army as a service tenant (ADR-049): its education bodies and formations,
+    then its schools and institutions from the estate file, with their classes. Safe to run
+    again."""
+    import uuid
+
+    from syntegra.defence import api as defence
+
+    out = await seed_structure("ng-army", platform_code, admin_login)
+    bodies = {k: uuid.UUID(str(v)) for k, v in dict(out["bodies"]).items()}  # type: ignore[call-overload]
+    engine = make_engine(get_settings().database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        out["estate"] = await defence.load_estate(session, uuid.UUID(str(out["tenant_id"])), bodies)
+    await engine.dispose()
+    return out
+
+
 async def import_schools(
     text: str, source_name: str, tenant_code: str, board_code: str, commit: bool
 ) -> int:
@@ -539,6 +556,11 @@ def main() -> None:
     )
     a.add_argument("--platform-code", default="SYNTEGRA")
     a.add_argument("--admin", help="login for an Abia State administrator (state officer role)")
+    ar = sub.add_parser(
+        "seed-army", help="the Nigerian Army: education bodies, formations, schools and classes"
+    )
+    ar.add_argument("--platform-code", default="SYNTEGRA")
+    ar.add_argument("--admin", help="login for an Army education administrator (STA role)")
     imp = sub.add_parser(
         "import-institutions",
         aliases=["import-schools"],
@@ -618,6 +640,8 @@ def main() -> None:
     elif args.cmd in ("seed-abia", "seed-asubeb"):
         out = asyncio.run(seed_structure("ng-abia", args.platform_code, args.admin))
         print(json.dumps(out, indent=2))
+    elif args.cmd == "seed-army":
+        print(json.dumps(asyncio.run(seed_army(args.platform_code, args.admin)), indent=2))
     elif args.cmd in ("import-institutions", "import-schools"):
         from pathlib import Path
 

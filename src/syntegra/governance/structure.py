@@ -61,6 +61,9 @@ class Jurisdiction(_Model):
     name: str
     label: str = "State"
     time_zone: str | None = None
+    # False for a tenant that is not a place, such as an armed service with schools in every
+    # state: addresses then carry each institution's own state, not the tenant's name.
+    territorial: bool = True
 
 
 class Units(_Model):

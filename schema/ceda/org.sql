@@ -116,6 +116,38 @@ CREATE TABLE org.institution_level (
 	CONSTRAINT fk_institution_level_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE org.military_school (
+	institution_id BINARY(16) NOT NULL, 
+	school_type VARCHAR(8) NOT NULL, 
+	provider VARCHAR(8) NOT NULL, 
+	formation VARCHAR(80) NOT NULL, 
+	barracks VARCHAR(120), 
+	state VARCHAR(30) NOT NULL, 
+	lga VARCHAR(80) NOT NULL, 
+	boarding VARCHAR(16) NOT NULL, 
+	gender VARCHAR(6) NOT NULL, 
+	emphasis VARCHAR(10) NOT NULL, 
+	model_school BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_military_school PRIMARY KEY (id), 
+	CONSTRAINT uq_military_school_tenant_id_institution_id UNIQUE (tenant_id, institution_id), 
+	CONSTRAINT ck_military_school_school_type CHECK (school_type IN ('CCS', 'NAPS', 'ACS', 'NAOWA', 'CSS', 'CSSS', 'CSTS', 'CDSS', 'NMS', 'AEC', 'NACOE', 'NATI', 'NAU', 'ACAD')), 
+	CONSTRAINT ck_military_school_provider CHECK (provider IN ('army', 'naowa', 'defence')), 
+	CONSTRAINT ck_military_school_boarding CHECK (boarding IN ('day', 'boarding', 'day_and_boarding')), 
+	CONSTRAINT ck_military_school_gender CHECK (gender IN ('mixed', 'boys', 'girls')), 
+	CONSTRAINT ck_military_school_emphasis CHECK (emphasis IN ('general', 'science', 'technical', 'military')), 
+	CONSTRAINT fk_military_school_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE org.registration_application (
 	reference VARCHAR(20) NOT NULL, 
 	status VARCHAR(16) NOT NULL, 

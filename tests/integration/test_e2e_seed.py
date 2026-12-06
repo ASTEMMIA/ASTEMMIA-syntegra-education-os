@@ -573,5 +573,30 @@ async def test_seed_for_browser_run(sm, world, engine):
     async with sm() as s, s.begin():
         pilots = await pilot.load_institutions(s, a.tenant.id, PILOT)
         await pilot.load_demo(s, CRYPTO, a.tenant.id, pilots, learners_total=60)
+    # The Nigerian Army as a service tenant, for the Army education walk-through (ADR-049).
+    from syntegra.core.context import RequestContext, use_context
+    from syntegra.defence import api as defence
+    from syntegra.governance import api as governance
+    from syntegra.governance.structure import load_structure
+    from syntegra.iam import api as iam
+
+    async with sm() as s, s.begin():
+        army, bodies, _ = await governance.apply_structure(
+            s,
+            load_structure("ng-army"),
+            platform_scope_id=world.global_root,
+            residency_region="af-south-1",
+        )
+        await defence.load_estate(s, army.id, bodies)
+        with use_context(RequestContext(army.id, army.root_scope_node_id, None, system=True)):
+            officer = await iam.create_user(
+                s, tenant_id=army.id, login="naec@army.example", display_name="NAEC officer"
+            )
+            await iam.grant_role(
+                s, user_id=officer.id, role_code="STA", scope_node_id=army.root_scope_node_id
+            )
+            await iam.grant_role(
+                s, user_id=officer.id, role_code="HEAD", scope_node_id=bodies["DCSS"]
+            )
     await engine.dispose()
     shutil.copy(str(engine.url.database), str(TARGET))

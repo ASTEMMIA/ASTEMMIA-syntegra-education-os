@@ -1,0 +1,196 @@
+"""Army education (ADR-049): the Nigerian Army as a service tenant, its schools' military
+profiles, the Command Schools curriculum and a nursery and primary school's classes."""
+
+import dataclasses
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from syntegra.academic import api as acad
+from syntegra.core.context import RequestContext, use_context
+from syntegra.core.errors import NotFound, ValidationFailed
+from syntegra.defence import api as defence
+from syntegra.defence.domain import NURSERY_AND_PRIMARY, SCHOOL_TYPES, state_name
+from syntegra.governance import api as governance
+from syntegra.governance.structure import load_structure
+from syntegra.iam import api as iam
+from syntegra.institutions import api as inst
+
+DEPOT = "Depot Nigerian Army Nursery and Primary School"
+
+
+async def _army(sm, world):
+    a = SimpleNamespace()
+    async with sm() as s, s.begin():
+        a.tenant, a.bodies, _ = await governance.apply_structure(
+            s,
+            load_structure("ng-army"),
+            platform_scope_id=world.global_root,
+            residency_region="af-south-1",
+        )
+        a.estate = await defence.load_estate(s, a.tenant.id, a.bodies)
+    a.root = a.tenant.root_scope_node_id
+    return a
+
+
+def _as(a, scope):
+    return use_context(RequestContext(a.tenant.id, scope, None, system=True))
+
+
+async def test_the_army_estate_is_registered_with_its_classes(sm, world):
+    a = await _army(sm, world)
+    assert a.tenant.name == "Nigerian Army" and set(a.bodies) == {"NAEC", "DCSS", "MOD-ESD"}
+    assert "curriculum adopted" in a.estate and DEPOT in a.estate
+    assert f"{DEPOT}: 19 classes opened" in a.estate
+    async with sm() as s, s.begin():
+        again = await defence.load_estate(s, a.tenant.id, a.bodies)
+        assert again == []  # nothing is duplicated
+        with _as(a, a.root):
+            rules = await inst.address_rules(s)
+            assert rules.state is None and rules.country == "Nigeria"  # a service, not a place
+            o = await defence.overview(s)
+    assert o.service == "Nigerian Army" and o.classes == 19 and o.learners == 0
+    assert o.by_type == {"NAPS": 1, "NACOE": 1, "NAU": 1, "ACAD": 3}
+    assert o.by_state["Kaduna"] == 2 and o.by_state["Osun"] == 1
+    dcss = next(b for b in o.bodies if b.code == "DCSS")
+    assert dcss.schools == 1 and len(dcss.formations) == 10
+    second = next(f for f in dcss.formations if f.name == "2 Division")
+    assert second.schools == 1 and second.by_type == {"NAPS": 1}
+    depot = next(x for x in o.schools if x.name == DEPOT)
+    assert depot.formation == "2 Division" and depot.barracks == "Depot Nigerian Army, Osogbo"
+    assert depot.address == "Oke Baale Street, Osogbo, Osun State 230211, Nigeria"
+    assert depot.levels == ["ECCDE", "Primary"] and depot.classes == 19
+    assert depot.school_type_name == "Nigerian Army Nursery and Primary School"
+    nacoe = next(x for x in o.schools if x.school_type == "NACOE")
+    assert nacoe.formation == "Nigerian Army Education Corps" and nacoe.body == "NAEC"
+    ndc = next(x for x in o.schools if x.name == "National Defence College")
+    assert ndc.address.endswith("Abuja Municipal LGA, Federal Capital Territory, Nigeria")
+    async with sm() as s, s.begin():
+        with _as(a, a.bodies["DCSS"]):
+            sessions = await acad.sessions(s)
+            classes = await acad.classes(s, depot.institution_id, session_id=sessions[0].id)
+    names = [c.name for c in classes]
+    assert names[:4] == ["Creche A", "Nursery 1A", "Nursery 2A", "Kindergarten 1A"]
+    assert names[4:] == [f"Primary {i}{arm}" for i in range(1, 6) for arm in "ABC"]
+    assert {c.curriculum_version_id for c in classes} != {None}  # the Army curriculum
+
+
+async def test_registering_a_school_checks_what_it_is_and_where(sm, world):
+    a = await _army(sm, world)
+    good = defence.SchoolIn(
+        name="Command Children School Ede",
+        school_type="CCS",
+        formation="2 Division",
+        lga="Ede North",
+        state="osun state",
+        address_line1="Ede Barracks",
+        town="Ede",
+    )
+    async with sm() as s, s.begin():
+        with _as(a, a.bodies["DCSS"]):
+            bad = [
+                (dataclasses.replace(good, school_type="XYZ"), "school type must be one of"),
+                (dataclasses.replace(good, school_type="NACOE"), "registered by NAEC"),
+                (dataclasses.replace(good, state="Lagosia"), "not a state of Nigeria"),
+                (dataclasses.replace(good, provider="navy"), "provider must be one of"),
+                (dataclasses.replace(good, levels=["sss"]), "does not offer SSS"),
+                (dataclasses.replace(good, levels=["sixth_form"]), "unknown level"),
+                (dataclasses.replace(good, formation="99 Division"), "not a formation of DCSS"),
+                (dataclasses.replace(good, name="  "), "name"),
+            ]
+            for data, message in bad:
+                with pytest.raises(ValidationFailed, match=message):
+                    await defence.register_school(s, data)
+            v = await defence.register_school(s, good)
+            assert v.state == "Osun" and v.lga == "Ede North" and v.classes == 0
+            assert v.levels == ["ECCDE", "Primary"]  # every level of a Command Children School
+            with pytest.raises(NotFound, match="Army school not found"):
+                await defence.school(s, a.bodies["DCSS"])
+            with pytest.raises(ValidationFailed, match="plan must be one of"):
+                await defence.open_classes(s, v.institution_id, v.institution_id, "boarding_house")
+            with pytest.raises(NotFound, match="unit not found"):
+                await inst.register_under(s, {}, parent_scope_id=a.bodies["NAEC"])
+            with pytest.raises(NotFound, match="unit not found"):
+                school = await inst.get_institution(s, v.institution_id)
+                await inst.register_under(s, {}, parent_scope_id=school.scope_node_id)
+
+    async with sm() as s, s.begin():
+        with _as(a, a.bodies["NAEC"]):
+            centre = await defence.register_school(
+                s,
+                defence.SchoolIn(
+                    name="Army Education Centre Sobi",
+                    school_type="AEC",
+                    formation=None,
+                    lga="Ilorin East",
+                    state="FCT",
+                    address_line1="Sobi Barracks",
+                    town="Ilorin",
+                    barracks="  ",
+                ),
+            )
+            assert centre.state == "Federal Capital Territory" and centre.barracks is None
+            assert centre.levels == ["Adult and non-formal"]
+
+
+def test_school_types_states_and_the_class_plan():
+    assert state_name("Abuja") == "Federal Capital Territory"
+    assert state_name("Akwa-Ibom State") == "Akwa Ibom" and state_name("Wakanda") is None
+    assert SCHOOL_TYPES["CDSS"].body == "DCSS" and SCHOOL_TYPES["ACAD"].body == "MOD-ESD"
+    arms = {line.year_code: line.arms for line in NURSERY_AND_PRIMARY}
+    assert arms["CR"] == ("A",) and arms["P5"] == ("A", "B", "C") and "P6" not in arms
+    doc = json.loads(defence.ESTATE.read_text(encoding="utf-8"))
+    depot = next(x for x in doc["schools"] if x["name"] == DEPOT)
+    assert depot["postcode"] == "230211" and depot["address_line1"] == "Oke Baale Street"
+
+
+async def test_http(client, sm, world):
+    a = await _army(sm, world)
+    async with sm() as s, s.begin():
+        with _as(a, a.root):
+            u = await iam.create_user(
+                s, tenant_id=a.tenant.id, login="dcss@army.example", display_name="DCSS"
+            )
+            await iam.grant_role(s, user_id=u.id, role_code="STA", scope_node_id=a.root)
+            await iam.grant_role(s, user_id=u.id, role_code="HEAD", scope_node_id=a.bodies["DCSS"])
+
+    r = await client.post(
+        "/v1/auth/dev-login", json={"tenant_code": a.tenant.code, "login": "dcss@army.example"}
+    )
+    h = {"Authorization": f"Bearer {r.json()['access_token']}", "X-Scope-Node-Id": str(a.root)}
+    r = await client.get("/v1/defence/reference", headers=h)
+    assert r.status_code == 200, r.text
+    assert len(r.json()["school_types"]) == len(SCHOOL_TYPES)
+    assert len(r.json()["plans"]["nursery_and_primary"]) == 9
+    r = await client.get("/v1/defence/overview", headers=h)
+    assert r.json()["classes"] == 19, r.text
+    depot = next(x for x in r.json()["schools"] if x["name"] == DEPOT)
+    r = await client.get(f"/v1/defence/schools/{depot['institution_id']}", headers=h)
+    assert r.json()["state"] == "Osun"
+    dcss = {**h, "X-Scope-Node-Id": str(a.bodies["DCSS"])}
+    r = await client.post(
+        "/v1/defence/schools",
+        json={
+            "name": "Command Day Secondary School Ede",
+            "school_type": "CDSS",
+            "formation": "2 Division",
+            "lga": "Ede North",
+            "state": "Osun",
+            "address_line1": "Ede Barracks",
+            "town": "Ede",
+        },
+        headers=dcss,
+    )
+    assert r.status_code == 201 and r.json()["levels"] == ["JSS", "SSS"], r.text
+    async with sm() as s, s.begin():
+        with _as(a, a.bodies["DCSS"]):
+            sess = (await acad.sessions(s))[0]
+
+    r = await client.post(
+        f"/v1/defence/schools/{depot['institution_id']}/classes",
+        json={"session_id": str(sess.id)},
+        headers=dcss,
+    )
+    assert r.status_code == 200 and r.json()["opened"] == [], r.text
+    assert len(r.json()["already_open"]) == 19

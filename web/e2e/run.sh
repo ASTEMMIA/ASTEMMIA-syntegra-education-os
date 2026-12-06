@@ -32,3 +32,4 @@ BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/send-open node web/e2e/s
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/entrance node web/e2e/entrance.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/learner360 node web/e2e/learner360.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/certificates node web/e2e/certificates.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/army node web/e2e/army.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }

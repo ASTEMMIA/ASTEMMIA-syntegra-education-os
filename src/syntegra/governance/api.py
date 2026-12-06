@@ -734,7 +734,9 @@ async def apply_structure(
             "postcode_pattern": st.country.address.postcode_pattern,
             "postcode_example": st.country.address.postcode_example,
             "required": list(st.address_required),
-            "state": st.jurisdiction.name if st.jurisdiction else None,
+            "state": st.jurisdiction.name
+            if st.jurisdiction and st.jurisdiction.territorial
+            else None,
             "country": st.country.name,
         }
         root = tenant.root_scope_node_id

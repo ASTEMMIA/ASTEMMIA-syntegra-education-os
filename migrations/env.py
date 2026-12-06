@@ -17,6 +17,7 @@ import syntegra.billing.models
 import syntegra.certificates.models
 import syntegra.curriculum.models
 import syntegra.daybook.models
+import syntegra.defence.models
 import syntegra.entrance.models
 import syntegra.governance.models
 import syntegra.hr.models

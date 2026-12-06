@@ -1,8 +1,9 @@
 """Pure academic rules (CEDA §5 academic structure, ADR-029).
 
-* **Schools** run a session (e.g. 2026/2027) of three terms. Each level has years (Primary 1-6,
-  JSS 1-3, SSS 1-3) and each year has arms (Primary 4A, JSS 1 Gold), each a class with a class
-  teacher, a room and a capacity. Subjects come from the adopted national curriculum.
+* **Schools** run a session (e.g. 2026/2027) of three terms. Each level has years (Creche,
+  Nursery 1-2, Kindergarten 1, Primary 1-6, JSS 1-3, SSS 1-3) and each year has arms (Primary 4A,
+  JSS 1 Gold), each a class with a class teacher, a room and a capacity. Subjects come from the
+  adopted national curriculum.
 * **Tertiary institutions** run a session of two semesters. Students take courses (CSC 101, 3
   units) at a level (100L, ND 1, NCE 2); lecturers are assigned to each course offering.
 """
@@ -31,9 +32,10 @@ class Year:
 def _years() -> list[Year]:
     out: list[Year] = []
     out += [
+        Year("CR", "Creche", "eccde", 0, 1),
         Year("N1", "Nursery 1", "eccde", 1, 3),
         Year("N2", "Nursery 2", "eccde", 2, 4),
-        Year("KG", "Kindergarten", "eccde", 3, 5),
+        Year("KG", "Kindergarten 1", "eccde", 3, 5),
     ]
     out += [Year(f"P{i}", f"Primary {i}", "primary", i, 5 + i) for i in range(1, 7)]
     out += [Year(f"JSS{i}", f"JSS {i}", "jss", i, 11 + i) for i in range(1, 4)]
@@ -98,9 +100,10 @@ def check_session_name(name: str) -> tuple[int, int]:
 
 
 def class_name(y: Year, arm: str) -> str:
-    """Primary 4A, JSS 1 Gold: a single letter joins the year, a word follows a space."""
+    """Primary 4A, JSS 1 Gold, Creche A: a single letter joins a numbered year; otherwise the
+    arm follows a space."""
     arm = arm.strip()
-    return f"{y.name}{arm}" if len(arm) == 1 else f"{y.name} {arm}"
+    return f"{y.name}{arm}" if len(arm) == 1 and y.name[-1].isdigit() else f"{y.name} {arm}"
 
 
 def age_on(born: date, on: date) -> int:

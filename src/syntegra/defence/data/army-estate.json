@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "note": "The Nigerian Army's schools and institutions registered at set-up. The Depot Nigerian Army Nursery and Primary School is as the Army supplied it. Other addresses are by locality; the Directorate and the Corps confirm them, and a school's formation, before go-live.",
+  "session": "2026/2027",
+  "curriculum": "ng-army-command-schools",
+  "schools": [
+    {
+      "name": "Depot Nigerian Army Nursery and Primary School",
+      "school_type": "NAPS",
+      "body": "DCSS",
+      "formation": "2 Division",
+      "barracks": "Depot Nigerian Army, Osogbo",
+      "address_line1": "Oke Baale Street",
+      "town": "Osogbo",
+      "lga": "Osogbo",
+      "state": "Osun",
+      "postcode": "230211",
+      "levels": ["eccde", "primary"],
+      "plan": "nursery_and_primary"
+    },
+    {
+      "name": "Nigerian Army College of Education",
+      "school_type": "NACOE",
+      "body": "NAEC",
+      "barracks": "Sobi Barracks",
+      "address_line1": "Sobi Barracks",
+      "town": "Ilorin",
+      "lga": "Ilorin East",
+      "state": "Kwara",
+      "levels": ["nce", "degree"],
+      "boarding": "day_and_boarding"
+    },
+    {
+      "name": "Nigerian Army University Biu",
+      "school_type": "NAU",
+      "body": "NAEC",
+      "address_line1": "Biu-Maiduguri Road",
+      "town": "Biu",
+      "lga": "Biu",
+      "state": "Borno",
+      "levels": ["degree", "postgraduate"],
+      "boarding": "day_and_boarding"
+    },
+    {
+      "name": "Nigerian Defence Academy",
+      "school_type": "ACAD",
+      "body": "MOD-ESD",
+      "provider": "defence",
+      "address_line1": "Afaka",
+      "town": "Kaduna",
+      "lga": "Igabi",
+      "state": "Kaduna",
+      "levels": ["degree", "postgraduate"],
+      "boarding": "boarding",
+      "emphasis": "military"
+    },
+    {
+      "name": "Armed Forces Command and Staff College",
+      "school_type": "ACAD",
+      "body": "MOD-ESD",
+      "provider": "defence",
+      "address_line1": "Jaji Military Cantonment",
+      "town": "Jaji",
+      "lga": "Igabi",
+      "state": "Kaduna",
+      "levels": ["postgraduate"],
+      "boarding": "boarding",
+      "emphasis": "military"
+    },
+    {
+      "name": "National Defence College",
+      "school_type": "ACAD",
+      "body": "MOD-ESD",
+      "provider": "defence",
+      "address_line1": "Herbert Macaulay Way, Central Business District",
+      "town": "Abuja",
+      "lga": "Abuja Municipal",
+      "state": "Federal Capital Territory",
+      "levels": ["postgraduate"],
+      "emphasis": "military"
+    }
+  ]
+}

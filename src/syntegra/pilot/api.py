@@ -187,7 +187,7 @@ def single_sex(name: str) -> str | None:
 
 def _years(levels: set[str]) -> list[Year]:
     return sorted(
-        (y for y in YEARS.values() if y.level in levels),
+        (y for y in YEARS.values() if y.level in levels and y.code != "CR"),  # no creches
         key=lambda y: list(YEARS).index(y.code),
     )
 

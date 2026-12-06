@@ -265,6 +265,9 @@ form.row { border-top: 1px solid var(--line); padding-top: 12px; }
 .emblem { display: block; max-width: 100%; }
 .bar .emblem { background: #fff; border-radius: 6px; padding: 2px 4px; }
 .signin-emblem { justify-self: center; }
+.army-head { display: flex; align-items: center; gap: 1rem; }
+.army-head .page-head, .army-head > :last-child { flex: 1; }
+.army-emblem { flex: none; }
 
 /* Messages (ADR-030): a conversation list and one open conversation; one at a time on a phone. */
 :root { --bubble: var(--panel); --bubble-mine: #dcf3e8; --chat-bg: #e7ecea; }
