@@ -24,7 +24,11 @@ from syntegra.iam.oidc import OidcClient
 from syntegra.iam.sso import SsoConfig
 from syntegra.platform.blobstore import build_blob_store
 from syntegra.platform.captcha import build_captcha
-from syntegra.platform.crypto import build_field_crypto, build_protected_cipher
+from syntegra.platform.crypto import (
+    build_field_crypto,
+    build_protected_cipher,
+    build_safeguarding_cipher,
+)
 from syntegra.platform.db import make_engine, make_sessionmaker
 from syntegra.platform.email import build_sender
 from syntegra.platform.exam_exchange import build_exchange
@@ -61,6 +65,7 @@ from syntegra.web.routers import (
     portal,
     private_schools,
     records,
+    safeguarding,
     spa,
     staff,
 )
@@ -104,6 +109,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         kek_b64=(
             settings.message_protected_kek_b64.get_secret_value()
             if settings.message_protected_kek_b64
+            else None
+        ),
+    )
+    app.state.safeguarding_cipher = build_safeguarding_cipher(
+        env=settings.env,
+        kek_b64=(
+            settings.safeguarding_kek_b64.get_secret_value()
+            if settings.safeguarding_kek_b64
             else None
         ),
     )
@@ -154,6 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(infrastructure.router)
     app.include_router(infrastructure.telemetry)
     app.include_router(inspection.router)
+    app.include_router(safeguarding.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():

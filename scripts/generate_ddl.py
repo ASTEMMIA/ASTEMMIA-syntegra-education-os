@@ -29,7 +29,8 @@ import syntegra.learners.models
 import syntegra.mdm.models
 import syntegra.messaging.models
 import syntegra.notifications.models
-import syntegra.records.models  # noqa: F401
+import syntegra.records.models
+import syntegra.safeguarding.models  # noqa: F401
 from syntegra.platform.db import SCHEMAS, Base
 
 OUT = Path(__file__).resolve().parent.parent / "schema" / "ceda"

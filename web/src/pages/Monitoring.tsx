@@ -72,6 +72,17 @@ export interface Overview {
   schools: SchoolStat[];
   infrastructure: InfraSummary;
   inspection: InspectionSummary;
+  safeguarding: SafeguardingSummary;
+}
+
+/** Counts only: no child, reporter or content (ADR-041). */
+export interface SafeguardingSummary {
+  open_cases: number;
+  new_concerns: number;
+  concerns_30_days: number;
+  open_referrals: number;
+  handovers_waiting: number;
+  break_glass_to_review: number;
 }
 
 export interface InfraSummary {
@@ -323,6 +334,7 @@ export function MonitoringPage() {
       </section>
       <InfraSection x={d.infrastructure} learners={d.learners} />
       <InspectionSection x={d.inspection} />
+      <SafeguardingSection x={d.safeguarding} />
     </div>
   );
 }
@@ -379,6 +391,21 @@ function InspectionSection({ x }: { x: InspectionSummary }) {
         />
       </div>
       {grades.length ? <Bars data={grades} label="Institutions by latest overall grade" /> : <p className="small muted">No published reports yet.</p>}
+    </section>
+  );
+}
+
+function SafeguardingSection({ x }: { x: SafeguardingSummary }) {
+  return (
+    <section className="panel stack" aria-label="Safeguarding">
+      <h2>Safeguarding</h2>
+      <p className="small muted">Counts only. No child, reporter or detail is shown here.</p>
+      <div className="tiles">
+        <Tile label="Open cases" value={n(x.open_cases)} note={x.open_referrals ? `${n(x.open_referrals)} referrals waiting for an outcome` : undefined} />
+        <Tile label="Concerns, 30 days" value={n(x.concerns_30_days)} note={x.new_concerns ? `${n(x.new_concerns)} not yet triaged` : "All triaged"} />
+        <Tile label="Handovers waiting" value={n(x.handovers_waiting)} />
+        <Tile label="Break-glass to review" value={n(x.break_glass_to_review)} />
+      </div>
     </section>
   );
 }
