@@ -73,6 +73,7 @@ export interface Overview {
   infrastructure: InfraSummary;
   inspection: InspectionSummary;
   safeguarding: SafeguardingSummary;
+  behaviour: BehaviourSummary;
 }
 
 /** Counts only: no child, reporter or content (ADR-041). */
@@ -83,6 +84,20 @@ export interface SafeguardingSummary {
   open_referrals: number;
   handovers_waiting: number;
   break_glass_to_review: number;
+}
+
+/** Counts only (ADR-042). */
+export interface BehaviourSummary {
+  positive_points_30_days: number;
+  negative_points_30_days: number;
+  detentions_30_days: number;
+  suspensions_30_days: number;
+  checks_30_days: number;
+  checks_to_follow_up: number;
+  open_interventions: number;
+  reviews_overdue: number;
+  closed_90_days: number;
+  met_90_days: number;
 }
 
 export interface InfraSummary {
@@ -335,6 +350,7 @@ export function MonitoringPage() {
       <InfraSection x={d.infrastructure} learners={d.learners} />
       <InspectionSection x={d.inspection} />
       <SafeguardingSection x={d.safeguarding} />
+      <BehaviourSection x={d.behaviour} />
     </div>
   );
 }
@@ -405,6 +421,26 @@ function SafeguardingSection({ x }: { x: SafeguardingSummary }) {
         <Tile label="Concerns, 30 days" value={n(x.concerns_30_days)} note={x.new_concerns ? `${n(x.new_concerns)} not yet triaged` : "All triaged"} />
         <Tile label="Handovers waiting" value={n(x.handovers_waiting)} />
         <Tile label="Break-glass to review" value={n(x.break_glass_to_review)} />
+      </div>
+    </section>
+  );
+}
+
+function BehaviourSection({ x }: { x: BehaviourSummary }) {
+  return (
+    <section className="panel stack" aria-label="Behaviour and wellbeing">
+      <h2>Behaviour and wellbeing</h2>
+      <p className="small muted">Counts only, last 30 days unless said.</p>
+      <div className="tiles">
+        <Tile label="Reward points" value={n(x.positive_points_30_days)} note={`${n(x.negative_points_30_days)} points against`} />
+        <Tile label="Detentions" value={n(x.detentions_30_days)} note={x.suspensions_30_days ? `${n(x.suspensions_30_days)} suspension${x.suspensions_30_days === 1 ? "" : "s"}` : "No suspensions"} />
+        <Tile label="Wellbeing checks" value={n(x.checks_30_days)} note={x.checks_to_follow_up ? `${n(x.checks_to_follow_up)} to follow up` : "All followed up"} />
+        <Tile label="Open interventions" value={n(x.open_interventions)} note={x.reviews_overdue ? `${n(x.reviews_overdue)} reviews overdue` : "Reviews up to date"} />
+        <Tile
+          label="Closed, 90 days"
+          value={n(x.closed_90_days)}
+          note={x.closed_90_days ? `${Math.round((100 * x.met_90_days) / x.closed_90_days)}% met their aim` : undefined}
+        />
       </div>
     </section>
   );

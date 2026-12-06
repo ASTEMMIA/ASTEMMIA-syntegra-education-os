@@ -68,6 +68,7 @@ from syntegra.web.routers import (
     safeguarding,
     spa,
     staff,
+    wellbeing,
 )
 
 
@@ -168,6 +169,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(infrastructure.telemetry)
     app.include_router(inspection.router)
     app.include_router(safeguarding.router)
+    app.include_router(wellbeing.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():

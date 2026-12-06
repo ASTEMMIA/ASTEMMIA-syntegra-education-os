@@ -252,7 +252,7 @@ export function ReportConcernPage() {
   );
 }
 
-function ClassPupilPicker({ onPick }: { onPick: (p: { id: string; name: string; class_id: string | null }) => void }) {
+export function ClassPupilPicker({ onPick }: { onPick: (p: { id: string; name: string; class_id: string | null }) => void }) {
   const mine = useLoad(() => api<Items<ClassRef>>("/v1/my/classes"), []);
   const [classId, setClassId] = useState("");
   const list = useLoad(() => (classId ? api<Items<ClassMember>>(`/v1/classes/${classId}/learners`) : Promise.resolve(null)), [classId]);
@@ -294,7 +294,7 @@ function ClassPupilPicker({ onPick }: { onPick: (p: { id: string; name: string; 
   );
 }
 
-function SearchPupilPicker({ onPick }: { onPick: (p: { id: string; name: string; class_id: string | null }) => void }) {
+export function SearchPupilPicker({ onPick }: { onPick: (p: { id: string; name: string; class_id: string | null }) => void }) {
   const s = useSession();
   const [q, setQ] = useState("");
   const asked = q.trim();

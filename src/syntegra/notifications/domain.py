@@ -21,6 +21,7 @@ CATEGORIES: dict[str, frozenset[str]] = {
     "fees": frozenset({IN_APP, EMAIL}),
     "attendance": frozenset({IN_APP, PUSH, SMS}),
     "results": frozenset({IN_APP, PUSH, EMAIL}),
+    "behaviour": frozenset({IN_APP, PUSH}),  # rewards, sanctions, wellbeing (ADR-042)
     "system": frozenset({IN_APP, EMAIL}),
 }
 # Nobody can turn these off: an emergency reaches everyone by every channel they have.

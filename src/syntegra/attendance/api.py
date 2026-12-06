@@ -478,6 +478,26 @@ async def learner_summary(
     return s
 
 
+async def learner_rate(
+    session: AsyncSession, learner_id: uuid.UUID, since: date, until: date
+) -> float | None:
+    """The share of registers a learner was present or late at, between two days (ADR-042)."""
+    s = Summary()
+    for status, n in await session.execute(
+        select(LearnerMark.status, func.count(LearnerMark.id))
+        .join(Register, Register.id == LearnerMark.register_id)
+        .where(
+            LearnerMark.learner_id == learner_id,
+            Register.on_date >= since,
+            Register.on_date <= until,
+        )
+        .group_by(LearnerMark.status)
+        .execution_options(**BYPASS)
+    ):
+        s.add(status, n)
+    return s.rate
+
+
 @dataclass(frozen=True, slots=True)
 class LearnerLine:
     learner_id: uuid.UUID

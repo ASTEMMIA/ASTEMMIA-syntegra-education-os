@@ -15,7 +15,7 @@ CREATE TABLE msg.notification (
 	created_at DATETIME(6) NOT NULL, 
 	read_at DATETIME(6), 
 	CONSTRAINT pk_notification PRIMARY KEY (id), 
-	CONSTRAINT ck_notification_category CHECK (category IN ('message','announcement','emergency','fees','attendance','results','system')), 
+	CONSTRAINT ck_notification_category CHECK (category IN ('message','announcement','emergency','fees','attendance','results','behaviour','system')), 
 	CONSTRAINT fk_notification_user_id_app_user FOREIGN KEY(user_id) REFERENCES iam.app_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

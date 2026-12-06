@@ -17,7 +17,9 @@ from syntegra.core.ids import uuid7
 from syntegra.platform.db import Base
 
 S = "msg"
-_CATEGORIES = "'message','announcement','emergency','fees','attendance','results','system'"
+_CATEGORIES = (
+    "'message','announcement','emergency','fees','attendance','results','behaviour','system'"
+)
 
 
 class NotificationPreference(Base):

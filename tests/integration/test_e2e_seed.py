@@ -43,6 +43,8 @@ async def test_seed_for_browser_run(sm, world, engine):
         await _user(s, a, "archives@abia.example", "ARCH", root)
         # The school's designated safeguarding lead (ADR-041).
         await _user(s, a, "dsl@central.example", "DSL", a.school)
+        # Pastoral lead: wellbeing follow-up and interventions (ADR-042).
+        await _user(s, a, "pastoral@central.example", "PAST", a.school)
     async with sm() as s, s.begin(), as_(a, a.rec, a.school):
         series = {x.code: x for x in await rec.adopt_plan(s, a.aba.id)}
         pupil = await _person(s, "Chidi", "Eze", born=date(2016, 5, 1), sex="M")
@@ -206,6 +208,18 @@ async def test_seed_for_browser_run(sm, world, engine):
         await lrn.register_subjects(
             s, nneka.id, [offered[c] for c in ("BIO", "CHE", "PHY", "AGR", "DPR")]
         )
+        # Behaviour and wellbeing (ADR-042): Ifeoma in JSS 1 checks in from her own account; the
+        # secondary school's pastoral lead follows it up.
+        ifeoma = await lrn.register_direct(
+            s,
+            crypto,
+            a.sec.id,
+            pupil("Ifeoma", "Obi", day(2013, 3, 3), sex="F", guardian_phone="08035550002"),
+            lrn.EnrolIn(a.s1.id, "JSS1", starts_on=day(2026, 9, 14)),
+        )
+        await lrn.give_student_account(s, ifeoma.learner_id, "ifeoma@example.org", sign_in_url="x")
+    async with sm() as s, s.begin(), as_(a, scope=a.tenant.root_scope_node_id):
+        await _user(s, a, "pastoral@secondary.example", "PAST", a.sec.scope_node_id)
     # Infrastructure and inspections (ADR-040): the State's infrastructure officer, an inspector,
     # and broadband and solar at the central school with three hours of telemetry.
     from datetime import timedelta

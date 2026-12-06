@@ -42,6 +42,7 @@ export const CATEGORY: Record<string, string> = {
   fees: "Fees and payments",
   attendance: "Attendance",
   results: "Results",
+  behaviour: "Behaviour and wellbeing",
   system: "Account and system",
 };
 

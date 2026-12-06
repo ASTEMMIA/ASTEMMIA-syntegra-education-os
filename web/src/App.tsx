@@ -27,6 +27,7 @@ import { DevPayPage, FeesPage } from "./pages/Fees";
 import { CurriculumOversightPage, LessonPlansPage, SchemesPage } from "./pages/Curriculum";
 import { DaybookPage } from "./pages/Daybook";
 import { ReportConcernPage, SafeguardingCasePage, SafeguardingPage } from "./pages/Safeguarding";
+import { BehaviourLearnerPage, BehaviourPage, InterventionPage, MyBehaviourPage, WellbeingPage } from "./pages/Behaviour";
 import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
@@ -51,6 +52,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/daybook", label: "Daybook", show: s.can("daybook:use") },
     { to: "/safeguarding", label: "Safeguarding", show: s.can("safeguarding_case:manage", "safeguarding_case:view") },
     { to: "/report-concern", label: "Report a concern", show: s.can("safeguarding_concern:record") && !s.can("safeguarding_case:manage") },
+    { to: "/behaviour", label: "Behaviour", show: s.can("behaviour:record") },
+    { to: "/wellbeing", label: "Wellbeing", show: s.can("wellbeing:follow_up", "intervention:manage") },
     { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend") },
     { to: "/lessons", label: "Lesson register", show: teacher && s.can("attendance:mark") },
     { to: "/absence-requests", label: "Absence requests", show: s.can("attendance:mark", "attendance:amend") },
@@ -97,6 +100,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {parentOnly && student && <NavLink to="/learning">My learning</NavLink>}
             {parentOnly && parent && <NavLink to="/children">My children</NavLink>}
             {parentOnly && parent && <NavLink to="/fees">Fees</NavLink>}
+            {parentOnly && <NavLink to="/my-behaviour">{student ? "Behaviour and check-in" : "Behaviour"}</NavLink>}
             <NavLink to="/messages">
               Messages
               {unread > 0 && (
@@ -231,6 +235,11 @@ export function App() {
         <Route path="/safeguarding" element={<SafeguardingPage />} />
         <Route path="/safeguarding/cases/:id" element={<SafeguardingCasePage />} />
         <Route path="/report-concern" element={<ReportConcernPage />} />
+        <Route path="/behaviour" element={<BehaviourPage />} />
+        <Route path="/behaviour/learners/:id" element={<BehaviourLearnerPage />} />
+        <Route path="/wellbeing" element={<WellbeingPage />} />
+        <Route path="/interventions/:id" element={<InterventionPage />} />
+        <Route path="/my-behaviour" element={<MyBehaviourPage />} />
         <Route path="/curriculum-oversight" element={<CurriculumOversightPage />} />
         <Route path="/schemes" element={<SchemesPage />} />
         <Route path="/report-cards/:id" element={<ReportCardPage />} />

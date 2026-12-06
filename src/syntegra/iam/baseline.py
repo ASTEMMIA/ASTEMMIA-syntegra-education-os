@@ -191,6 +191,24 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "Safeguarding — triage concerns and run cases (DSL)",
             T.SPECIAL,
         ),
+        # Behaviour, wellbeing and interventions (well, CEDA §8.6, ADR-042)
+        PermissionDef(
+            "behaviour:record",
+            "Behaviour — record events, warnings and detentions",
+            T.CONFIDENTIAL,
+        ),
+        PermissionDef(
+            "behaviour:exclude", "Behaviour — internal exclusion and suspension", T.CONFIDENTIAL
+        ),
+        PermissionDef(
+            "wellbeing:record", "Wellbeing — record a check on a learner", T.CONFIDENTIAL
+        ),
+        PermissionDef(
+            "wellbeing:follow_up", "Wellbeing — see and follow up flagged checks", T.RESTRICTED
+        ),
+        PermissionDef(
+            "intervention:manage", "Interventions — plan, review and close", T.RESTRICTED
+        ),
         # Inspections (gov, CEDA §29.2, ADR-040)
         PermissionDef("inspection:configure", "Inspection — publish frameworks", T.INTERNAL),
         PermissionDef("inspection:conduct", "Inspection — plan, run and publish", T.CONFIDENTIAL),
@@ -445,6 +463,15 @@ def _parse() -> dict[str, dict[str, Cell]]:
         roles[role]["daybook:supervise"] = Cell.YES
     # Safeguarding (ADR-041): the designated safeguarding leads run the school's cases.
     roles["DSL"]["safeguarding_case:manage"] = Cell.YES
+    # Behaviour, wellbeing and interventions (ADR-042): people decide; the head excludes.
+    for role in ("TCH", "PAST", "DSL", "SENCO", "IADM", "HEAD"):
+        roles[role]["behaviour:record"] = Cell.YES
+        roles[role]["wellbeing:record"] = Cell.YES
+    roles["HEAD"]["behaviour:exclude"] = Cell.YES
+    for role in ("PAST", "DSL", "SENCO", "HEAD"):
+        roles[role]["wellbeing:follow_up"] = Cell.YES
+    for role in ("PAST", "DSL", "SENCO", "IADM", "HEAD"):
+        roles[role]["intervention:manage"] = Cell.YES
     # Infrastructure and inspections (ADR-040).
     for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
         roles[role]["infrastructure:view"] = Cell.YES
