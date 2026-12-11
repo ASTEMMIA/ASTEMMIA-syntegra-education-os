@@ -1,6 +1,29 @@
 -- Generated from the Python domain model by scripts/generate_ddl.py. Do not edit.
 CREATE DATABASE IF NOT EXISTS org;
 
+CREATE TABLE org.army_event (
+	entity VARCHAR(10) NOT NULL, 
+	entity_id BINARY(16) NOT NULL, 
+	action VARCHAR(24) NOT NULL, 
+	at DATETIME(6) NOT NULL, 
+	`by` BINARY(16), 
+	note VARCHAR(500), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_army_event PRIMARY KEY (id), 
+	CONSTRAINT ck_army_event_entity CHECK (entity IN ('person', 'ward', 'rule', 'concession', 'posting', 'sitting', 'intake'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_army_event_tenant_id_entity_entity_id ON org.army_event (tenant_id, entity, entity_id);
+
 CREATE TABLE org.education_body (
 	id BINARY(16) NOT NULL, 
 	code VARCHAR(24) NOT NULL, 
@@ -16,6 +39,33 @@ CREATE TABLE org.education_body (
 	CONSTRAINT pk_education_body PRIMARY KEY (id), 
 	CONSTRAINT ck_education_body_scope CHECK (scope IN ('international','regional','national','state')), 
 	CONSTRAINT uq_education_body_code UNIQUE (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE org.naec_course (
+	code VARCHAR(20) NOT NULL, 
+	title VARCHAR(160) NOT NULL, 
+	category VARCHAR(12) NOT NULL, 
+	course_for VARCHAR(8) NOT NULL, 
+	weeks INTEGER NOT NULL, 
+	pass_mark INTEGER NOT NULL, 
+	verification VARCHAR(12) NOT NULL, 
+	note VARCHAR(500), 
+	active BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_naec_course PRIMARY KEY (id), 
+	CONSTRAINT uq_naec_course_tenant_id_code UNIQUE (tenant_id, code), 
+	CONSTRAINT ck_naec_course_course_for CHECK (course_for IN ('officers', 'soldiers', 'all')), 
+	CONSTRAINT ck_naec_course_pass_mark CHECK (pass_mark BETWEEN 0 AND 100), 
+	CONSTRAINT ck_naec_course_verification CHECK (verification IN ('confirmed', 'to_confirm'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE org.institution (
@@ -66,6 +116,36 @@ CREATE INDEX ix_institution_tenant_id_location_key ON org.institution (tenant_id
 CREATE INDEX ix_institution_tenant_id_parent_scope_id ON org.institution (tenant_id, parent_scope_id);
 
 CREATE INDEX ix_institution_tenant_id_postcode ON org.institution (tenant_id, postcode);
+
+CREATE TABLE org.service_person (
+	army_number VARCHAR(20) NOT NULL, 
+	rank_code VARCHAR(12) NOT NULL, 
+	rank_group VARCHAR(8) NOT NULL, 
+	name VARCHAR(160) NOT NULL, 
+	unit VARCHAR(120) NOT NULL, 
+	formation VARCHAR(80) NOT NULL, 
+	service_status VARCHAR(10) NOT NULL, 
+	killed_in_service BOOL NOT NULL, 
+	person_id BINARY(16), 
+	demo BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_service_person PRIMARY KEY (id), 
+	CONSTRAINT uq_service_person_tenant_id_army_number UNIQUE (tenant_id, army_number), 
+	CONSTRAINT ck_service_person_service_status CHECK (service_status IN ('serving', 'retired', 'deceased', 'discharged')), 
+	CONSTRAINT ck_service_person_rank_group CHECK (rank_group IN ('officers', 'soldiers')), 
+	CONSTRAINT fk_service_person_person_id_person FOREIGN KEY(person_id) REFERENCES mdm.person (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_service_person_tenant_id_person_id ON org.service_person (tenant_id, person_id);
 
 CREATE TABLE org.institution_body_link (
 	institution_id BINARY(16) NOT NULL, 
@@ -152,6 +232,89 @@ CREATE TABLE org.military_school (
 	CONSTRAINT fk_military_school_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE org.nacoe_programme (
+	institution_id BINARY(16) NOT NULL, 
+	code VARCHAR(20) NOT NULL, 
+	name VARCHAR(160) NOT NULL, 
+	award VARCHAR(20) NOT NULL, 
+	level VARCHAR(6) NOT NULL, 
+	years INTEGER NOT NULL, 
+	affiliate VARCHAR(160), 
+	verification VARCHAR(12) NOT NULL, 
+	active BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_nacoe_programme PRIMARY KEY (id), 
+	CONSTRAINT uq_nacoe_programme_tenant_id_institution_id_code UNIQUE (tenant_id, institution_id, code), 
+	CONSTRAINT ck_nacoe_programme_level CHECK (level IN ('nce', 'degree')), 
+	CONSTRAINT ck_nacoe_programme_verification CHECK (verification IN ('confirmed', 'to_confirm')), 
+	CONSTRAINT fk_nacoe_programme_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE org.naec_sitting (
+	course_id BINARY(16) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	name VARCHAR(40) NOT NULL, 
+	starts_on DATE NOT NULL, 
+	ends_on DATE NOT NULL, 
+	capacity INTEGER NOT NULL, 
+	status VARCHAR(6) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_naec_sitting PRIMARY KEY (id), 
+	CONSTRAINT uq_naec_sitting_tenant_id_course_id_name UNIQUE (tenant_id, course_id, name), 
+	CONSTRAINT ck_naec_sitting_status CHECK (status IN ('open', 'closed')), 
+	CONSTRAINT fk_naec_sitting_course_id_naec_course FOREIGN KEY(course_id) REFERENCES org.naec_course (id), 
+	CONSTRAINT fk_naec_sitting_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_naec_sitting_tenant_id_institution_id ON org.naec_sitting (tenant_id, institution_id);
+
+CREATE TABLE org.posting_order (
+	sponsor_id BINARY(16) NOT NULL, 
+	order_ref VARCHAR(60) NOT NULL, 
+	from_formation VARCHAR(80) NOT NULL, 
+	from_unit VARCHAR(120) NOT NULL, 
+	to_formation VARCHAR(80) NOT NULL, 
+	to_unit VARCHAR(120) NOT NULL, 
+	to_state VARCHAR(30), 
+	effective_on DATE NOT NULL, 
+	reason VARCHAR(255) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_posting_order PRIMARY KEY (id), 
+	CONSTRAINT uq_posting_order_tenant_id_order_ref_sponsor_id UNIQUE (tenant_id, order_ref, sponsor_id), 
+	CONSTRAINT ck_posting_order_status CHECK (status IN ('recorded', 'actioned', 'cancelled')), 
+	CONSTRAINT fk_posting_order_sponsor_id_service_person FOREIGN KEY(sponsor_id) REFERENCES org.service_person (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_posting_order_tenant_id_sponsor_id ON org.posting_order (tenant_id, sponsor_id);
+
 CREATE TABLE org.registration_application (
 	reference VARCHAR(20) NOT NULL, 
 	status VARCHAR(16) NOT NULL, 
@@ -190,3 +353,55 @@ CREATE TABLE org.registration_application (
 CREATE INDEX ix_registration_application_tenant_id_location_key_name_key ON org.registration_application (tenant_id, location_key, name_key);
 
 CREATE INDEX ix_registration_application_tenant_id_status ON org.registration_application (tenant_id, status);
+
+CREATE TABLE org.nacoe_intake (
+	programme_id BINARY(16) NOT NULL, 
+	session_id BINARY(16) NOT NULL, 
+	quota INTEGER NOT NULL, 
+	status VARCHAR(6) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_nacoe_intake PRIMARY KEY (id), 
+	CONSTRAINT uq_nacoe_intake_tenant_id_programme_id_session_id UNIQUE (tenant_id, programme_id, session_id), 
+	CONSTRAINT ck_nacoe_intake_status CHECK (status IN ('open', 'closed')), 
+	CONSTRAINT fk_nacoe_intake_programme_id_nacoe_programme FOREIGN KEY(programme_id) REFERENCES org.nacoe_programme (id), 
+	CONSTRAINT fk_nacoe_intake_session_id_academic_period FOREIGN KEY(session_id) REFERENCES acad.academic_period (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_nacoe_intake_tenant_id_session_id ON org.nacoe_intake (tenant_id, session_id);
+
+CREATE TABLE org.naec_enrolment (
+	sitting_id BINARY(16) NOT NULL, 
+	person_id BINARY(16) NOT NULL, 
+	result VARCHAR(9) NOT NULL, 
+	score INTEGER, 
+	remarks VARCHAR(255), 
+	recorded_by BINARY(16), 
+	recorded_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_naec_enrolment PRIMARY KEY (id), 
+	CONSTRAINT uq_naec_enrolment_tenant_id_sitting_id_person_id UNIQUE (tenant_id, sitting_id, person_id), 
+	CONSTRAINT ck_naec_enrolment_result CHECK (result IN ('enrolled', 'passed', 'failed', 'withdrawn')), 
+	CONSTRAINT ck_naec_enrolment_score CHECK (score IS NULL OR score BETWEEN 0 AND 100), 
+	CONSTRAINT fk_naec_enrolment_sitting_id_naec_sitting FOREIGN KEY(sitting_id) REFERENCES org.naec_sitting (id), 
+	CONSTRAINT fk_naec_enrolment_person_id_service_person FOREIGN KEY(person_id) REFERENCES org.service_person (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_naec_enrolment_tenant_id_person_id ON org.naec_enrolment (tenant_id, person_id);

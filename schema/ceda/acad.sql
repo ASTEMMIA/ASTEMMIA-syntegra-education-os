@@ -342,6 +342,37 @@ CREATE TABLE acad.appraisal (
 
 CREATE INDEX ix_appraisal_tenant_id_staff_id ON acad.appraisal (tenant_id, staff_id);
 
+CREATE TABLE acad.army_ward (
+	learner_id BINARY(16) NOT NULL, 
+	sponsor_id BINARY(16) NOT NULL, 
+	relationship VARCHAR(10) NOT NULL, 
+	status VARCHAR(8) NOT NULL, 
+	recorded_by BINARY(16), 
+	verified_by BINARY(16), 
+	verified_at DATETIME(6), 
+	note VARCHAR(500), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_army_ward PRIMARY KEY (id), 
+	CONSTRAINT uq_army_ward_tenant_id_learner_id_sponsor_id UNIQUE (tenant_id, learner_id, sponsor_id), 
+	CONSTRAINT ck_army_ward_relationship CHECK (relationship IN ('child', 'ward', 'dependant')), 
+	CONSTRAINT ck_army_ward_status CHECK (status IN ('pending', 'verified', 'rejected', 'ended')), 
+	CONSTRAINT fk_army_ward_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id), 
+	CONSTRAINT fk_army_ward_sponsor_id_service_person FOREIGN KEY(sponsor_id) REFERENCES org.service_person (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_army_ward_tenant_id_learner_id ON acad.army_ward (tenant_id, learner_id);
+
+CREATE INDEX ix_army_ward_tenant_id_sponsor_id ON acad.army_ward (tenant_id, sponsor_id);
+
 CREATE TABLE acad.award_round (
 	qualification_id BINARY(16) NOT NULL, 
 	institution_id BINARY(16) NOT NULL, 
@@ -1192,6 +1223,39 @@ CREATE INDEX ix_learner_transfer_tenant_id_learner_id ON acad.learner_transfer (
 
 CREATE INDEX ix_learner_transfer_tenant_id_to_institution_id_status ON acad.learner_transfer (tenant_id, to_institution_id, status);
 
+CREATE TABLE acad.nacoe_student (
+	intake_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	enrolment_id BINARY(16) NOT NULL, 
+	matric_number VARCHAR(48) NOT NULL, 
+	status VARCHAR(9) NOT NULL, 
+	service_person_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_nacoe_student PRIMARY KEY (id), 
+	CONSTRAINT uq_nacoe_student_tenant_id_matric_number UNIQUE (tenant_id, matric_number), 
+	CONSTRAINT uq_nacoe_student_tenant_id_enrolment_id UNIQUE (tenant_id, enrolment_id), 
+	CONSTRAINT ck_nacoe_student_status CHECK (status IN ('admitted', 'withdrawn', 'graduated')), 
+	CONSTRAINT fk_nacoe_student_intake_id_nacoe_intake FOREIGN KEY(intake_id) REFERENCES org.nacoe_intake (id), 
+	CONSTRAINT fk_nacoe_student_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id), 
+	CONSTRAINT fk_nacoe_student_enrolment_id_enrolment FOREIGN KEY(enrolment_id) REFERENCES acad.enrolment (id), 
+	CONSTRAINT fk_nacoe_student_service_person_id_service_person FOREIGN KEY(service_person_id) REFERENCES org.service_person (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_nacoe_student_tenant_id_intake_id ON acad.nacoe_student (tenant_id, intake_id);
+
+CREATE INDEX ix_nacoe_student_tenant_id_learner_id ON acad.nacoe_student (tenant_id, learner_id);
+
+CREATE INDEX ix_nacoe_student_tenant_id_service_person_id ON acad.nacoe_student (tenant_id, service_person_id);
+
 CREATE TABLE acad.offering (
 	institution_id BINARY(16) NOT NULL, 
 	period_id BINARY(16) NOT NULL, 
@@ -1395,6 +1459,35 @@ CREATE TABLE acad.lesson_plan (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_lesson_plan_tenant_id_institution_id_status ON acad.lesson_plan (tenant_id, institution_id, status);
+
+CREATE TABLE acad.posting_transfer (
+	posting_id BINARY(16) NOT NULL, 
+	ward_id BINARY(16) NOT NULL, 
+	transfer_id BINARY(16) NOT NULL, 
+	to_institution_id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_posting_transfer PRIMARY KEY (id), 
+	CONSTRAINT uq_posting_transfer_tenant_id_transfer_id UNIQUE (tenant_id, transfer_id), 
+	CONSTRAINT fk_posting_transfer_posting_id_posting_order FOREIGN KEY(posting_id) REFERENCES org.posting_order (id), 
+	CONSTRAINT fk_posting_transfer_ward_id_army_ward FOREIGN KEY(ward_id) REFERENCES acad.army_ward (id), 
+	CONSTRAINT fk_posting_transfer_transfer_id_learner_transfer FOREIGN KEY(transfer_id) REFERENCES acad.learner_transfer (id), 
+	CONSTRAINT fk_posting_transfer_to_institution_id_institution FOREIGN KEY(to_institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_posting_transfer_tenant_id_posting_id ON acad.posting_transfer (tenant_id, posting_id);
+
+CREATE INDEX ix_posting_transfer_tenant_id_to_institution_id ON acad.posting_transfer (tenant_id, to_institution_id);
+
+CREATE INDEX ix_posting_transfer_tenant_id_ward_id ON acad.posting_transfer (tenant_id, ward_id);
 
 CREATE TABLE acad.result_sheet (
 	institution_id BINARY(16) NOT NULL, 

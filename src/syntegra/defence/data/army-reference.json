@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "note": "Reference data for the Army's own people (ADR-051). Every entry marked to_confirm is to be checked with the Nigerian Army Education Corps before go-live; the platform reads this file, so a correction is a change here, not in code.",
+  "ranks": {
+    "verification": "to_confirm",
+    "note": "Nigerian Army ranks, junior first. Names and abbreviations to confirm with the Army; Army number formats are not checked beyond their characters until the Army supplies them.",
+    "officers": [
+      {"code": "2LT", "name": "Second Lieutenant"},
+      {"code": "LT", "name": "Lieutenant"},
+      {"code": "CAPT", "name": "Captain"},
+      {"code": "MAJ", "name": "Major"},
+      {"code": "LTCOL", "name": "Lieutenant Colonel"},
+      {"code": "COL", "name": "Colonel"},
+      {"code": "BRIGGEN", "name": "Brigadier General"},
+      {"code": "MAJGEN", "name": "Major General"},
+      {"code": "LTGEN", "name": "Lieutenant General"},
+      {"code": "GEN", "name": "General"}
+    ],
+    "soldiers": [
+      {"code": "PTE", "name": "Private"},
+      {"code": "LCPL", "name": "Lance Corporal"},
+      {"code": "CPL", "name": "Corporal"},
+      {"code": "SGT", "name": "Sergeant"},
+      {"code": "SSGT", "name": "Staff Sergeant"},
+      {"code": "WO", "name": "Warrant Officer"},
+      {"code": "MWO", "name": "Master Warrant Officer"},
+      {"code": "AWO", "name": "Army Warrant Officer"}
+    ]
+  },
+  "naec_courses": [
+    {"code": "AE-YOC", "title": "Army Education Young Officers' Course", "category": "corps", "for": "officers", "weeks": 12, "pass_mark": 50, "verification": "to_confirm", "note": "Name, code and length to confirm with the Corps."},
+    {"code": "AE-ADV", "title": "Education Officers' Advanced Course", "category": "corps", "for": "officers", "weeks": 10, "pass_mark": 50, "verification": "to_confirm", "note": "Name, code and length to confirm with the Corps."},
+    {"code": "AE-INST", "title": "Army Education Instructors' Course", "category": "instructor", "for": "soldiers", "weeks": 12, "pass_mark": 50, "verification": "to_confirm", "note": "Name, code and length to confirm with the Corps."},
+    {"code": "SLC", "title": "Soldiers' Literacy Course (basic and post-literacy)", "category": "literacy", "for": "soldiers", "weeks": 24, "pass_mark": 40, "verification": "to_confirm", "note": "Run at Army Education Centres; levels and length to confirm."},
+    {"code": "PEC", "title": "Promotion Education Course", "category": "promotion", "for": "soldiers", "weeks": 8, "pass_mark": 50, "verification": "to_confirm", "note": "Education for promotion examinations; name and length to confirm."},
+    {"code": "FLC", "title": "French Language Course", "category": "language", "for": "all", "weeks": 16, "pass_mark": 50, "verification": "to_confirm", "note": "Name, code and length to confirm with the Corps."},
+    {"code": "CAC", "title": "Computer Appreciation Course", "category": "ict", "for": "all", "weeks": 6, "pass_mark": 50, "verification": "to_confirm", "note": "Name, code and length to confirm with the Corps."}
+  ],
+  "course_categories": ["corps", "instructor", "literacy", "promotion", "language", "ict", "other"],
+  "nacoe": {
+    "institution": "Nigerian Army College of Education",
+    "affiliate": "Tai Solarin University of Education",
+    "programmes": [
+      {"code": "NCE-ENG-SOS", "name": "NCE English / Social Studies", "award": "NCE", "level": "nce", "years": 3, "verification": "to_confirm"},
+      {"code": "NCE-MTH-PHY", "name": "NCE Mathematics / Physics", "award": "NCE", "level": "nce", "years": 3, "verification": "to_confirm"},
+      {"code": "NCE-BIO-CHE", "name": "NCE Biology / Chemistry", "award": "NCE", "level": "nce", "years": 3, "verification": "to_confirm"},
+      {"code": "NCE-CSC-MTH", "name": "NCE Computer Science / Mathematics", "award": "NCE", "level": "nce", "years": 3, "verification": "to_confirm"},
+      {"code": "NCE-PHE", "name": "NCE Physical and Health Education", "award": "NCE", "level": "nce", "years": 3, "verification": "to_confirm"},
+      {"code": "NCE-ECCE", "name": "NCE Early Childhood Care Education", "award": "NCE", "level": "nce", "years": 3, "verification": "to_confirm"},
+      {"code": "BED-ENG", "name": "B.A. (Ed.) English", "award": "B.A. (Ed.)", "level": "degree", "years": 4, "affiliate": true, "verification": "to_confirm"},
+      {"code": "BSCED-MTH", "name": "B.Sc. (Ed.) Mathematics", "award": "B.Sc. (Ed.)", "level": "degree", "years": 4, "affiliate": true, "verification": "to_confirm"},
+      {"code": "BED-ECE", "name": "B.Ed. Early Childhood Education", "award": "B.Ed.", "level": "degree", "years": 4, "affiliate": true, "verification": "to_confirm"}
+    ],
+    "note": "Programme names and codes are to confirm with the College; the affiliation for degrees is as recorded on the estate (ADR-049)."
+  }
+}

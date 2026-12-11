@@ -37,6 +37,8 @@ ROLES: dict[str, str] = {
     "CAPT": "Capture operator (in-house or contractor)",
     # SEND (ADR-044): decides statutory assessments and issues statutory plans for the State.
     "SSEN": "State SEND officer",
+    # Army education (ADR-051): verifies wards of serving personnel, runs the Corps' courses.
+    "AEO": "Army Education Corps officer",
 }
 
 MATRIX_COLUMNS = (
@@ -257,6 +259,36 @@ PERMISSIONS: dict[str, PermissionDef] = {
         ),
         PermissionDef(
             "teaching:assign", "Teaching — assign subject teachers and lecturers", T.INTERNAL
+        ),
+        # Army education for the Army's own people (ADR-051)
+        PermissionDef(
+            "army_ward:view", "Army wards — sponsors, service details, concessions", T.CONFIDENTIAL
+        ),
+        PermissionDef(
+            "army_ward:record", "Army wards — record personnel and their wards", T.CONFIDENTIAL
+        ),
+        PermissionDef(
+            "army_ward:verify", "Army wards — verify (Education Corps officer)", T.CONFIDENTIAL
+        ),
+        PermissionDef(
+            "army_concession:set", "Army fee concessions — set rules and propose", T.CONFIDENTIAL
+        ),
+        PermissionDef(
+            "army_concession:approve", "Army fee concessions — approve (four-eyes)", T.CONFIDENTIAL
+        ),
+        PermissionDef(
+            "army_posting:manage",
+            "Army postings — record orders and start ward transfers",
+            T.CONFIDENTIAL,
+        ),
+        PermissionDef("naec_course:view", "NAEC courses — catalogue and records", T.INTERNAL),
+        PermissionDef(
+            "naec_course:manage",
+            "NAEC courses — catalogue, sittings, enrolment and results",
+            T.CONFIDENTIAL,
+        ),
+        PermissionDef(
+            "nacoe:manage", "NACOE — programmes, intakes and student records", T.CONFIDENTIAL
         ),
     ]
 }
@@ -531,6 +563,25 @@ def _parse() -> dict[str, dict[str, Cell]]:
     roles["INSP"]["inspection:conduct"] = Cell.YES
     for role in ("HEAD", "IADM"):
         roles[role]["inspection:respond"] = Cell.YES
+    # Army education (ADR-051): the school's registrar and head and the Army authorities see
+    # wards; an Education Corps officer verifies them; the Directorate sets and approves
+    # concessions (four-eyes); postings are recorded by the Army authorities.
+    for role in ("REG", "HEAD", "STA", "AEO"):
+        roles[role]["army_ward:view"] = Cell.YES
+    for role in ("REG", "HEAD", "STA", "AEO"):
+        roles[role]["army_ward:record"] = Cell.YES
+    roles["AEO"]["army_ward:verify"] = Cell.YES
+    roles["STA"]["army_concession:set"] = Cell.YES
+    roles["STA"]["army_concession:approve"] = Cell.YES
+    for role in ("STA", "AEO", "HRO"):
+        roles[role]["army_posting:manage"] = Cell.YES
+    for role in ("STA", "AEO", "HRO", "INSP"):
+        roles[role]["naec_course:view"] = Cell.YES
+    for role in ("STA", "AEO"):
+        roles[role]["naec_course:manage"] = Cell.YES
+    for role in ("STA", "AEO", "HEAD", "IADM", "REG"):
+        roles[role]["nacoe:manage"] = Cell.YES
+    roles["AEO"]["monitoring:view"] = Cell.YES
     return roles
 
 

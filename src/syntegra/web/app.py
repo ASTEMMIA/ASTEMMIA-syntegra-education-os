@@ -43,6 +43,7 @@ from syntegra.web.auth import build_keys, token_policy
 from syntegra.web.routers import (
     academic,
     addresses,
+    army,
     assessment,
     attendance,
     auth,
@@ -186,6 +187,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(certificates.public)
     app.include_router(certificates.router)
     app.include_router(defence.router)
+    app.include_router(army.router)
     app.include_router(lms.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)

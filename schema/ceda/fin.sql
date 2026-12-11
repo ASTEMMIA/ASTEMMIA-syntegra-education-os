@@ -1,6 +1,34 @@
 -- Generated from the Python domain model by scripts/generate_ddl.py. Do not edit.
 CREATE DATABASE IF NOT EXISTS fin;
 
+CREATE TABLE fin.army_concession_rule (
+	name VARCHAR(120) NOT NULL, 
+	basis VARCHAR(18) NOT NULL, 
+	percent_bp INTEGER, 
+	amount_minor BIGINT, 
+	charges JSON, 
+	status VARCHAR(8) NOT NULL, 
+	verification VARCHAR(12) NOT NULL, 
+	proposed_by BINARY(16), 
+	approved_by BINARY(16), 
+	approved_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_army_concession_rule PRIMARY KEY (id), 
+	CONSTRAINT ck_army_concession_rule_basis CHECK (basis IN ('serving', 'retired', 'deceased', 'discharged', 'killed_in_service')), 
+	CONSTRAINT ck_army_concession_rule_status CHECK (status IN ('proposed', 'active', 'retired')), 
+	CONSTRAINT ck_army_concession_rule_percent_or_amount CHECK ((percent_bp IS NULL) <> (amount_minor IS NULL)), 
+	CONSTRAINT ck_army_concession_rule_verification CHECK (verification IN ('confirmed', 'to_confirm'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE fin.discount_rule (
 	kind VARCHAR(12) NOT NULL, 
 	name VARCHAR(120) NOT NULL, 
@@ -189,6 +217,39 @@ CREATE TABLE fin.funding_award (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_funding_award_tenant_id_learner_id ON fin.funding_award (tenant_id, learner_id);
+
+CREATE TABLE fin.army_concession (
+	ward_id BINARY(16) NOT NULL, 
+	rule_id BINARY(16) NOT NULL, 
+	starts_on DATE NOT NULL, 
+	status VARCHAR(8) NOT NULL, 
+	proposed_by BINARY(16), 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	note VARCHAR(500), 
+	award_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_army_concession PRIMARY KEY (id), 
+	CONSTRAINT ck_army_concession_status CHECK (status IN ('proposed', 'approved', 'rejected', 'ended')), 
+	CONSTRAINT fk_army_concession_ward_id_army_ward FOREIGN KEY(ward_id) REFERENCES acad.army_ward (id), 
+	CONSTRAINT fk_army_concession_rule_id_army_concession_rule FOREIGN KEY(rule_id) REFERENCES fin.army_concession_rule (id), 
+	CONSTRAINT fk_army_concession_award_id_funding_award FOREIGN KEY(award_id) REFERENCES fin.funding_award (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_army_concession_tenant_id_award_id ON fin.army_concession (tenant_id, award_id);
+
+CREATE INDEX ix_army_concession_tenant_id_rule_id ON fin.army_concession (tenant_id, rule_id);
+
+CREATE INDEX ix_army_concession_tenant_id_ward_id ON fin.army_concession (tenant_id, ward_id);
 
 CREATE TABLE fin.invoice (
 	number VARCHAR(20) NOT NULL, 
