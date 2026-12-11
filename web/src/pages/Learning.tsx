@@ -11,6 +11,11 @@
  * - An assignment: the teacher sets it, grades the work (by score or rubric) and releases the
  *   grades; a learner hands in work, a new version each time.
  * - The gradebook: every learner against every assignment.
+ * - Posting to the result sheet: from an assignment or the gradebook, what each learner's released
+ *   grade would write to the term's sheet (scaled to the part's maximum), the sheet's rules, and
+ *   after posting, who was posted and who was skipped and why.
+ *
+ * Rubrics are built on their own screen (Rubrics.tsx).
  */
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -78,6 +83,13 @@ interface Course {
   learners: number;
   resources: Resource[];
   assignments: AssignmentCard[];
+  terms?: Term[]; // where grades can be posted (staff)
+}
+
+export interface Term {
+  id: string;
+  name: string;
+  parts: { code: string; name: string; max_score: number }[];
 }
 
 interface RegisterLine {
@@ -145,6 +157,8 @@ interface Grade {
   feedback: string | null;
   status: string;
   released_at: string | null;
+  posted_at?: string | null;
+  posted_score?: string | null;
 }
 
 interface Work {
@@ -165,6 +179,9 @@ interface Assignment {
   late_policy: string;
   max_score: string;
   status: string;
+  term_id: string | null;
+  component: string | null;
+  component_max: number | null;
   rubric: Rubric | null;
   role: string;
   open: boolean;
@@ -174,11 +191,11 @@ interface Assignment {
 interface Gradebook {
   course_id: string;
   title: string;
-  assignments: { id: string; title: string; due_at: string; max_score: string; status: string }[];
+  assignments: { id: string; title: string; due_at: string; max_score: string; status: string; component: string | null; term_id: string | null }[];
   rows: {
     learner_id: string;
     name: string;
-    cells: Record<string, { status: string; score: string | null; released: boolean }>;
+    cells: Record<string, { status: string; score: string | null; released: boolean; posted: boolean }>;
     average_percent: string | null;
     missing: number;
   }[];
@@ -200,6 +217,9 @@ const TONE: Record<string, string> = {
   graded: "tone-good",
   not_submitted: "tone-muted",
   released: "tone-good",
+  ready: "tone-info",
+  posted: "tone-good",
+  skipped: "tone-muted",
 };
 
 /** 17.00 → 17, 12.50 → 12.5: scores as a teacher writes them. */
@@ -241,6 +261,159 @@ function when(l: { starts_at: string; ends_at: string }) {
 function attendance(l: Lecture) {
   if (l.status === "scheduled" || l.status === "cancelled") return "—";
   return `${l.attended} of ${l.expected}${l.online ? ` · ${l.online} online` : ""}`;
+}
+
+// --------------------------------------------------------------------------- the result sheet
+
+/** The parts of each term's result sheet an assignment can count towards, as choices. */
+export function sheetChoices(terms: Term[] | undefined): { value: string; label: string }[] {
+  return (terms ?? []).flatMap((t) =>
+    t.parts.map((p) => ({ value: `${t.id}|${p.code}`, label: `${t.name}: ${p.name} (${p.code}, out of ${p.max_score})` })),
+  );
+}
+
+/** A choice from `sheetChoices` back to the term and part the API takes. */
+export function splitChoice(v: string): { term_id: string | null; component: string | null } {
+  const [term_id, component] = v ? v.split("|") : [];
+  return { term_id: term_id || null, component: component || null };
+}
+
+export interface PostingLine {
+  learner_id: string;
+  name: string;
+  score: string | null;
+  grade_status: string | null;
+  to_post: string | null;
+  on_sheet: string | null;
+  outcome: "ready" | "posted" | "skipped";
+  reason: string | null;
+}
+
+export interface Posting {
+  assignment_id: string;
+  term_id: string;
+  term_name: string;
+  component: string;
+  component_name: string;
+  component_max: number;
+  out_of: string;
+  sheet_status: string;
+  pass_mark: number;
+  parts: { code: string; name: string; max_score: number }[];
+  can_post: boolean;
+  ready: number;
+  lines: PostingLine[];
+}
+
+export const SHEET_STATE: Record<string, string> = {
+  open: "Open: it takes scores",
+  submitted: "Submitted to the head: it takes no scores until the head returns it",
+  approved: "Approved: it takes no scores unless the head reopens it",
+};
+
+/** "2 posted · 1 ready · 1 skipped": the outcome of posting, learner by learner. */
+export function postingSummary(lines: Pick<PostingLine, "outcome">[]): string {
+  const n = (o: string) => lines.filter((l) => l.outcome === o).length;
+  const parts = [`${n("posted")} posted`, `${n("ready")} ready`, `${n("skipped")} skipped`];
+  return parts.filter((p) => !p.startsWith("0 ")).join(" · ") || "No learners";
+}
+
+/** Why a learner is skipped, or what their score replaces on the sheet. */
+export function postingDetail(l: PostingLine): string {
+  if (l.outcome === "skipped") return l.reason ?? "";
+  if (l.outcome === "ready" && l.on_sheet != null && l.on_sheet !== l.to_post) return `replaces ${sc(l.on_sheet)}`;
+  return "";
+}
+
+function PostToSheet({ assignmentId, posted }: { assignmentId: string; posted?: () => void }) {
+  const p = useLoad(() => api<Posting>(`/v1/lms/assignments/${assignmentId}/posting`), [assignmentId]);
+  const [result, setResult] = useState("");
+  const go = useAction(
+    () => api(`/v1/lms/assignments/${assignmentId}/post`, { json: {} }),
+    () => {
+      setResult("Posted to the result sheet.");
+      p.reload();
+      posted?.();
+    },
+  );
+  if (p.loading && !p.data) return <Loading what="Reading the result sheet" />;
+  if (p.error && !p.data) return <ErrorNote error={p.error} />;
+  const d = p.data!;
+  const open = d.sheet_status === "open";
+  return (
+    <div className="stack">
+      <Dl
+        rows={[
+          ["Term", d.term_name],
+          ["Part of the sheet", `${d.component_name} (${d.component}), out of ${d.component_max}`],
+          ["Scaled", `Each grade out of ${sc(d.out_of)} becomes a score out of ${d.component_max}`],
+          ["The sheet", SHEET_STATE[d.sheet_status] ?? words(d.sheet_status)],
+          ["Its parts", d.parts.map((x) => `${x.name} (${x.code}) out of ${x.max_score}`).join(" · ")],
+          ["Pass mark", `${d.pass_mark} of the total`],
+        ]}
+      />
+      <p className="small muted">
+        Only released grades are posted, once each. A score posted here is changed on the result sheet afterwards, not here; the head still approves the sheet.
+      </p>
+      <div className="table-wrap">
+        <table className="table">
+          <caption className="sr-only">What posting writes to the {d.term_name} sheet, learner by learner</caption>
+          <thead>
+            <tr>
+              <th scope="col">Learner</th>
+              <th scope="col" className="num">
+                Grade / {sc(d.out_of)}
+              </th>
+              <th scope="col" className="num">
+                Score / {d.component_max}
+              </th>
+              <th scope="col" className="num">
+                On the sheet now
+              </th>
+              <th scope="col">Outcome</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.lines.map((l) => (
+              <tr key={l.learner_id}>
+                <th scope="row">{l.name}</th>
+                <td className="num">
+                  {l.score != null ? sc(l.score) : "—"}
+                  {l.grade_status === "draft" && <div className="small muted">not released</div>}
+                </td>
+                <td className="num">{l.to_post != null && l.outcome !== "skipped" ? sc(l.to_post) : "—"}</td>
+                <td className="num">{l.on_sheet != null ? sc(l.on_sheet) : "—"}</td>
+                <td>
+                  <Tag v={l.outcome} /> <span className="small">{postingDetail(l)}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div role="status" aria-live="polite" className="small">
+        {result && (
+          <p className="note-info">
+            {result} {postingSummary(d.lines)}.
+          </p>
+        )}
+      </div>
+      {d.ready > 0 && !open && (
+        <p className="note-warn">
+          The {d.term_name} sheet is {d.sheet_status}: {d.ready} grade{d.ready === 1 ? "" : "s"} wait until the head returns it.
+        </p>
+      )}
+      <ErrorNote error={go.error} />
+      {d.can_post && d.ready > 0 && open && (
+        <div>
+          <Button busy={go.busy} onClick={() => go.run()}>
+            Post {d.ready} grade{d.ready === 1 ? "" : "s"} to the result sheet
+          </Button>
+        </div>
+      )}
+      {d.ready === 0 && !result && <p className="small muted">{postingSummary(d.lines)}. Nothing is waiting to be posted.</p>}
+    </div>
+  );
 }
 
 // --------------------------------------------------------------------------- courses
@@ -511,7 +684,9 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
   const [max, setMax] = useState("20");
   const [late, setLate] = useState("accept");
   const [rubric, setRubric] = useState("");
+  const [counts, setCounts] = useState("");
   const chosen = rubrics.data?.items.find((r) => r.id === rubric);
+  const choices = sheetChoices(course.terms);
   const go = useAction(
     () =>
       api<Assignment>(`/v1/lms/courses/${course.id}/assignments`, {
@@ -522,6 +697,7 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
           max_score: chosen ? chosen.max_points : max,
           late_policy: late,
           rubric_id: rubric || null,
+          ...splitChoice(counts),
         },
       }),
     (r) => done(r.id),
@@ -541,7 +717,7 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
       <Field label="Due">
         {(id) => <input id={id} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} required />}
       </Field>
-      <Field label="Marked by">
+      <Field label="Marked by" hint="Rubrics are built on the school's Rubrics page.">
         {(id) => (
           <select id={id} value={rubric} onChange={(e) => setRubric(e.target.value)}>
             <option value="">A score</option>
@@ -566,6 +742,20 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
           </select>
         )}
       </Field>
+      {choices.length > 0 && (
+        <Field label="Counts towards" hint="Released grades can then be posted to that part of the term's result sheet.">
+          {(id) => (
+            <select id={id} value={counts} onChange={(e) => setCounts(e.target.value)}>
+              <option value="">Not the result sheet</option>
+              {choices.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
       <div style={{ gridColumn: "1 / -1" }}>
         <Field label="Instructions">
           {(id) => (
@@ -637,6 +827,11 @@ export function CoursePage() {
         {staff && (
           <Link className="btn btn-secondary" to={`/courses/${d.id}/gradebook`}>
             Gradebook
+          </Link>
+        )}
+        {staff && (
+          <Link className="btn btn-secondary" to={`/rubrics/${d.institution_id}`}>
+            Rubrics
           </Link>
         )}
       </PageHead>
@@ -1032,6 +1227,12 @@ export function LecturePage() {
 
 // --------------------------------------------------------------------------- an assignment
 
+/** The total of the levels chosen, one per criterion. */
+export function rubricTotal(r: Pick<Rubric, "criteria">, levels: number[]): string {
+  const cents = r.criteria.reduce((t, c, i) => t + Math.round(Number(c.levels[levels[i] ?? 0]?.points ?? 0) * 100), 0);
+  return (cents / 100).toFixed(2);
+}
+
 function GradeForm({ a, w, done }: { a: Assignment; w: Work; done: () => void }) {
   const [score, setScore] = useState(w.grade?.score ?? "");
   const [levels, setLevels] = useState<number[]>(a.rubric ? a.rubric.criteria.map(() => 0) : []);
@@ -1055,7 +1256,7 @@ function GradeForm({ a, w, done }: { a: Assignment; w: Work; done: () => void })
     >
       {a.rubric ? (
         a.rubric.criteria.map((c, i) => (
-          <Field key={c.id} label={c.title}>
+          <Field key={c.id} label={c.title} hint={c.levels[levels[i] ?? 0]?.descriptor || undefined}>
             {(id) => (
               <select
                 id={id}
@@ -1076,6 +1277,11 @@ function GradeForm({ a, w, done }: { a: Assignment; w: Work; done: () => void })
           {(id) => <input id={id} type="number" step="0.5" min="0" max={a.max_score} value={score} onChange={(e) => setScore(e.target.value)} required />}
         </Field>
       )}
+      {a.rubric && (
+        <p className="small" aria-live="polite">
+          Total: <strong>{sc(rubricTotal(a.rubric, levels))}</strong> out of {sc(a.max_score)}
+        </p>
+      )}
       <Field label="Feedback">
         {(id) => <input id={id} value={feedback} onChange={(e) => setFeedback(e.target.value)} />}
       </Field>
@@ -1093,7 +1299,15 @@ export function AssignmentPage() {
   const [grading, setGrading] = useState("");
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const act = useAction((path: string) => api(`/v1/lms/assignments/${id}/${path}`, { json: {} }), () => a.reload());
+  // A change to the grades (released, graded) is read again by the posting panel too.
+  const [reloads, setReloads] = useState(0);
+  const act = useAction(
+    (path: string) => api(`/v1/lms/assignments/${id}/${path}`, { json: {} }),
+    () => {
+      a.reload();
+      setReloads((n) => n + 1);
+    },
+  );
   const hand = useAction(
     () => {
       const f = new FormData();
@@ -1128,6 +1342,7 @@ export function AssignmentPage() {
           rows={[
             ["Due", dateTime(x.due_at)],
             ["Out of", x.rubric ? `${sc(x.max_score)}, by the rubric "${x.rubric.title}"` : sc(x.max_score)],
+            ["Counts towards", x.component ? `${x.component} on the term's result sheet, out of ${x.component_max}` : "Not the result sheet"],
             ["Late work", x.late_policy === "accept" ? "Accepted, marked late" : "Not accepted after the due time"],
           ]}
         />
@@ -1183,6 +1398,7 @@ export function AssignmentPage() {
         {x.work.length === 0 ? (
           <Empty title="Nothing to show yet" />
         ) : (
+          <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
@@ -1230,6 +1446,7 @@ export function AssignmentPage() {
                             </div>
                           ))}
                           {w.grade.feedback && <div>{w.grade.feedback}</div>}
+                          {w.grade.posted_at && <div className="muted">On the result sheet: {sc(w.grade.posted_score)}</div>}
                         </>
                       ) : (
                         "—"
@@ -1249,6 +1466,7 @@ export function AssignmentPage() {
               })}
             </tbody>
           </table>
+          </div>
         )}
         {teacher && grading && (
           <GradeForm
@@ -1258,10 +1476,18 @@ export function AssignmentPage() {
             done={() => {
               setGrading("");
               a.reload();
+              setReloads((n) => n + 1);
             }}
           />
         )}
       </section>
+
+      {staff && x.component && x.status !== "draft" && (
+        <section className="card" aria-label="Post to the result sheet">
+          <h2>Post to the result sheet</h2>
+          <PostToSheet key={reloads} assignmentId={x.id} posted={() => a.reload()} />
+        </section>
+      )}
     </div>
   );
 }
@@ -1271,9 +1497,12 @@ export function AssignmentPage() {
 export function GradebookPage() {
   const { id = "" } = useParams();
   const g = useLoad(() => api<Gradebook>(`/v1/lms/courses/${id}/gradebook`), [id]);
+  const [posting, setPosting] = useState("");
   if (g.loading && !g.data) return <Loading what="Loading the gradebook" />;
   if (g.error && !g.data) return <ErrorNote error={g.error} />;
   const d = g.data!;
+  const counting = d.assignments.filter((x) => x.component);
+  const shown = counting.find((x) => x.id === posting);
   return (
     <div className="page">
       <PageHead eyebrow="Gradebook" title={d.title}>
@@ -1285,6 +1514,7 @@ export function GradebookPage() {
         {d.rows.length === 0 ? (
           <Empty title="No learners yet" />
         ) : (
+          <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
@@ -1309,6 +1539,7 @@ export function GradebookPage() {
                       <td key={x.id} className="num">
                         {c?.score ? sc(c.score) : <span className="muted">{c ? words(c.status) : "—"}</span>}
                         {c?.score && !c.released && <div className="small muted">not released</div>}
+                        {c?.posted && <div className="small muted">on the sheet</div>}
                       </td>
                     );
                   })}
@@ -1318,6 +1549,66 @@ export function GradebookPage() {
               ))}
             </tbody>
           </table>
+          </div>
+        )}
+      </section>
+      <section className="card" aria-label="Posting to the result sheet">
+        <h2>Posting to the result sheet</h2>
+        {counting.length === 0 ? (
+          <Empty title="No assignment counts towards a result sheet">Choose a part of a term's sheet when drafting an assignment.</Empty>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <caption className="sr-only">Assignments that count towards a result sheet</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Assignment</th>
+                  <th scope="col">Part</th>
+                  <th scope="col" className="num">
+                    Released
+                  </th>
+                  <th scope="col" className="num">
+                    Posted
+                  </th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {counting.map((x) => {
+                  const cells = d.rows.flatMap((r) => r.cells[x.id] ?? []);
+                  return (
+                    <tr key={x.id} aria-current={posting === x.id ? "true" : undefined}>
+                      <th scope="row">
+                        <Link to={`/assignments/${x.id}`}>{x.title}</Link>
+                      </th>
+                      <td>{x.component}</td>
+                      <td className="num">{cells.filter((c) => c.released).length}</td>
+                      <td className="num">{cells.filter((c) => c.posted).length}</td>
+                      <td>
+                        <Button
+                          kind="quiet"
+                          aria-expanded={posting === x.id}
+                          aria-controls="gradebook-posting"
+                          aria-label={`Review and post ${x.title}`}
+                          onClick={() => setPosting(posting === x.id ? "" : x.id)}
+                        >
+                          {posting === x.id ? "Close" : "Review and post"}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {shown && (
+          <section id="gradebook-posting" className="stack" aria-label={`Posting ${shown.title}`}>
+            <h3>{shown.title}</h3>
+            <PostToSheet key={shown.id} assignmentId={shown.id} posted={() => g.reload()} />
+          </section>
         )}
       </section>
     </div>
