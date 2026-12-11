@@ -89,8 +89,9 @@ async def test_the_integrated_record(sm, world):
         mine = await l360.learner_record(s, nneka, "learner", FRI)
         keys = {x.key: x for x in mine.sections}
         assert set(keys) == {
-            "enrolments", "learning", "transcripts", "certificates", "coursework", "entrance",
-            "transfers", "lessons", "behaviour", "send", "fees", "safeguarding",
+            "enrolments", "learning", "transcripts", "certificates", "coursework",
+            "learning_profile", "entrance", "transfers", "lessons", "behaviour", "send", "fees",
+            "safeguarding",
         }  # fmt: skip
         assert keys["fees"].status == "restricted" and "family" in keys["fees"].note
         assert keys["learning"].status == "shown" and keys["transcripts"].status == "empty"
@@ -164,3 +165,8 @@ async def test_http(client, sm, world):
     other = f"/v1/learners/{a.obi.learner_id}/record"
     assert (await client.get(other, headers=nneka)).status_code == 404
     assert (await client.get(other, headers=mum)).status_code == 404
+    # The learning profile (ADR-052) follows the same rule.
+    profile = f"/v1/learners/{a.nneka.learner_id}/learning-profile"
+    r = await client.get(profile, headers=nneka)
+    assert r.status_code == 200 and r.json()["viewer"] == "learner"
+    assert (await client.get(f"{other[:-7]}/learning-profile", headers=nneka)).status_code == 404

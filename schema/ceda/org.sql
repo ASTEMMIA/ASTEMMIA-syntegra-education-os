@@ -104,6 +104,7 @@ CREATE TABLE org.institution (
 	CONSTRAINT pk_institution PRIMARY KEY (id), 
 	CONSTRAINT uq_institution_tenant_id_institution_code UNIQUE (tenant_id, institution_code), 
 	CONSTRAINT uq_institution_tenant_id_government_code UNIQUE (tenant_id, government_code), 
+	CONSTRAINT uq_institution_tenant_id_id UNIQUE (tenant_id, id), 
 	CONSTRAINT uq_institution_tenant_id_parent_scope_id_location_key_name_key UNIQUE (tenant_id, parent_scope_id, location_key, name_key), 
 	CONSTRAINT ck_institution_ownership CHECK (ownership IN ('public','private')), 
 	CONSTRAINT ck_institution_institution_type CHECK (institution_type IN ('school','university','polytechnic','college_of_education','technical_college','college_of_health','other_tertiary','adult_learning_centre')), 

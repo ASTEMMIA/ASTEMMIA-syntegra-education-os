@@ -621,5 +621,10 @@ async def test_seed_for_browser_run(sm, world, engine):
         from syntegra.defence import people_demo
 
         await people_demo.load_people(s, CRYPTO, army.id, bodies)
+        # The nightly curriculum compliance snapshot of the Army, for its dashboard (ADR-052).
+        from syntegra.attendance import api as attendance
+        from syntegra.compliance import api as compliance
+
+        await compliance.scheduled(s, army.id, attendance.local_now().date())
     await engine.dispose()
     shutil.copy(str(engine.url.database), str(TARGET))

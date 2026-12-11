@@ -332,6 +332,45 @@ async def daybook(once: bool) -> None:
     await engine.dispose()
 
 
+async def compliance_run(tenant_codes: list[str], on: str | None) -> list[dict[str, Any]]:
+    """Measure every class of each tenant (all with classes by default) and keep the snapshot,
+    for the nightly job (ADR-052)."""
+    from datetime import date
+
+    from syntegra.attendance import api as attendance
+    from syntegra.compliance import api as compliance
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    sm = make_sessionmaker(engine)
+    day = date.fromisoformat(on) if on else attendance.local_now().date()
+    out: list[dict[str, Any]] = []
+    async with sm() as session, session.begin():
+        if tenant_codes:
+            ids = []
+            for code in tenant_codes:
+                tenant = await governance.tenant_by_code(session, code.upper())
+                if tenant is None:
+                    raise SystemExit(f"{code} not found")
+                ids.append(tenant.id)
+        else:
+            ids = await compliance.tenants_with_classes(session)
+        for tenant_id in ids:
+            view = await compliance.scheduled(session, tenant_id, day)
+            out.append(
+                {
+                    "tenant_id": str(tenant_id),
+                    "run_id": str(view.id),
+                    "on": view.on_date.isoformat(),
+                    "institutions": view.institutions,
+                    "classes": view.classes,
+                    "score": view.score,
+                }
+            )
+    await engine.dispose()
+    return out
+
+
 async def email_test(to: str) -> None:
     """Send one message straight through the configured sender, to prove the SES set-up
     (verified identity, region, IAM permission, sandbox) before real email depends on it."""
@@ -622,6 +661,11 @@ def main() -> None:
     nt.add_argument("--once", action="store_true")
     db = sub.add_parser("daybook", help="issue repeating Daybook tasks when they fall due")
     db.add_argument("--once", action="store_true")
+    cr = sub.add_parser(
+        "compliance", help="measure every class against its curriculum and keep the snapshot"
+    )
+    cr.add_argument("--tenant", action="append", default=[], help="e.g. NG-AB (default: all)")
+    cr.add_argument("--on", help="the day to measure, YYYY-MM-DD (default: today)")
     et = sub.add_parser("email-test", help="send one test message through the configured sender")
     et.add_argument("--to", required=True)
     sc = sub.add_parser("seed-curriculum", help="load the national school curriculum")
@@ -704,6 +748,8 @@ def main() -> None:
         asyncio.run(notify(args.once))
     elif args.cmd == "daybook":
         asyncio.run(daybook(args.once))
+    elif args.cmd == "compliance":
+        print(json.dumps(asyncio.run(compliance_run(args.tenant, args.on)), indent=2))
     elif args.cmd == "email-test":
         asyncio.run(email_test(args.to))
     elif args.cmd == "seed-curriculum":

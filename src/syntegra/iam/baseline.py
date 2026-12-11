@@ -167,6 +167,15 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "Curriculum oversight — coverage, findings, term sign-off, untaught exam subjects",
             T.CONFIDENTIAL,
         ),
+        # Curriculum compliance (ADR-052): coverage gaps per class rolled up to the State
+        PermissionDef(
+            "compliance:view",
+            "Curriculum compliance — classes, schools and the roll-up to the State",
+            T.INTERNAL,
+        ),
+        PermissionDef(
+            "compliance:run", "Curriculum compliance — measure now and keep a snapshot", T.INTERNAL
+        ),
         # The Daybook (ADR-038)
         PermissionDef("daybook:use", "Daybook — create, allocate and complete tasks", T.INTERNAL),
         PermissionDef("daybook:announce", "Daybook — staff announcements", T.INTERNAL),
@@ -552,6 +561,12 @@ def _parse() -> dict[str, dict[str, Cell]]:
     # school's award lists; the certificate authority issues, and decides revocations.
     for role in ("HEAD", "IADM", "REG"):
         roles[role]["certificate:prepare"] = Cell.YES
+    # Curriculum compliance (ADR-052): those who oversee the curriculum read it; heads, school
+    # administrators, the curriculum authority and State officers take snapshots.
+    for role in ("HEAD", "IADM", "CURA", "STA", "INSP", "FED"):
+        roles[role]["compliance:view"] = Cell.YES
+    for role in ("HEAD", "IADM", "CURA", "STA"):
+        roles[role]["compliance:run"] = Cell.YES
     # Infrastructure and inspections (ADR-040).
     for role in ("STA", "FED", "INSP", "HEAD", "IADM"):
         roles[role]["infrastructure:view"] = Cell.YES

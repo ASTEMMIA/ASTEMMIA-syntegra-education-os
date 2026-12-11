@@ -9,8 +9,8 @@
   on My children (parents), and **My record** for a student, with "How we found your record".
 
 **Open:**
-* **P2-F's learner profile** (CEDA 24.3: competencies, portfolio, the curriculum compliance
-  engine) will be one more section here, read from its own module, not a copy.
+* **P2-F's learner profile** (CEDA 24.3) joined as the Learning profile section with ADR-052,
+  read from `syntegra.compliance`, not a copy. Competencies and a portfolio remain open.
 * **Certificates** (P2-D) joined as a section with ADR-047. The **LMS** (P2-E) becomes a
   section when it is built.
 * **Export.** The record is a screen. A printable or signed copy of it is the transfer record

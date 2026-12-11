@@ -12,6 +12,7 @@ import { api } from "../api";
 import { useLoad, useSession } from "../session";
 import { ErrorNote, Field, Loading, PageHead } from "../components/ui";
 import { Emblem } from "../components/Emblem";
+import { Score, type Status } from "./Compliance";
 
 interface Group {
   code: string;
@@ -30,6 +31,8 @@ interface Group {
   average_score: string | null;
   pass_rate: number | null;
   attention: number;
+  compliance_score: number | null;
+  topic_coverage: number | null;
 }
 
 interface School {
@@ -56,6 +59,9 @@ interface School {
   average_score: string | null;
   pass_rate: number | null;
   attention: string[];
+  compliance_score: number | null;
+  compliance_status: Status | null;
+  topic_coverage: number | null;
 }
 
 export interface ArmyPerformance {
@@ -114,6 +120,7 @@ function GroupTable({ title, rows, label }: { title: string; rows: Group[]; labe
             <th className="num">Lecture attendance</th>
             <th className="num">Average score</th>
             <th className="num">Pass rate</th>
+            <th className="num">Curriculum</th>
             <th className="num">Need attention</th>
           </tr>
         </thead>
@@ -140,6 +147,7 @@ function GroupTable({ title, rows, label }: { title: string; rows: Group[]; labe
               <td className="num">
                 <Rate v={g.pass_rate} floor={0.5} />
               </td>
+              <td className="num">{g.compliance_score ?? "—"}</td>
               <td className="num">{g.attention ? <span className="tone-bad">{n(g.attention)}</span> : "0"}</td>
             </tr>
           ))}
@@ -193,6 +201,11 @@ export function ArmyPerformancePage() {
         />
         <Tile label="Results approved" value={n(t.results)} note={`Average ${t.average_score ?? "—"}`} />
         <Tile label="Pass rate" value={pct(t.pass_rate)} note={`${n(t.attention)} schools need attention`} />
+        <Tile
+          label="Curriculum compliance"
+          value={t.compliance_score === null ? "—" : String(t.compliance_score)}
+          note={`${pct(t.topic_coverage)} of due topics taught · latest snapshot`}
+        />
       </section>
       {d.attention.length > 0 && (
         <section className="card" aria-label="Needs attention">
@@ -250,6 +263,7 @@ export function ArmyPerformancePage() {
               <th className="num">Results</th>
               <th className="num">Average</th>
               <th className="num">Pass rate</th>
+              <th className="num">Curriculum</th>
             </tr>
           </thead>
           <tbody>
@@ -282,9 +296,12 @@ export function ArmyPerformancePage() {
                     <td className="num">
                       <Rate v={x.pass_rate} floor={0.5} />
                     </td>
+                    <td className="num">
+                      {x.compliance_status ? <Score score={x.compliance_score} status={x.compliance_status} /> : "—"}
+                    </td>
                   </>
                 ) : (
-                  <td colSpan={9} className="muted small">
+                  <td colSpan={10} className="muted small">
                     Not yet reporting: no learners on the platform yet
                   </td>
                 )}

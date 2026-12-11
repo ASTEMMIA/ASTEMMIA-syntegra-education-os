@@ -1,7 +1,8 @@
 """The Government Monitoring Dashboard (ADR-031): what the State can see about the institutions
 beneath an office, counted from the platform's own records as they stand now.
 
-Figures are counts only: no names, no message text. Demonstration data (ADR-031) is counted
+Figures are counts only: no names, no message text. Curriculum compliance comes from the latest
+snapshot of the office and of each school (ADR-052). Demonstration data (ADR-031) is counted
 separately, so a figure never passes made-up learners off as real ones. Attendance and results
 come from registers and approved result sheets (ADR-032). Infrastructure comes from site surveys,
 installations and telemetry; inspection figures from published reports (ADR-040). A figure the
@@ -23,6 +24,7 @@ from syntegra.academic.domain import YEARS
 from syntegra.academic.models import ClassGroup
 from syntegra.assessment.domain import round2
 from syntegra.attendance.models import Register
+from syntegra.compliance import api as compliance
 from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
 from syntegra.governance import api as governance
@@ -81,6 +83,9 @@ class InstitutionStat:
     results: int = 0  # learner results on approved sheets
     average_score: str | None = None
     pass_rate: float | None = None
+    compliance_score: int | None = None  # latest curriculum compliance snapshot (ADR-052)
+    compliance_status: str | None = None
+    topic_coverage: float | None = None
 
 
 @dataclass
@@ -129,6 +134,8 @@ class Overview:
     behaviour: wellbeing.Summary | None = None
     # SEND and inclusion: counts only, fewer than five shown as such (ADR-043).
     send: inclusion.Summary | None = None
+    # Curriculum compliance: the office's latest snapshot (ADR-052).
+    compliance: compliance.NodeLine | None = None
 
 
 def _ratio(learners: int, teachers: int) -> float | None:
@@ -244,6 +251,10 @@ async def overview(session: AsyncSession) -> Overview:
         s.results = n
         s.average_score = str(round2(pts / n)) if n else None
         s.pass_rate = round(ok / n, 3) if n else None
+    for inst_id, cf in (await compliance.latest_by_institution(session, list(stats))).items():
+        stats[inst_id].compliance_score = cf.score
+        stats[inst_id].compliance_status = cf.status
+        stats[inst_id].topic_coverage = cf.coverage
     today_regs = (
         await session.execute(
             select(func.count(func.distinct(Register.class_group_id)))
@@ -349,4 +360,5 @@ async def overview(session: AsyncSession) -> Overview:
         safeguarding=await safeguarding.summary(session, [s.id for s in schools]),
         behaviour=await wellbeing.summary(session, [s.id for s in schools]),
         send=await inclusion.summary(session, [s.id for s in schools]),
+        compliance=await compliance.summary(session, ctx.scope_node_id),
     )
