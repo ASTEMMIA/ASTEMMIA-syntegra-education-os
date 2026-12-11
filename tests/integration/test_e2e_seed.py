@@ -617,5 +617,10 @@ async def test_seed_for_browser_run(sm, world, engine):
         await ops.load_operations(s, CRYPTO, army.id, bodies, activity_days=5)
         # Four more Army schools with their first-term examinations, for the dashboard.
         await ops.load_demo_schools(s, CRYPTO, army.id, bodies, activity_days=5)
+        # The nightly curriculum compliance snapshot of the Army, for its dashboard (ADR-052).
+        from syntegra.attendance import api as attendance
+        from syntegra.compliance import api as compliance
+
+        await compliance.scheduled(s, army.id, attendance.local_now().date())
     await engine.dispose()
     shutil.copy(str(engine.url.database), str(TARGET))

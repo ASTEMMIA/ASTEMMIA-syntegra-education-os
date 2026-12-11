@@ -148,6 +148,7 @@ class CoverageRow:
     plans: dict[str, int]
     last_register: date | None
     flags: list[str]
+    untaught: int = 0  # due topics not yet taught (all of them, for ADR-052)
 
 
 @dataclass(frozen=True, slots=True)
@@ -928,6 +929,7 @@ async def oversight(
                 dict(counts),
                 last,
                 flags,
+                len(untaught),
             )
         )
     rows.sort(key=lambda r: (-len(r.flags), r.class_name, r.subject))

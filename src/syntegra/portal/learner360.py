@@ -3,7 +3,8 @@
 
 Nothing is copied. Each section is read, when asked for, from the module that owns it, through
 that module's own rules: identity, guardians and enrolments (learners), learning this term and
-report cards (portal, assessment, attendance), transcripts, certificates, coursework (lms),
+report cards (portal, assessment, attendance), transcripts, certificates, coursework (lms), the
+learning profile (compliance),
 behaviour (wellbeing), SEND (inclusion), fees (billing), entrance examinations (entrance),
 transfer records, and recent activity (daybook). A section the viewer may not see is listed as
 restricted, with the reason and where to go; special-category records are never opened from
@@ -30,6 +31,7 @@ from syntegra.academic import api as academic
 from syntegra.assessment import api as assessment
 from syntegra.billing import api as billing
 from syntegra.certificates import api as certificates
+from syntegra.compliance import api as compliance
 from syntegra.core.context import current_context
 from syntegra.core.errors import Forbidden, NotFound
 from syntegra.daybook import api as daybook
@@ -240,6 +242,12 @@ async def learner_record(
             "Coursework",
             "Learning (LMS, ADR-048)",
             lambda: lms.coursework_for(session, learner_id),
+        ),
+        await _section(
+            "learning_profile",
+            "Learning profile",
+            "Curriculum compliance (ADR-052)",
+            lambda: compliance.learner_profile(session, learner_id, viewer, on),
         ),
         await _section(
             "entrance",

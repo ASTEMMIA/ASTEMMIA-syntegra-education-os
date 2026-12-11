@@ -3,8 +3,9 @@ from attendance to examinations, for the Army's decision makers.
 
 Learner and staff attendance over the last 30 days, lectures delivered in the classroom and
 online with their attendance (ADR-050), the approved results (average and pass rate), learners,
-teachers and the learner-teacher ratio, rolled up by body, by school type and for the whole Army,
-with the schools that need attention flagged. A school with no learners on
+teachers and the learner-teacher ratio, and curriculum compliance from each school's latest snapshot
+(ADR-052), rolled up by body, by school type and for the whole Army, with the schools that need
+attention flagged. A school with no learners on
 the platform yet is shown as not yet reporting rather than as zero.
 """
 
@@ -20,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.assessment import api as assessment
 from syntegra.attendance import api as attendance
+from syntegra.compliance import api as compliance
 from syntegra.core.clock import utcnow
 from syntegra.defence import api as defence
 from syntegra.lms import lectures
@@ -55,6 +57,9 @@ class SchoolLine:
     average_score: str | None
     pass_rate: float | None
     attention: list[str]
+    compliance_score: int | None = None  # the latest snapshot (ADR-052)
+    compliance_status: str | None = None
+    topic_coverage: float | None = None
 
 
 @dataclass(slots=True)
@@ -75,6 +80,8 @@ class GroupLine:
     average_score: str | None = None
     pass_rate: float | None = None
     attention: int = 0
+    compliance_score: int | None = None  # class-weighted, from the schools' latest snapshots
+    topic_coverage: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +108,7 @@ class _Sum:
         self.marks = self.present = self.staff = self.staff_ok = self.results = self.passed = 0
         self.points = Decimal(0)
         self.lec = lectures.LectureStat()
+        self.classes = self.score_points = self.due = self.taught = 0
 
     def fill(self, g: GroupLine) -> GroupLine:
         g.attendance_rate = _rate(self.present, self.marks)
@@ -111,7 +119,18 @@ class _Sum:
         g.results = self.results
         g.average_score = str(round(self.points / self.results, 2)) if self.results else None
         g.pass_rate = _rate(self.passed, self.results)
+        g.compliance_score = round(self.score_points / self.classes) if self.classes else None
+        g.topic_coverage = _rate(self.taught, self.due)
         return g
+
+    def comply(self, cf: compliance.InstitutionFigure | None) -> None:
+        if cf is None:
+            return
+        if cf.score is not None:
+            self.classes += cf.classes
+            self.score_points += cf.score * cf.classes
+        self.due += cf.due
+        self.taught += cf.taught_due
 
 
 async def performance(session: AsyncSession) -> Performance:
@@ -124,6 +143,7 @@ async def performance(session: AsyncSession) -> Performance:
     perf = await assessment.performance(session, ids)
     now = utcnow()
     lec = await lectures.delivery(session, now - timedelta(days=DAYS), now)
+    comp = await compliance.latest_by_institution(session, ids)
     names = {b.code: b.name for b in o.bodies}
 
     total = _Sum()
@@ -138,6 +158,7 @@ async def performance(session: AsyncSession) -> Performance:
         n, ok, pts = perf.by_institution.get(s.institution_id, (0, 0, Decimal(0)))
         teachers = m.teachers if m else 0
         ls = lec.get(s.institution_id, lectures.LectureStat())
+        cf = comp.get(s.institution_id)
         line = SchoolLine(
             institution_id=s.institution_id,
             name=s.name,
@@ -161,7 +182,15 @@ async def performance(session: AsyncSession) -> Performance:
             results=n,
             average_score=str(round(pts / n, 2)) if n else None,
             pass_rate=_rate(ok, n),
-            attention=_attention(s.learners, marks, present, staff, staff_ok, n, ok),
+            attention=_attention(s.learners, marks, present, staff, staff_ok, n, ok)
+            + (
+                ["Curriculum compliance off track"]
+                if s.learners and cf and cf.status == "off_track"
+                else []
+            ),
+            compliance_score=cf.score if cf else None,
+            compliance_status=cf.status if cf else None,
+            topic_coverage=cf.coverage if cf else None,
         )
         lines.append(line)
         keys = (("body", s.body, names[s.body]), ("type", s.school_type, s.school_type_name))
@@ -173,7 +202,9 @@ async def performance(session: AsyncSession) -> Performance:
             g.teachers += teachers
             g.attention += int(bool(line.attention))
             _add(acc[code], marks, present, staff, staff_ok, n, ok, pts, ls)
+            acc[code].comply(cf)
         _add(total, marks, present, staff, staff_ok, n, ok, pts, ls)
+        total.comply(cf)
 
     t = GroupLine(
         "ARMY",

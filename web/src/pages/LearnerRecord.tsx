@@ -8,6 +8,7 @@ import { api } from "../api";
 import { useLoad } from "../session";
 import { Dl, Empty, ErrorNote, Loading, PageHead } from "../components/ui";
 import { date } from "../format";
+import { profileLines, type LearningProfile } from "./Compliance";
 
 interface Step {
   label: string;
@@ -74,6 +75,8 @@ export function summary(key: string, data: unknown): string[] {
       for (const x of arr(d.external_exams)) lines.push(`${str(x.body_code)} ${str(x.exam_name)} ${str(x.year)}: ${str(x.result_status)}`);
       return lines;
     }
+    case "learning_profile":
+      return profileLines(data as LearningProfile);
     case "transcripts":
       return arr(data).map((t) => `${str(t.reference)} · ${str(t.purpose)} · issued ${date(str(t.issued_on))}`);
     case "certificates":
@@ -155,6 +158,11 @@ function RecordView({ rec }: { rec: LearnerRecord }) {
                   <li key={i}>{line}</li>
                 ))}
               </ul>
+            )}
+            {x.key === "learning_profile" && x.status === "shown" && (
+              <Link className="small" to={`/learners/${rec.profile.learner_id}/learning-profile`}>
+                Open the learning profile
+              </Link>
             )}
             <span className="small muted">From {x.source}</span>
           </section>

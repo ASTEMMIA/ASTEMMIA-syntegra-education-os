@@ -21,6 +21,7 @@ CREATE TABLE acad.academic_period (
 	id BINARY(16) NOT NULL, 
 	CONSTRAINT pk_academic_period PRIMARY KEY (id), 
 	CONSTRAINT uq_academic_period_tenant_id_scope_node_id_kind_name_parent_id UNIQUE (tenant_id, scope_node_id, kind, name, parent_id), 
+	CONSTRAINT uq_academic_period_tenant_id_id UNIQUE (tenant_id, id), 
 	CONSTRAINT ck_academic_period_kind CHECK (kind IN ('session','term','semester')), 
 	CONSTRAINT ck_academic_period_status CHECK (status IN ('planned','current','closed')), 
 	CONSTRAINT ck_academic_period_dates CHECK (ends_on > starts_on), 
@@ -94,6 +95,30 @@ CREATE TABLE acad.certificate_verification (
 CREATE INDEX ix_certificate_verification_tenant_id_certificate_id ON acad.certificate_verification (tenant_id, certificate_id);
 
 CREATE INDEX ix_certificate_verification_tenant_id_client_hash_checked_at ON acad.certificate_verification (tenant_id, client_hash, checked_at);
+
+CREATE TABLE acad.compliance_run (
+	on_date DATE NOT NULL, 
+	kind VARCHAR(9) NOT NULL, 
+	by_user BINARY(16), 
+	institutions INTEGER NOT NULL, 
+	classes INTEGER NOT NULL, 
+	score INTEGER, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_compliance_run PRIMARY KEY (id), 
+	CONSTRAINT uq_compliance_run_tenant_id_id UNIQUE (tenant_id, id), 
+	CONSTRAINT ck_compliance_run_kind CHECK (kind IN ('on_demand','scheduled'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_compliance_run_tenant_id_scope_node_id_created_at ON acad.compliance_run (tenant_id, scope_node_id, created_at);
 
 CREATE TABLE acad.cpd_programme (
 	code VARCHAR(30) NOT NULL, 
@@ -371,6 +396,46 @@ CREATE TABLE acad.award_round (
 	CONSTRAINT fk_award_round_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
 	CONSTRAINT fk_award_round_session_id_academic_period FOREIGN KEY(session_id) REFERENCES acad.academic_period (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE acad.compliance_rollup (
+	run_id BINARY(16) NOT NULL, 
+	parent_node_id BINARY(16), 
+	level INTEGER NOT NULL, 
+	name VARCHAR(255) NOT NULL, 
+	institution_id BINARY(16), 
+	institutions INTEGER NOT NULL, 
+	classes INTEGER NOT NULL, 
+	demo_classes INTEGER NOT NULL, 
+	score INTEGER, 
+	status VARCHAR(9) NOT NULL, 
+	due INTEGER NOT NULL, 
+	taught_due INTEGER NOT NULL, 
+	required INTEGER NOT NULL, 
+	offered_required INTEGER NOT NULL, 
+	to_assess INTEGER NOT NULL, 
+	assessed INTEGER NOT NULL, 
+	high INTEGER NOT NULL, 
+	medium INTEGER NOT NULL, 
+	low INTEGER NOT NULL, 
+	off_track INTEGER NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_compliance_rollup PRIMARY KEY (id), 
+	CONSTRAINT uq_compliance_rollup_tenant_id_run_id_scope_node_id UNIQUE (tenant_id, run_id, scope_node_id), 
+	CONSTRAINT fk_compliance_rollup_tenant_id_compliance_run FOREIGN KEY(tenant_id, run_id) REFERENCES acad.compliance_run (tenant_id, id), 
+	CONSTRAINT fk_compliance_rollup_tenant_id_institution FOREIGN KEY(tenant_id, institution_id) REFERENCES org.institution (tenant_id, id), 
+	CONSTRAINT ck_compliance_rollup_status CHECK (status IN ('on_track','at_risk','off_track'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_compliance_rollup_tenant_id_scope_node_id_created_at ON acad.compliance_rollup (tenant_id, scope_node_id, created_at);
 
 CREATE TABLE acad.curriculum_adoption (
 	version_id BINARY(16) NOT NULL, 
@@ -653,6 +718,7 @@ CREATE TABLE acad.subject (
 	id BINARY(16) NOT NULL, 
 	CONSTRAINT pk_subject PRIMARY KEY (id), 
 	CONSTRAINT uq_subject_tenant_id_institution_key_code UNIQUE (tenant_id, institution_key, code), 
+	CONSTRAINT uq_subject_tenant_id_id UNIQUE (tenant_id, id), 
 	CONSTRAINT ck_subject_units CHECK (units IS NULL OR units BETWEEN 0 AND 30), 
 	CONSTRAINT ck_subject_semester CHECK (semester IS NULL OR semester IN (1, 2)), 
 	CONSTRAINT fk_subject_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
@@ -838,6 +904,7 @@ CREATE TABLE acad.class_group (
 	id BINARY(16) NOT NULL, 
 	CONSTRAINT pk_class_group PRIMARY KEY (id), 
 	CONSTRAINT uq_class_group_tenant_id_institution_id_session_id_year_code_arm UNIQUE (tenant_id, institution_id, session_id, year_code, arm), 
+	CONSTRAINT uq_class_group_tenant_id_id UNIQUE (tenant_id, id), 
 	CONSTRAINT ck_class_group_capacity CHECK (capacity BETWEEN 1 AND 120), 
 	CONSTRAINT ck_class_group_status CHECK (status IN ('active','closed')), 
 	CONSTRAINT fk_class_group_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
@@ -1077,6 +1144,54 @@ CREATE INDEX ix_class_membership_tenant_id_class_group_id ON acad.class_membersh
 
 CREATE INDEX ix_class_membership_tenant_id_enrolment_id ON acad.class_membership (tenant_id, enrolment_id);
 
+CREATE TABLE acad.compliance_class (
+	run_id BINARY(16) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	class_group_id BINARY(16) NOT NULL, 
+	term_id BINARY(16) NOT NULL, 
+	class_name VARCHAR(60) NOT NULL, 
+	year_code VARCHAR(8) NOT NULL, 
+	score INTEGER, 
+	status VARCHAR(9) NOT NULL, 
+	week_now INTEGER, 
+	weeks INTEGER NOT NULL, 
+	required INTEGER NOT NULL, 
+	offered_required INTEGER NOT NULL, 
+	due INTEGER NOT NULL, 
+	taught_due INTEGER NOT NULL, 
+	to_assess INTEGER NOT NULL, 
+	assessed INTEGER NOT NULL, 
+	lessons INTEGER NOT NULL, 
+	lessons_due INTEGER NOT NULL, 
+	high INTEGER NOT NULL, 
+	medium INTEGER NOT NULL, 
+	low INTEGER NOT NULL, 
+	demo BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_compliance_class PRIMARY KEY (id), 
+	CONSTRAINT uq_compliance_class_tenant_id_id UNIQUE (tenant_id, id), 
+	CONSTRAINT uq_compliance_class_tenant_id_run_id_class_group_id UNIQUE (tenant_id, run_id, class_group_id), 
+	CONSTRAINT fk_compliance_class_tenant_id_compliance_run FOREIGN KEY(tenant_id, run_id) REFERENCES acad.compliance_run (tenant_id, id), 
+	CONSTRAINT fk_compliance_class_tenant_id_institution FOREIGN KEY(tenant_id, institution_id) REFERENCES org.institution (tenant_id, id), 
+	CONSTRAINT fk_compliance_class_tenant_id_class_group FOREIGN KEY(tenant_id, class_group_id) REFERENCES acad.class_group (tenant_id, id), 
+	CONSTRAINT fk_compliance_class_tenant_id_academic_period FOREIGN KEY(tenant_id, term_id) REFERENCES acad.academic_period (tenant_id, id), 
+	CONSTRAINT ck_compliance_class_status CHECK (status IN ('on_track','at_risk','off_track')), 
+	CONSTRAINT ck_compliance_class_score CHECK (score IS NULL OR score BETWEEN 0 AND 100)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_compliance_class_tenant_id_class_group_id ON acad.compliance_class (tenant_id, class_group_id);
+
+CREATE INDEX ix_compliance_class_tenant_id_institution_id ON acad.compliance_class (tenant_id, institution_id);
+
 CREATE TABLE acad.development_action (
 	staff_id BINARY(16) NOT NULL, 
 	appraisal_id BINARY(16), 
@@ -1281,6 +1396,31 @@ CREATE TABLE acad.scheme_topic (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_scheme_topic_tenant_id_entry_id_term_no ON acad.scheme_topic (tenant_id, entry_id, term_no);
+
+CREATE TABLE acad.compliance_gap (
+	class_result_id BINARY(16) NOT NULL, 
+	subject_id BINARY(16), 
+	subject VARCHAR(150), 
+	kind VARCHAR(20) NOT NULL, 
+	severity VARCHAR(6) NOT NULL, 
+	reason VARCHAR(300) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_compliance_gap PRIMARY KEY (id), 
+	CONSTRAINT fk_compliance_gap_tenant_id_compliance_class FOREIGN KEY(tenant_id, class_result_id) REFERENCES acad.compliance_class (tenant_id, id), 
+	CONSTRAINT fk_compliance_gap_tenant_id_subject FOREIGN KEY(tenant_id, subject_id) REFERENCES acad.subject (tenant_id, id), 
+	CONSTRAINT ck_compliance_gap_severity CHECK (severity IN ('high','medium','low'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_compliance_gap_tenant_id_class_result_id ON acad.compliance_gap (tenant_id, class_result_id);
 
 CREATE TABLE acad.exam_entry_subject (
 	entry_id BINARY(16) NOT NULL, 

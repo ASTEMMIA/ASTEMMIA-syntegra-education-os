@@ -10,6 +10,7 @@ import { api } from "../api";
 import { useLoad } from "../session";
 import { ErrorNote, Loading, PageHead } from "../components/ui";
 import { NEED } from "./Send";
+import { gapCounts, of, Score, type NodeLine, type Status } from "./Compliance";
 
 interface SchoolStat {
   id: string;
@@ -33,6 +34,9 @@ interface SchoolStat {
   results: number;
   average_score: string | null;
   pass_rate: number | null;
+  compliance_score: number | null;
+  compliance_status: Status | null;
+  topic_coverage: number | null;
 }
 
 interface AreaStat {
@@ -76,6 +80,7 @@ export interface Overview {
   safeguarding: SafeguardingSummary;
   behaviour: BehaviourSummary;
   send: SendSummary;
+  compliance: NodeLine | null;
 }
 
 /** Counts only: no child, reporter or content (ADR-041). */
@@ -341,6 +346,7 @@ export function MonitoringPage() {
                 <th className="num">Attendance</th>
                 <th className="num">Average</th>
                 <th className="num">Passed</th>
+                <th className="num">Curriculum</th>
               </tr>
             </thead>
             <tbody>
@@ -361,6 +367,7 @@ export function MonitoringPage() {
                   <td className="num">{pct(s.attendance_rate)}</td>
                   <td className="num">{s.average_score ?? "—"}</td>
                   <td className="num">{pct(s.pass_rate)}</td>
+                  <td className="num">{s.compliance_status ? <Score score={s.compliance_score} status={s.compliance_status} /> : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -368,6 +375,7 @@ export function MonitoringPage() {
         </div>
       </section>
       <InfraSection x={d.infrastructure} learners={d.learners} />
+      <ComplianceSection x={d.compliance} />
       <InspectionSection x={d.inspection} />
       <SafeguardingSection x={d.safeguarding} />
       <BehaviourSection x={d.behaviour} />
@@ -408,6 +416,27 @@ function InfraSection({ x, learners }: { x: InfraSummary; learners: number }) {
         />
         <Tile label="Open outages" value={n(x.open_incidents)} />
       </div>
+    </section>
+  );
+}
+
+function ComplianceSection({ x }: { x: NodeLine | null }) {
+  const f = x?.figures;
+  return (
+    <section className="panel stack" aria-label="Curriculum compliance">
+      <h2>
+        Curriculum compliance <Link to="/compliance" className="small">By office and school</Link>
+      </h2>
+      {!f ? (
+        <p className="small muted">No snapshot yet. One is kept every night.</p>
+      ) : (
+        <div className="tiles">
+          <Tile label="Compliance score" value={f.score === null ? "—" : String(f.score)} note={`${n(f.off_track)} of ${n(f.classes)} classes off track`} />
+          <Tile label="Topics covered" value={pct(f.coverage)} note={`${of(f.taught_due, f.due)} due topics taught`} />
+          <Tile label="Required subjects offered" value={of(f.offered_required, f.required)} />
+          <Tile label="Gaps" value={n(f.high + f.medium + f.low)} note={gapCounts(f)} />
+        </div>
+      )}
     </section>
   );
 }
