@@ -449,6 +449,32 @@ async def test_seed_for_browser_run(sm, world, engine):
         # the State SEND officer who decides statutory assessments.
         await _user(s, a, "senco@secondary.example", "SENCO", a.sec.scope_node_id)
         await _user(s, a, "send@abia.example", "SSEN", a.tenant.root_scope_node_id)
+    # The learning system and lectures (ADR-048, ADR-050): Mrs Uju Eze teaches SSS 1 Science
+    # Mathematics at the secondary school; Kene Obi in the class has a student account and his
+    # father a parent's; the head assigns her the subject.
+    from tests.integration.test_staff import _teacher
+
+    async with sm() as s, s.begin(), as_(a, a.hro):
+        uju = await _teacher(s, a, "Uju", "Eze", school=a.sec)
+    async with sm() as s, s.begin(), as_(a, scope=a.tenant.root_scope_node_id):
+        uju_u = await _user(s, a, "uju@secondary.example", "TCH", a.sec.scope_node_id)
+        head_sec = await _user(s, a, "head@secondary.example", "HEAD", a.sec.scope_node_id)
+        await s.execute(update(AppUser).where(AppUser.id == uju_u).values(person_id=uju.person_id))
+    async with sm() as s, s.begin(), as_(a, reg_sec, a.sec.scope_node_id):
+        kene = (
+            await lrn.register_direct(
+                s,
+                crypto,
+                a.sec.id,
+                pupil("Kene", "Obi", day(2011, 7, 7), guardian_phone="08035550003"),
+                lrn.EnrolIn(a.s1.id, "SSS1", class_id=ss1.id, starts_on=day(2026, 9, 14)),
+            )
+        ).learner_id
+        await lrn.give_student_account(s, kene, "kene@example.org", sign_in_url="x")
+        dad = (await lrn.get_learner(s, kene)).guardians[0].person_id
+        await lrn.give_guardian_account(s, kene, dad, "parent.obi@example.com", sign_in_url="x")
+    async with sm() as s, s.begin(), as_(a, head_sec, a.sec.scope_node_id):
+        await acad.assign_teacher(s, offered["MTH"], uju.id)
     # Infrastructure and inspections (ADR-040): the State's infrastructure officer, an inspector,
     # and broadband and solar at the central school with three hours of telemetry.
     from datetime import timedelta

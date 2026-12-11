@@ -37,6 +37,7 @@ import { EntranceExamPage, EntrancePage, ItemBankPage, MyEntrancePage } from "./
 import { CbtKiosk } from "./pages/Cbt";
 import { AwardListPage, CertificatePage, CertificatesPage, MyCertificatesPage, RequestsPage, SchoolCertificatesPage, VerifyPage } from "./pages/Certificates";
 import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
+import { AssignmentPage, CoursePage, CoursesPage, GradebookPage, LecturePage } from "./pages/Learning";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
 const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight"];
@@ -82,6 +83,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/admissions", label: "Admissions", show: s.can("learner:register", "admission:decide") },
     { to: "/classes", label: "Classes", show: s.can("class:manage", "teaching:assign", "learner:register") },
     { to: "/my-classes", label: "My classes", show: me.grants.some((g) => g.role === "TCH") },
+    { to: "/courses", label: "Courses and lectures", show: teacher },
     { to: "/fees", label: "Fees", show: s.can("payment:record", "fee_rules:publish", "invoice:view_pay") && s.cell("invoice:view_pay") !== "A" },
     { to: "/calendar", label: "Calendar", show: s.can("calendar:manage", "curriculum:publish", "class:manage") },
   ];
@@ -112,6 +114,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <nav aria-label="Main">
             {parentOnly && student && <NavLink to="/my-record">My record</NavLink>}
             {parentOnly && student && <NavLink to="/learning">My learning</NavLink>}
+            {parentOnly && <NavLink to="/courses">Courses and lectures</NavLink>}
             {parentOnly && parent && <NavLink to="/children">My children</NavLink>}
             {parentOnly && parent && <NavLink to="/fees">Fees</NavLink>}
             {parentOnly && <NavLink to="/my-behaviour">{student ? "Behaviour and check-in" : "Behaviour"}</NavLink>}
@@ -289,6 +292,11 @@ export function App() {
         <Route path="/transcripts/:id" element={<TranscriptPage />} />
         <Route path="/children" element={<MyChildrenPage />} />
         <Route path="/learning" element={<MyLearningPage />} />
+        <Route path="/courses" element={<CoursesPage />} />
+        <Route path="/courses/:id" element={<CoursePage />} />
+        <Route path="/courses/:id/gradebook" element={<GradebookPage />} />
+        <Route path="/lectures/:id" element={<LecturePage />} />
+        <Route path="/assignments/:id" element={<AssignmentPage />} />
         <Route path="/transfer-records/:id" element={<TransferRecordPage />} />
         <Route path="/fees" element={<FeesPage />} />
         <Route path="/pay/dev/:ref" element={<DevPayPage />} />
