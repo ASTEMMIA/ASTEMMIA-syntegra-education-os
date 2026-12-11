@@ -3,6 +3,7 @@ profiles, the Command Schools curriculum and a nursery and primary school's clas
 
 import dataclasses
 import json
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -247,6 +248,65 @@ async def test_http(client, sm, world):
     assert len(r.json()["already_open"]) == 19
 
 
+async def test_primary_five_ends_primary_and_pupils_go_on_to_jss1(sm, world):
+    """In Army and Command Schools there is no Primary 6: Primary 5 pupils go on to JSS 1, in the
+    same school where it has a junior secondary section, otherwise at a secondary school."""
+    from syntegra.learners import api as lrn
+    from tests.integration.test_learners import S2, pupil
+    from tests.integration.test_staff import CRYPTO
+
+    a = await _army(sm, world)
+    async with sm() as s, s.begin():
+        with _as(a, a.root):
+            assert (await acad.last_primary_year(s, a.root, None)).code == "P5"
+            assert (await acad.last_primary_year(s, a.root, "2026/2027")).code == "P5"
+            # Before the Command Schools curriculum is adopted, primary ends at Primary 6.
+            assert (await acad.last_primary_year(s, a.root, "2025/2026")).code == "P6"
+            assert (await acad.promotion_year(s, a.root, "P4", "2026/2027")).code == "P5"
+            assert (await acad.promotion_year(s, a.root, "P5", "2026/2027")).code == "JSS1"
+            assert await acad.promotion_year(s, a.root, "JSS3", "2026/2027") is None
+            s1 = (await acad.sessions(s))[0]
+            s2 = await acad.create_session(s, acad.SessionIn("2027/2028", list(S2)))
+        with _as(a, a.bodies["DCSS"]):
+            ccs = await defence.register_school(
+                s,
+                defence.SchoolIn(
+                    name="Command Children School Ede",
+                    school_type="CCS",  # nursery, primary and a junior secondary section
+                    formation="2 Division",
+                    lga="Ede North",
+                    state="Osun",
+                    address_line1="Ede Barracks",
+                    town="Ede",
+                ),
+            )
+            depot = next(x for x in await defence.schools(s) if x.name == DEPOT)
+            scopes = {
+                i: (await inst.get_institution(s, i)).scope_node_id
+                for i in (ccs.institution_id, depot.institution_id)
+            }
+        for school, scope in scopes.items():
+            with _as(a, scope):
+                p5 = await acad.create_class(s, school, acad.ClassIn(s1.id, "P5", "D"))
+                await lrn.register_direct(
+                    s,
+                    CRYPTO,
+                    school,
+                    pupil(born=date(2016, 3, 1)),
+                    lrn.EnrolIn(s1.id, "P5", class_id=p5.id),
+                )
+                p4 = await acad.create_class(s, school, acad.ClassIn(s2.id, "P4", "D"))
+                if school == depot.institution_id:  # nursery and primary only
+                    with pytest.raises(ValidationFailed, match="ends primary education here"):
+                        await lrn.promote(s, p5.id, p4.id)
+                    continue
+                with pytest.raises(ValidationFailed, match="into a JSS 1 class"):
+                    await lrn.promote(s, p5.id, p4.id)
+                jss1 = await acad.create_class(s, school, acad.ClassIn(s2.id, "JSS1", "A"))
+                r = await lrn.promote(s, p5.id, jss1.id)
+                assert (r.promoted, r.to_class) == (1, "JSS 1A")
+
+
 async def test_the_depot_school_is_staffed_enrolled_and_running(sm, world, client):
     """Every school module needs people: staff with their roles, class and subject teachers,
     learners with guardians, parents, fee rules, a file plan and the fortnight's activity."""
@@ -345,6 +405,22 @@ async def test_the_depot_school_is_staffed_enrolled_and_running(sm, world, clien
             activity_days=0,
         )
     assert second.fee_rules == 0 and second.registers == 0 and second.learners == 34
+
+    # Primary education ends at Primary 5 here (ADR-049): the leaving certificate closes it.
+    from syntegra.certificates import api as certificates
+
+    async with sm() as s, s.begin():
+        officer = await iam.user_by_login(s, a.tenant.id, "certificates@army.example")
+        with use_context(RequestContext(a.tenant.id, a.root, officer.id)):
+            q = next(x for x in await certificates.qualifications(s) if x.code == "CS-PSLC")
+            assert q.year_code == "P5"
+            with pytest.raises(ValidationFailed, match="closes Primary 5, JSS 3 or SSS 3"):
+                await certificates.create_qualification(
+                    s,
+                    certificates.QualificationIn(
+                        "CS-P6", "Primary 6 certificate", "certificate", "P6", "Not here."
+                    ),
+                )
     assert second.accounts == ["head.ede@army.example"]
 
     with pytest.raises(NotFound, match="not registered"):

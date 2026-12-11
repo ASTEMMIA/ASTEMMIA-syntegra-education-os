@@ -259,8 +259,8 @@
       "code": "CS-PSLC",
       "name": "Command Schools Primary School Leaving Certificate",
       "kind": "certificate",
-      "year_code": "P6",
-      "description": "Awarded by the Army's certificate authority at the end of Primary 6 to Command School pupils who meet its rules."
+      "year_code": "P5",
+      "description": "Awarded by the Army's certificate authority at the end of Primary 5, where primary education ends in Command Schools, to pupils who meet its rules."
     },
     {
       "code": "CS-JSC",

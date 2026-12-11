@@ -2,7 +2,7 @@
  "code": "NG-ARMY-CS",
  "name": "Nigerian Army Command Schools curriculum",
  "authority": "NERDC (national curriculum), adopted by the Directorate of Command Schools Services, Nigerian Army Education Corps",
- "note": "Model subject list for Command Schools, arranged as the NERDC Basic and Senior Secondary Education Curriculum offerings of 8 September 2025 (phased in from Primary 1, Primary 4, JSS 1 and SSS 1), with the early-childhood years from Creche to Kindergarten 1. Religion is one of Christian Religious Studies or Islamic Studies; JSS and SSS learners take one trade; SSS learners take electives from the science, humanities or business groups. Army additions: drill, discipline and leadership (co-curricular) and the green and environmental sustainability strand the Ministry of Defence set for all Armed Forces schools in 2025. Early-years subject areas and periods per week are guides. The Directorate confirms it before adopting it.",
+ "note": "Model subject list for Command Schools, arranged as the NERDC Basic and Senior Secondary Education Curriculum offerings of 8 September 2025 (phased in from Primary 1, Primary 4, JSS 1 and SSS 1), with the early-childhood years from Creche to Kindergarten 1. Primary education in Army and Command Schools ends at Primary 5: there is no Primary 6, and pupils go on from Primary 5 to JSS 1. Religion is one of Christian Religious Studies or Islamic Studies; JSS and SSS learners take one trade; SSS learners take electives from the science, humanities or business groups. Army additions: drill, discipline and leadership (co-curricular) and the green and environmental sustainability strand the Ministry of Defence set for all Armed Forces schools in 2025. Early-years subject areas and periods per week are guides. The Directorate confirms it before adopting it.",
  "subjects": [
   {
    "code": "LIT_E",
@@ -424,8 +424,7 @@
   {
    "years": [
     "P4",
-    "P5",
-    "P6"
+    "P5"
    ],
    "subjects": [
     [

@@ -170,7 +170,7 @@ CREATE TABLE acad.qualification (
 	CONSTRAINT uq_qualification_tenant_id_code UNIQUE (tenant_id, code), 
 	CONSTRAINT ck_qualification_kind CHECK (kind IN ('certificate','micro_credential')), 
 	CONSTRAINT ck_qualification_status CHECK (status IN ('active','retired')), 
-	CONSTRAINT ck_qualification_year_code CHECK (kind = 'micro_credential' OR year_code IN ('P6','JSS3','SSS3'))
+	CONSTRAINT ck_qualification_year_code CHECK (kind = 'micro_credential' OR year_code IN ('P5','P6','JSS3','SSS3'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE acad.curriculum_version (

@@ -31,7 +31,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.academic import api as academic
-from syntegra.academic.domain import TERTIARY_LEVELS, age_problem, next_year, year
+from syntegra.academic.domain import TERTIARY_LEVELS, age_problem, year
 from syntegra.academic.models import AcademicPeriod, ClassGroup
 from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context, use_context
@@ -772,13 +772,20 @@ async def promote(
     later session; those named in ``repeaters`` go to ``repeat_class_id`` (same year)."""
     src = await academic.get_class(session, from_class_id)
     dst = await academic.get_class(session, to_class_id)
-    nxt = next_year(src.year_code)
+    s_from = await academic.get_session(session, src.session_id)
+    s_to = await academic.get_session(session, dst.session_id)
+    nxt = await academic.promotion_year(session, src.scope_node_id, src.year_code, s_from.name)
     if nxt is None:
         raise ValidationFailed(f"{src.name} is the last year: record the learners as graduated")
     if dst.institution_id != src.institution_id or dst.year_code != nxt.code:
+        if nxt.code == "JSS1" and "jss" not in await academic.institution_levels(
+            session, src.institution_id
+        ):
+            raise ValidationFailed(
+                f"{src.name} ends primary education here: record the learners as completed; "
+                "they go on to JSS 1 at a secondary school"
+            )
         raise ValidationFailed(f"promote {src.name} into a {nxt.name} class of the same school")
-    s_from = await academic.get_session(session, src.session_id)
-    s_to = await academic.get_session(session, dst.session_id)
     if s_to.starts_on <= s_from.starts_on:
         raise ValidationFailed("promotion is into a later session")
     rep = None

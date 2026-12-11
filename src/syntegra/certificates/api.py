@@ -352,8 +352,12 @@ async def create_qualification(session: AsyncSession, data: QualificationIn) -> 
     await _require(session, ISSUE, await _root(session), "the certificate authority")
     if data.kind not in QUALIFICATION_KINDS:
         raise ValidationFailed("kind is certificate or micro_credential")
-    if data.kind == "certificate" and data.year_code not in AWARD_YEARS:
-        raise ValidationFailed("a certificate closes Primary 6, JSS 3 or SSS 3")
+    if data.kind == "certificate":
+        last = await academic.last_primary_year(session, await _root(session), None)
+        if data.year_code not in AWARD_YEARS or (
+            data.year_code in ("P5", "P6") and data.year_code != last.code
+        ):
+            raise ValidationFailed(f"a certificate closes {last.name}, JSS 3 or SSS 3")
     code = _text(data.code, "code", 2, 16).upper().replace(" ", "-")
     clash = await session.execute(
         select(Qualification.id).where(Qualification.code == code).execution_options(**BYPASS)

@@ -217,6 +217,12 @@ def test_eligibility_and_scores():
     assert not ent.eligibility(
         e, pupil(1, year_code="P5", documents=("age_declaration", "ca_records"))
     )
+    # Where primary ends at Primary 5 (Army and Command Schools, ADR-049), Primary 5 pupils sit.
+    assert ent.eligibility(e, pupil(1, year_code="P5"), "P5") == []
+    assert ent.eligibility(e, pupil(1, year_code="P6", documents=("age_declaration",)), "P5") == [
+        "only Primary 5 pupils may sit",
+        "see the Primary 4 and 5 continuous assessment records",
+    ]
     assert ent._age(date(2016, 9, 2), date(2027, 9, 1)) == 10
     assert ent._flags(0.1, 0.1, [1, 0, 3, 4], 0) == [
         "too hard",

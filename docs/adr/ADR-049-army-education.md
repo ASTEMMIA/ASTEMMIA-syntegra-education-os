@@ -19,9 +19,18 @@
   * where the NAEC headquarters is (sources disagree between Yaba, Lagos and Abuja);
   * the Depot school's formation (2 Division is assumed for Osogbo);
   * the addresses of the institutions other than the Depot school, which are by locality only.
-* **Primary 5 then Primary 6.** The Army plan opens Primary 1 to 5 as the Army asked. The national
-  Primary 6 remains in the curriculum, and promotion out of Primary 5 still leads to Primary 6.
-  A school that ends at Primary 5 needs a leaving rule (not built).
+* **Primary 5 ends primary education** in Army and Command Schools (migration 0039). There is no
+  Primary 6: pupils go on from Primary 5 to JSS 1. National schools keep Primary 6.
+  * The year primary ends in comes from the curriculum a school follows: Primary 5 when it has
+    Primary 5 entries and none for Primary 6, otherwise Primary 6. The Command Schools curriculum
+    has no Primary 6.
+  * Promotion: Primary 5 is promoted into JSS 1 of the same school where the school has a junior
+    secondary section. In a nursery and primary school, the learners are recorded as completed
+    and go on to JSS 1 at a secondary school.
+  * The primary school leaving certificate closes Primary 5 (`CS-PSLC`). A certificate may close
+    Primary 5 or Primary 6 only where primary ends in that year.
+  * Entrance examinations: where primary ends at Primary 5, only Primary 5 pupils sit, and the
+    Primary 4 and 5 continuous assessment records are seen.
 * **Not yet built (Army C):**
   * the wards of serving personnel, with Army number, rank, unit and service status;
   * fee concessions for them;
