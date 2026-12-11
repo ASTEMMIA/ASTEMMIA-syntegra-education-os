@@ -1,6 +1,7 @@
 /**
  * The Army performance dashboard (ADR-049): every Army school, college and training institution
- * from attendance to examinations. Learner and staff attendance over the last 30 days, approved
+ * from attendance to examinations. Learner and staff attendance over the last 30 days, lectures
+ * delivered in the classroom and online with their attendance (ADR-050), approved
  * results (average and pass rate), learners and teachers, by body and by school type, and the
  * schools that need attention. A school with no learners on the platform yet is "not yet
  * reporting", never a zero.
@@ -21,6 +22,10 @@ interface Group {
   teachers: number;
   attendance_rate: number | null;
   staff_attendance_rate: number | null;
+  lectures: number;
+  online_lectures: number;
+  recorded_lectures: number;
+  lecture_attendance_rate: number | null;
   results: number;
   average_score: string | null;
   pass_rate: number | null;
@@ -43,6 +48,10 @@ interface School {
   learners_per_teacher: number | null;
   attendance_rate: number | null;
   staff_attendance_rate: number | null;
+  lectures: number;
+  online_lectures: number;
+  recorded_lectures: number;
+  lecture_attendance_rate: number | null;
   results: number;
   average_score: string | null;
   pass_rate: number | null;
@@ -100,6 +109,9 @@ function GroupTable({ title, rows, label }: { title: string; rows: Group[]; labe
             <th className="num">Teachers</th>
             <th className="num">Learner attendance</th>
             <th className="num">Staff attendance</th>
+            <th className="num">Lectures</th>
+            <th className="num">Online</th>
+            <th className="num">Lecture attendance</th>
             <th className="num">Average score</th>
             <th className="num">Pass rate</th>
             <th className="num">Need attention</th>
@@ -118,6 +130,11 @@ function GroupTable({ title, rows, label }: { title: string; rows: Group[]; labe
               </td>
               <td className="num">
                 <Rate v={g.staff_attendance_rate} floor={0.9} />
+              </td>
+              <td className="num">{n(g.lectures)}</td>
+              <td className="num">{n(g.online_lectures)}</td>
+              <td className="num">
+                <Rate v={g.lecture_attendance_rate} floor={0.85} />
               </td>
               <td className="num">{g.average_score ?? "—"}</td>
               <td className="num">
@@ -169,6 +186,11 @@ export function ArmyPerformancePage() {
         <Tile label="Learners" value={n(t.learners)} note={`${n(t.teachers)} teachers`} />
         <Tile label={`Learner attendance, ${d.days} days`} value={pct(t.attendance_rate)} />
         <Tile label={`Staff attendance, ${d.days} days`} value={pct(t.staff_attendance_rate)} />
+        <Tile
+          label={`Lectures, ${d.days} days`}
+          value={n(t.lectures)}
+          note={`${n(t.online_lectures)} online or hybrid · ${n(t.recorded_lectures)} recorded · ${pct(t.lecture_attendance_rate)} attended`}
+        />
         <Tile label="Results approved" value={n(t.results)} note={`Average ${t.average_score ?? "—"}`} />
         <Tile label="Pass rate" value={pct(t.pass_rate)} note={`${n(t.attention)} schools need attention`} />
       </section>
@@ -223,6 +245,8 @@ export function ArmyPerformancePage() {
               <th className="num">Per teacher</th>
               <th>Learner attendance</th>
               <th className="num">Staff attendance</th>
+              <th className="num">Lectures</th>
+              <th className="num">Lecture attendance</th>
               <th className="num">Results</th>
               <th className="num">Average</th>
               <th className="num">Pass rate</th>
@@ -246,6 +270,13 @@ export function ArmyPerformancePage() {
                     <td className="num">
                       <Rate v={x.staff_attendance_rate} floor={0.9} />
                     </td>
+                    <td className="num">
+                      {n(x.lectures)}
+                      {x.online_lectures > 0 && <div className="small muted">{n(x.online_lectures)} online</div>}
+                    </td>
+                    <td className="num">
+                      <Rate v={x.lecture_attendance_rate} floor={0.85} />
+                    </td>
                     <td className="num">{n(x.results)}</td>
                     <td className="num">{x.average_score ?? "—"}</td>
                     <td className="num">
@@ -253,7 +284,7 @@ export function ArmyPerformancePage() {
                     </td>
                   </>
                 ) : (
-                  <td colSpan={7} className="muted small">
+                  <td colSpan={9} className="muted small">
                     Not yet reporting: no learners on the platform yet
                   </td>
                 )}

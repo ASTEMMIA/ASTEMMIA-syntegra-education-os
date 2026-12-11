@@ -97,7 +97,7 @@ try {
   await p.getByText("Abuja Municipal, Federal Capital Territory").waitFor();
   await shot(p, "national-defence-college");
 
-  // 7. The Army performance dashboard: every school from attendance to examinations.
+  // 7. The Army performance dashboard: every school from attendance and lectures to examinations.
   await p.getByRole("link", { name: "Army dashboard" }).click();
   await p.getByRole("heading", { name: "Army performance dashboard" }).waitFor();
   await p.getByText("5 of 143", { exact: true }).waitFor();
@@ -105,6 +105,9 @@ try {
   for (const name of ["Command Secondary School, Kaduna", "Depot Nigerian Army Nursery and Primary School"])
     await every.getByRole("link", { name }).waitFor();
   await p.getByRole("region", { name: "By body" }).getByText("Training and Doctrine Command").waitFor();
+  // Lectures delivered in the classroom and online, linked from the learning system (ADR-050).
+  await p.getByRole("region", { name: "Headline figures" }).getByText("Lectures, 30 days").waitFor();
+  await every.getByRole("columnheader", { name: "Lecture attendance" }).waitFor();
   await shot(p, "army-performance-dashboard");
 
   // 8. The schools not yet reporting, and one school's results to date.
