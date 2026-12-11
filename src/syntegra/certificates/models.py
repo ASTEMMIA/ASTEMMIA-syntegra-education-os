@@ -42,7 +42,7 @@ from syntegra.platform.db import Base, Evidential, Hash32, Permanent, TenantScop
 
 S = "acad"
 QUALIFICATION_KINDS = ("certificate", "micro_credential")
-AWARD_YEARS = ("P6", "JSS3", "SSS3")
+AWARD_YEARS = ("P5", "P6", "JSS3", "SSS3")  # P5 where primary ends there (ADR-049)
 QUALIFICATION_STATUSES = ("active", "retired")
 ROUND_STATUSES = ("draft", "submitted", "returned", "issued")
 DECISIONS = ("award", "withhold")

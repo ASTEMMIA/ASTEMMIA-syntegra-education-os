@@ -981,23 +981,30 @@ def _age(born: date, on: date) -> int:
     return on.year - born.year - ((on.month, on.day) < (born.month, born.day))
 
 
-def eligibility(e: EntranceExam, data: CandidateIn) -> list[str]:
-    """Why a pupil cannot sit this examination; empty when they can."""
+def eligibility(e: EntranceExam, data: CandidateIn, final: str = "P6") -> list[str]:
+    """Why a pupil cannot sit this examination; empty when they can. ``final`` is the last
+    primary year where the school stands: Primary 5 in Army and Command Schools (ADR-049)."""
     reasons = []
-    years = ("P5", "P6") if e.allow_primary5 else ("P6",)
-    if data.year_code not in years:
-        reasons.append(
-            "only Primary 6 pupils"
-            + (" and advanced Primary 5 pupils" if e.allow_primary5 else "")
-            + " may sit"
-        )
+    if final == "P5":
+        if data.year_code != "P5":
+            reasons.append("only Primary 5 pupils may sit")
+        records = "Primary 4 and 5"
+    else:
+        years = ("P5", "P6") if e.allow_primary5 else ("P6",)
+        if data.year_code not in years:
+            reasons.append(
+                "only Primary 6 pupils"
+                + (" and advanced Primary 5 pupils" if e.allow_primary5 else "")
+                + " may sit"
+            )
+        records = "Primary 5 and 6"
     if _age(data.date_of_birth, e.age_on) < e.min_age:
         reasons.append(f"the pupil must be {e.min_age} or older on {e.age_on:%d %B %Y}")
     docs = set(data.documents)
     if not docs & {"birth_certificate", "age_declaration"}:
         reasons.append("see a birth certificate or a sworn declaration of age")
     if "ca_records" not in docs:
-        reasons.append("see the Primary 5 and 6 continuous assessment records")
+        reasons.append(f"see the {records} continuous assessment records")
     return reasons
 
 
@@ -1067,7 +1074,9 @@ async def register(session: AsyncSession, exam_id: uuid.UUID, data: CandidateIn)
     unknown = set(data.documents) - set(DOCUMENTS)
     if unknown:
         raise ValidationFailed(f"documents are among {', '.join(DOCUMENTS)}")
-    reasons = eligibility(e, data)
+    jss1 = await academic.get_session(session, e.session_id)
+    final = await academic.last_primary_year(session, e.scope_node_id, jss1.name)
+    reasons = eligibility(e, data, final.code)
     if reasons:
         raise ValidationFailed("not eligible: " + "; ".join(reasons))
     if data.state_of_origin not in STATES:

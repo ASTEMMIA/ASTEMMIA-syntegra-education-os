@@ -33,9 +33,12 @@ from syntegra.academic.domain import (
     SEMESTERS,
     TERMS,
     TERTIARY_LEVELS,
+    YEARS,
+    Year,
     check_session_name,
     class_name,
     national_curriculum,
+    next_year,
     year,
 )
 from syntegra.academic.models import (
@@ -566,23 +569,20 @@ async def adopt(
 
 
 async def resolve_curriculum(
-    session: AsyncSession, scope_id: uuid.UUID, year_code: str, session_name: str
+    session: AsyncSession, scope_id: uuid.UUID, year_code: str, session_name: str | None
 ) -> CurriculumVersion | None:
     """The version that applies to a year at a school in a session: the nearest adoption above
-    the school that covers the year and has started (CEDA §4: exactly one)."""
+    the school that covers the year and has started (CEDA §4: exactly one). With no session, the
+    latest adoption."""
     ctx = current_context()
     chain = await governance.ancestor_ids(session, scope_id) | {scope_id}
-    rows = (
-        await session.execute(
-            select(CurriculumAdoption)
-            .where(
-                CurriculumAdoption.tenant_id == ctx.tenant_id,
-                CurriculumAdoption.scope_node_id.in_(chain),
-                CurriculumAdoption.from_session <= session_name,
-            )
-            .execution_options(**_bypass())
-        )
-    ).scalars()
+    q = select(CurriculumAdoption).where(
+        CurriculumAdoption.tenant_id == ctx.tenant_id,
+        CurriculumAdoption.scope_node_id.in_(chain),
+    )
+    if session_name is not None:
+        q = q.where(CurriculumAdoption.from_session <= session_name)
+    rows = (await session.execute(q.execution_options(**_bypass()))).scalars()
     best: tuple[int, str, CurriculumAdoption] | None = None
     for a in rows:
         if a.years != "*" and year_code not in a.years.split(","):
@@ -592,6 +592,41 @@ async def resolve_curriculum(
         if best is None or key > (best[0], best[1]):
             best = (depth, a.from_session, a)
     return await _version(session, best[2].version_id) if best else None
+
+
+async def last_primary_year(
+    session: AsyncSession, scope_id: uuid.UUID, session_name: str | None
+) -> Year:
+    """The year primary education ends in at a school in a session: the last primary year of the
+    curriculum it follows. Primary 6 under the national curriculum; Primary 5 in Army and
+    Command Schools, whose pupils go on from Primary 5 to JSS 1 (ADR-049)."""
+    v = await resolve_curriculum(session, scope_id, "P1", session_name)
+    if v is not None:
+        codes = (
+            await session.execute(
+                select(CurriculumEntry.year_code)
+                .where(CurriculumEntry.version_id == v.id)
+                .distinct()
+                .execution_options(**_bypass())
+            )
+        ).scalars()
+        primary = [YEARS[c] for c in codes if c in YEARS and YEARS[c].level == "primary"]
+        if primary:
+            return max(primary, key=lambda y: y.order)
+    return YEARS["P6"]
+
+
+async def promotion_year(
+    session: AsyncSession, scope_id: uuid.UUID, year_code: str, session_name: str
+) -> Year | None:
+    """The year a learner is promoted into: the next year of the level, JSS 1 after the last
+    primary year, or None at the end of any other level."""
+    y = year(year_code)
+    if y.level == "primary":
+        last = await last_primary_year(session, scope_id, session_name)
+        if y.order >= last.order:
+            return YEARS["JSS1"]
+    return next_year(y.code)
 
 
 @dataclass(frozen=True, slots=True)
