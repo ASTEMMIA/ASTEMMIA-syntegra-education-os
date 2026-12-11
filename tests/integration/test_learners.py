@@ -435,6 +435,13 @@ async def test_promotion_into_the_next_session(sm, world):
             "Primary 4A",
         )
         assert [m.first_name for m in await lrn.class_list(s, p5a.id)] == ["Chidi"]
+        # Nationally, Primary 5 goes on to Primary 6, and Primary 6 ends primary (ADR-049).
+        assert (await acad.promotion_year(s, a.school, "P5", "2027/2028")).code == "P6"
+        assert await acad.promotion_year(s, a.school, "P6", "2027/2028") is None
+        assert (await acad.last_primary_year(s, a.school, None)).code == "P6"
+        p6a = await acad.create_class(s, a.aba.id, acad.ClassIn(a.s1.id, "P6", "A"))
+        with pytest.raises(ValidationFailed, match="Primary 6A is the last year"):
+            await lrn.promote(s, p6a.id, p5a.id)
         ln = await lrn.get_learner(s, x.learner_id)
         assert [(h.session_name, h.year_code, h.status) for h in ln.history] == [
             ("2027/2028", "P5", "active"),

@@ -611,20 +611,19 @@ async def last_primary_year(
             )
         ).scalars()
         primary = [YEARS[c] for c in codes if c in YEARS and YEARS[c].level == "primary"]
-        if primary:
-            return max(primary, key=lambda y: y.order)
+        return max(primary, key=lambda y: y.order, default=YEARS["P6"])
     return YEARS["P6"]
 
 
 async def promotion_year(
     session: AsyncSession, scope_id: uuid.UUID, year_code: str, session_name: str
 ) -> Year | None:
-    """The year a learner is promoted into: the next year of the level, JSS 1 after the last
-    primary year, or None at the end of any other level."""
+    """The year a learner is promoted into: JSS 1 from Primary 5 where primary education ends
+    there (ADR-049), otherwise the next year of the level, or None at the end of a level."""
     y = year(year_code)
     if y.level == "primary":
         last = await last_primary_year(session, scope_id, session_name)
-        if y.order >= last.order:
+        if y.code == last.code != "P6":
             return YEARS["JSS1"]
     return next_year(y.code)
 

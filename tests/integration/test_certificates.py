@@ -141,6 +141,7 @@ async def test_qualifications(sm, world):
         bad = [
             ({"kind": "diploma"}, "kind is"),
             ({"year_code": "P4"}, "closes Primary 6"),
+            ({"year_code": "P5"}, "closes Primary 6"),  # national primary ends at Primary 6
             ({"rules": {"colour": 1}}, "unknown rules"),
             ({"rules": {"min_average": 101}}, "min_average"),
             ({"rules": {"min_subjects": 30}}, "min_subjects"),
