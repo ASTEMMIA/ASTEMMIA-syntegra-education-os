@@ -1,9 +1,10 @@
 """The Army performance dashboard (ADR-049): every Army school, college and training institution
 from attendance to examinations, for the Army's decision makers.
 
-Learner and staff attendance over the last 30 days, the approved results (average and pass
-rate), learners, teachers and the learner-teacher ratio, rolled up by body, by school type and
-for the whole Army, with the schools that need attention flagged. A school with no learners on
+Learner and staff attendance over the last 30 days, lectures delivered in the classroom and
+online with their attendance (ADR-050), the approved results (average and pass rate), learners,
+teachers and the learner-teacher ratio, rolled up by body, by school type and for the whole Army,
+with the schools that need attention flagged. A school with no learners on
 the platform yet is shown as not yet reporting rather than as zero.
 """
 
@@ -21,6 +22,7 @@ from syntegra.assessment import api as assessment
 from syntegra.attendance import api as attendance
 from syntegra.core.clock import utcnow
 from syntegra.defence import api as defence
+from syntegra.lms import lectures
 from syntegra.monitoring import api as monitoring
 
 DAYS = 30
@@ -45,6 +47,10 @@ class SchoolLine:
     learners_per_teacher: float | None
     attendance_rate: float | None
     staff_attendance_rate: float | None
+    lectures: int  # delivered in the last DAYS days
+    online_lectures: int  # online or hybrid
+    recorded_lectures: int
+    lecture_attendance_rate: float | None
     results: int
     average_score: str | None
     pass_rate: float | None
@@ -61,6 +67,10 @@ class GroupLine:
     teachers: int = 0
     attendance_rate: float | None = None
     staff_attendance_rate: float | None = None
+    lectures: int = 0
+    online_lectures: int = 0
+    recorded_lectures: int = 0
+    lecture_attendance_rate: float | None = None
     results: int = 0
     average_score: str | None = None
     pass_rate: float | None = None
@@ -90,10 +100,14 @@ class _Sum:
     def __init__(self) -> None:
         self.marks = self.present = self.staff = self.staff_ok = self.results = self.passed = 0
         self.points = Decimal(0)
+        self.lec = lectures.LectureStat()
 
     def fill(self, g: GroupLine) -> GroupLine:
         g.attendance_rate = _rate(self.present, self.marks)
         g.staff_attendance_rate = _rate(self.staff_ok, self.staff)
+        g.lectures, g.recorded_lectures = self.lec.delivered, self.lec.recorded
+        g.online_lectures = self.lec.online + self.lec.hybrid
+        g.lecture_attendance_rate = _rate(self.lec.attended, self.lec.expected)
         g.results = self.results
         g.average_score = str(round(self.points / self.results, 2)) if self.results else None
         g.pass_rate = _rate(self.passed, self.results)
@@ -108,6 +122,8 @@ async def performance(session: AsyncSession) -> Performance:
     today = attendance.local_now().date()
     rates = await attendance.rates(session, ids, today - timedelta(days=DAYS), today)
     perf = await assessment.performance(session, ids)
+    now = utcnow()
+    lec = await lectures.delivery(session, now - timedelta(days=DAYS), now)
     names = {b.code: b.name for b in o.bodies}
 
     total = _Sum()
@@ -121,6 +137,7 @@ async def performance(session: AsyncSession) -> Performance:
         staff, staff_ok = rates.staff_by_institution.get(s.institution_id, (0, 0))
         n, ok, pts = perf.by_institution.get(s.institution_id, (0, 0, Decimal(0)))
         teachers = m.teachers if m else 0
+        ls = lec.get(s.institution_id, lectures.LectureStat())
         line = SchoolLine(
             institution_id=s.institution_id,
             name=s.name,
@@ -137,6 +154,10 @@ async def performance(session: AsyncSession) -> Performance:
             learners_per_teacher=round(s.learners / teachers, 1) if teachers else None,
             attendance_rate=_rate(present, marks),
             staff_attendance_rate=_rate(staff_ok, staff),
+            lectures=ls.delivered,
+            online_lectures=ls.online + ls.hybrid,
+            recorded_lectures=ls.recorded,
+            lecture_attendance_rate=_rate(ls.attended, ls.expected),
             results=n,
             average_score=str(round(pts / n, 2)) if n else None,
             pass_rate=_rate(ok, n),
@@ -151,8 +172,8 @@ async def performance(session: AsyncSession) -> Performance:
             g.learners += s.learners
             g.teachers += teachers
             g.attention += int(bool(line.attention))
-            _add(acc[code], marks, present, staff, staff_ok, n, ok, pts)
-        _add(total, marks, present, staff, staff_ok, n, ok, pts)
+            _add(acc[code], marks, present, staff, staff_ok, n, ok, pts, ls)
+        _add(total, marks, present, staff, staff_ok, n, ok, pts, ls)
 
     t = GroupLine(
         "ARMY",
@@ -166,7 +187,7 @@ async def performance(session: AsyncSession) -> Performance:
     order = {b.code: i for i, b in enumerate(o.bodies)}
     lines.sort(key=lambda x: (not x.reporting, -(x.attendance_rate or 0), x.name))
     return Performance(
-        as_of=utcnow(),
+        as_of=now,
         service=o.service,
         days=DAYS,
         total=total.fill(t),
@@ -184,8 +205,20 @@ async def performance(session: AsyncSession) -> Performance:
 
 
 def _add(
-    acc: _Sum, marks: int, present: int, staff: int, staff_ok: int, n: int, ok: int, pts: Decimal
+    acc: _Sum,
+    marks: int,
+    present: int,
+    staff: int,
+    staff_ok: int,
+    n: int,
+    ok: int,
+    pts: Decimal,
+    ls: lectures.LectureStat,
 ) -> None:
+    a = acc.lec
+    acc.lec = lectures.LectureStat(
+        **{k: getattr(a, k) + getattr(ls, k) for k in lectures.LectureStat.__dataclass_fields__}
+    )
     acc.marks += marks
     acc.present += present
     acc.staff += staff

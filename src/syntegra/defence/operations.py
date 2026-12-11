@@ -14,7 +14,8 @@
 * **Learners and their guardians** fill each class, a few guardians have parent accounts, and
   the classes have registers, staff attendance and the term's first tests; with
   ``examinations`` the first-term examinations are taken, and the result sheets submitted and
-  approved, so the Army dashboard has results to show.
+  approved, so the Army dashboard has results to show; with ``lecture_days`` the core subjects'
+  courses are opened and their lectures held in the classroom, online or both (ADR-050).
 * **The Directorate's fee rules** for Command Schools are published, and the school's file plan
   is adopted.
 
@@ -55,6 +56,7 @@ from syntegra.iam import api as iam
 from syntegra.iam.models import AppUser
 from syntegra.learners import api as learners
 from syntegra.learners.models import Enrolment
+from syntegra.lms import demo as lms_demo
 from syntegra.mdm import api as mdm
 from syntegra.mdm.domain import Sex
 from syntegra.pilot import api as pilot
@@ -66,6 +68,7 @@ OPERATIONS = Path(__file__).parent / "data" / "depot-operations.json"
 DEMO_SCHOOLS = Path(__file__).parent / "data" / "army-demo-schools.json"
 FEES_FROM = date(2026, 9, 1)
 STARTED = date(2019, 9, 2)
+LECTURE_SUBJECTS = 3  # demonstration lectures in this many core subjects a class
 
 
 @dataclass
@@ -83,6 +86,7 @@ class OperationsSummary:
     registers: int = 0
     scores: int = 0
     approved_sheets: int = 0
+    lectures: int = 0
     skipped: bool = False
 
 
@@ -230,6 +234,7 @@ async def load_operations(
     doc: dict[str, Any] | None = None,
     activity_days: int = 10,
     examinations: bool = False,
+    lecture_days: int = 0,
     seed: int = 2049,
 ) -> OperationsSummary:
     """Staff, enrol and set running the school named in the operations file (see above)."""
@@ -383,6 +388,20 @@ async def load_operations(
     if examinations:
         with use_context(_ctx(tenant_id, scope)):
             out.approved_sheets = await _examinations(session, classes, seed)
+    if lecture_days:
+        with use_context(_ctx(tenant_id, scope)):
+            core: list[uuid.UUID] = []
+            for c in classes:
+                offered = await academic.class_offerings(session, c.id)
+                core += [o.id for o in offered if o.kind == "core"][:LECTURE_SUBJECTS]
+            lec = await lms_demo.load_lectures(
+                session,
+                core,
+                today=attendance.local_now().date(),
+                days=lecture_days,
+                seed=seed,
+            )
+            out.lectures = lec.delivered
     return out
 
 
@@ -446,6 +465,7 @@ async def load_demo_schools(
                 doc={**base, **change},
                 activity_days=activity_days,
                 examinations=examinations,
+                lecture_days=activity_days,
                 seed=3000 + n,
             )
         )

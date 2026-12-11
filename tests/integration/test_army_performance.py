@@ -2,10 +2,15 @@
 examinations, rolled up by body and school type, with the schools that need attention."""
 
 import json
+from datetime import date
+
+from sqlalchemy import select
 
 from syntegra.defence import operations as ops
 from syntegra.defence import performance as army
 from syntegra.iam import api as iam
+from syntegra.lms import demo as lms_demo
+from syntegra.lms.models import Course
 from tests.integration.test_defence import DEPOT, _army, _as
 from tests.integration.test_staff import CRYPTO
 
@@ -34,10 +39,13 @@ async def test_the_army_sees_every_school_from_attendance_to_examinations(sm, wo
         "NAOWA Nursery and Primary School, Ikeja",
     ]
     assert all(d.learners and d.approved_sheets and d.registers for d in demo)
+    assert all(d.lectures > 0 for d in demo)
     kaduna = demo[0]
     assert kaduna.learners == 6 * 2 * 3  # JSS 1 to SSS 3, two arms each
     assert kaduna.accounts == ["principal.css-kaduna@army.example"] and not kaduna.parents
     assert depot.approved_sheets == 0 and depot.learners > 0  # no examinations asked for
+    assert depot.lectures == 0  # no lectures asked for
+    assert kaduna.lectures == 12 * 3 * 2  # 12 classes, 3 subjects, 2 school days
     async with sm() as s, s.begin():
         again = await ops.load_demo_schools(s, CRYPTO, a.tenant.id, a.bodies)
         assert all(d.skipped for d in again)
@@ -60,8 +68,14 @@ async def test_the_army_sees_every_school_from_attendance_to_examinations(sm, wo
     assert css.demo and css.teachers > 12 and css.learners_per_teacher is not None
     assert css.attendance_rate is not None and css.staff_attendance_rate is not None
     assert css.results > 0 and css.average_score is not None and css.pass_rate is not None
+    assert css.lectures == 72 and css.online_lectures > 0
+    assert 0 < css.lecture_attendance_rate <= 1
+    assert p.total.lectures == sum(d.lectures for d in demo) and p.total.online_lectures > 0
+    assert p.total.recorded_lectures > 0 and p.total.lecture_attendance_rate is not None
+    assert dcss.lectures == p.total.lectures and tradoc.lectures == 0
     d = next(x for x in p.schools if x.name == DEPOT)
     assert d.results == 0 and d.average_score is None and d.pass_rate is None
+    assert d.lectures == 0 and d.lecture_attendance_rate is None
     quiet = next(x for x in p.schools if x.school_type == "TRG")
     assert not quiet.reporting and quiet.attention == [] and quiet.attendance_rate is None
     assert all(x.attention for x in p.attention)
@@ -88,4 +102,33 @@ def test_why_a_school_needs_attention():
         "Learner attendance below 90%",
         "Staff attendance below 90%",
         "Pass rate below 50%",
+    ]
+
+
+async def test_demonstration_lectures_run_once(sm, world):
+    """Loading the lectures again writes nothing more; a course already open is reused."""
+    a = await _army(sm, world)
+    small = [
+        {**x, "learners_per_class": dict.fromkeys(x["learners_per_class"], 2)}
+        for x in json.loads(ops.DEMO_SCHOOLS.read_text(encoding="utf-8"))["schools"][2:3]
+    ]
+    async with sm() as s, s.begin():
+        [ccs] = await ops.load_demo_schools(
+            s, CRYPTO, a.tenant.id, a.bodies, activity_days=1, examinations=False, schools=small
+        )
+        assert ccs.lectures > 0
+        with _as(a, a.root):
+            [course] = (await s.execute(select(Course).limit(1))).scalars()
+            first = await lms_demo.load_lectures(
+                s, [course.offering_id], today=date.today(), days=1, seed=1
+            )
+    assert (first.courses, first.delivered, first.scheduled, first.attendance) == (0, 0, 0, 0)
+
+
+def test_demonstration_school_days_skip_weekends() -> None:
+    # Monday 14 December 2026: the three school days before it are Wed-Fri.
+    assert lms_demo._school_days(date(2026, 12, 14), 3) == [
+        date(2026, 12, 9),
+        date(2026, 12, 10),
+        date(2026, 12, 11),
     ]
