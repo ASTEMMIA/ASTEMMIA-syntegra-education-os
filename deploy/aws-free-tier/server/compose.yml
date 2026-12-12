@@ -40,7 +40,9 @@ services:
     volumes:
       - mysql:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      # TCP, not the socket: during first-run initialisation MySQL answers on the
+      # socket while networking is still off, which would report healthy too early.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 5s
       retries: 60
 
@@ -50,7 +52,8 @@ services:
     depends_on: { mysql: { condition: service_healthy } }
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-    entrypoint: ["sh", "-c", "mysql -hmysql -uroot -p\"$$MYSQL_ROOT_PASSWORD\" -e \"GRANT ALL ON *.* TO 'syntegra'@'%'\""]
+    # Retries for up to two minutes in case the server is still finishing start-up.
+    entrypoint: ["sh", "-c", "for i in $$(seq 1 24); do mysql -hmysql -uroot -p\"$$MYSQL_ROOT_PASSWORD\" -e \"GRANT ALL ON *.* TO 'syntegra'@'%'\" && exit 0; sleep 5; done; exit 1"]
 
   # Named volumes start out owned by root; the app runs as uid 10001.
   documents-owner:
