@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import distinct, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from syntegra.core.clock import utcnow
@@ -81,7 +81,7 @@ async def sweep(
     async with sessionmaker() as session, session.begin():
         tenants = (
             await session.execute(
-                select(distinct(DocumentVersion.tenant_id)).execution_options(**BYPASS)
+                select(DocumentVersion.tenant_id).distinct().execution_options(**BYPASS)
             )
         ).scalars()
         for tenant_id in list(tenants):
