@@ -22,6 +22,10 @@ dependencies = [
     "boto3>=1.40",
     "python-multipart>=0.0.20",
     "segno>=1.6",
+    "pypdf>=6",
+    "pypdfium2>=4.30",
+    "zxing-cpp>=2.3",
+    "pillow>=11",
 ]
 
 [dependency-groups]
@@ -33,7 +37,7 @@ dev = [
     "ruff>=0.5",
     "import-linter>=2.0",
     "coverage>=7.5",
-    "boto3-stubs[s3,sesv2,sqs]>=1.40",
+    "boto3-stubs[s3,sesv2,sqs,textract]>=1.40",
 ]
 
 [build-system]
@@ -95,7 +99,7 @@ forbidden_modules = ["syntegra.web", "fastapi"]
 [[tool.importlinter.contracts]]
 name = "Domain layer is framework-free (ports and adapters, §10.1)"
 type = "forbidden"
-source_modules = ["syntegra.governance.domain", "syntegra.iam.domain", "syntegra.mdm.domain", "syntegra.institutions.domain", "syntegra.workflow.domain", "syntegra.hr.domain", "syntegra.records.domain", "syntegra.academic.domain", "syntegra.assessment.domain", "syntegra.billing.domain", "syntegra.notifications.domain", "syntegra.certificates.credential", "syntegra.compliance.domain", "syntegra.certificates.pdf", "syntegra.defence.domain", "syntegra.defence.rules", "syntegra.core"]
+source_modules = ["syntegra.governance.domain", "syntegra.iam.domain", "syntegra.mdm.domain", "syntegra.institutions.domain", "syntegra.workflow.domain", "syntegra.hr.domain", "syntegra.records.domain", "syntegra.records.sheets", "syntegra.academic.domain", "syntegra.assessment.domain", "syntegra.billing.domain", "syntegra.notifications.domain", "syntegra.certificates.credential", "syntegra.compliance.domain", "syntegra.certificates.pdf", "syntegra.defence.domain", "syntegra.defence.rules", "syntegra.core"]
 forbidden_modules = ["sqlalchemy", "fastapi"]
 allow_indirect_imports = true
 

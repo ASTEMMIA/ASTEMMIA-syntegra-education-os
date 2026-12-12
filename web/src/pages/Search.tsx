@@ -3,8 +3,11 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { useLoad, useSession } from "../session";
 import { Chip, Empty, ErrorNote, Field, Loading, PageHead, Status } from "../components/ui";
-import { DOC_TYPES, type Doc, type Items } from "../types";
+import { CLASSIFICATIONS, DOC_TYPES, type SearchPage as Page } from "../types";
 import { date, words } from "../format";
+import { rangeLabel } from "../records";
+
+const PER_PAGE = 20;
 
 /** Search the repository. Results only ever include what the signed-in person may read here. */
 export function SearchPage() {
@@ -13,21 +16,26 @@ export function SearchPage() {
   const q = params.get("q") ?? "";
   const docType = params.get("type") ?? "";
   const status = params.get("status") ?? "";
+  const level = params.get("level") ?? "";
+  const from = params.get("from") ?? "";
+  const to = params.get("to") ?? "";
+  const offset = Number(params.get("at") ?? "0") || 0;
   const [text, setText] = useState(q);
   const inst = s.institution;
 
   const res = useLoad(
     () =>
-      api<Items<Doc>>("/v1/documents", {
-        query: { q, doc_type: docType, status, institution_id: inst?.id, limit: 100 },
+      api<Page>("/v1/documents", {
+        query: { q, doc_type: docType, status, classification: level, date_from: from, date_to: to, institution_id: inst?.id, limit: PER_PAGE, offset },
       }),
-    [q, docType, status, inst?.id],
+    [q, docType, status, level, from, to, offset, inst?.id],
   );
 
   const set = (k: string, v: string) => {
     const next = new URLSearchParams(params);
     if (v) next.set(k, v);
     else next.delete(k);
+    if (k !== "at") next.delete("at");
     setParams(next, { replace: true });
   };
 
@@ -79,6 +87,20 @@ export function SearchPage() {
             </select>
           )}
         </Field>
+        <Field label="Classification">
+          {(id) => (
+            <select id={id} value={level} onChange={(e) => set("level", e.target.value)}>
+              <option value="">Any you may read</option>
+              {CLASSIFICATIONS.map((c) => (
+                <option key={c} value={c}>
+                  {words(c)}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="Dated from">{(id) => <input id={id} type="date" value={from} onChange={(e) => set("from", e.target.value)} />}</Field>
+        <Field label="Dated to">{(id) => <input id={id} type="date" value={to} onChange={(e) => set("to", e.target.value)} />}</Field>
       </div>
       <p className="muted small">
         You see only the records your role may open here. Restricted and safeguarding records ask why you need them before
@@ -92,40 +114,37 @@ export function SearchPage() {
         </Empty>
       )}
       {res.data && res.data.items.length > 0 && (
-        <div className="table-wrap">
-          <table className="table">
-            <caption className="sr">Records found</caption>
-            <thead>
-              <tr>
-                <th>Record</th>
-                <th>Type</th>
-                <th>Dated</th>
-                <th>Classification</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {res.data.items.map((d) => (
-                <tr key={d.id}>
-                  <td>
-                    <Link to={`/documents/${d.id}`} className="strong">
-                      {d.title}
-                    </Link>
-                    <div className="mono muted small">{d.document_number}</div>
-                  </td>
-                  <td>{words(d.doc_type)}</td>
-                  <td className="nowrap">{date(d.document_date)}</td>
-                  <td>
-                    <Chip level={d.classification} />
-                  </td>
-                  <td>
-                    <Status value={d.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <p className="muted small" role="status">
+            {rangeLabel(res.data.offset, res.data.items.length, res.data.total)} records{q ? ", best matches first" : ""}
+          </p>
+          <ol className="results">
+            {res.data.items.map((d) => (
+              <li key={d.id} className="result">
+                <Link to={`/documents/${d.id}`} className="strong">
+                  {d.title}
+                </Link>{" "}
+                <Chip level={d.classification} /> <Status value={d.status} />
+                <div className="mono muted small">
+                  {d.document_number} · {words(d.doc_type)} · {date(d.document_date)}
+                </div>
+                {d.snippet.length > 0 && (
+                  <p className="snippet">
+                    {d.snippet.map((seg, i) => (seg.hit ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>))}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+          <nav className="row wrap" aria-label="Pages of results">
+            <button className="btn btn-quiet" disabled={offset === 0} onClick={() => set("at", String(Math.max(0, offset - PER_PAGE)))}>
+              Previous
+            </button>
+            <button className="btn btn-quiet" disabled={offset + PER_PAGE >= res.data.total} onClick={() => set("at", String(offset + PER_PAGE))}>
+              Next
+            </button>
+          </nav>
+        </>
       )}
     </div>
   );

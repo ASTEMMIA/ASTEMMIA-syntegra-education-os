@@ -5,6 +5,7 @@ import { useLoad, useNames, useSession } from "../session";
 import { Button, Chip, Dl, ErrorNote, Field, Loading, PageHead, Status, useAction } from "../components/ui";
 import { CLASSIFICATIONS, DOC_TYPES, type Access, type DocDetail, type Items, type PaperFile } from "../types";
 import { bytes, date, dateTime, words } from "../format";
+import { OcrPanel, PrintButton, SharePanel } from "./RecordsMore";
 
 function needsPurpose(e: unknown): boolean {
   return e instanceof ApiError && e.status === 422 && /purpose/i.test(e.detail);
@@ -119,6 +120,7 @@ function DocumentView({ d, purpose, reload }: { d: DocDetail; purpose: string | 
         <Button kind="secondary" busy={save.busy} onClick={() => void save.run()}>
           Download
         </Button>
+        <PrintButton docId={doc.id} purpose={purpose ?? undefined} />
         {s.can("document:index") && doc.status === "indexed" && (
           <Button busy={verify.busy} onClick={() => void verify.run()}>
             Verify
@@ -189,6 +191,8 @@ function DocumentView({ d, purpose, reload }: { d: DocDetail; purpose: string | 
       </div>
       <div className="panels">
         {s.can("document:index") && <IndexPanel d={d} reload={reload} />}
+        {s.can("document:index", "records:admin") && <OcrPanel docId={doc.id} onRead={reload} />}
+        {s.can("document:share") && doc.classification !== "special" && <SharePanel docId={doc.id} />}
         {s.can("document:capture") && <VersionPanel docId={doc.id} reload={reload} />}
         {s.can("records:admin", "records:oversight") && <ClassifyPanel d={d} reload={reload} />}
         {s.can("records:oversight", "audit:view") && <AccessPanel docId={doc.id} />}
@@ -238,8 +242,12 @@ function IndexPanel({ d, reload }: { d: DocDetail; reload: () => void }) {
       </p>
       {d.proposed && doc.status === "captured" && (
         <div className="note-info">
-          Suggested from the scan: <strong>{String(d.proposed.title ?? "")}</strong>
-          {d.proposed.document_date ? `, dated ${date(String(d.proposed.document_date))}` : ""}.{" "}
+          Suggested from the scan (not applied until you accept it): <strong>{String(d.proposed.title ?? "")}</strong>
+          {d.proposed.doc_type ? `, ${words(String(d.proposed.doc_type))}` : ""}
+          {d.proposed.document_date ? `, dated ${date(String(d.proposed.document_date))}` : ""}
+          {Array.isArray(d.proposed.names) && d.proposed.names.length ? `; names: ${d.proposed.names.join(", ")}` : ""}
+          {Array.isArray(d.proposed.numbers) && d.proposed.numbers.length ? `; numbers: ${d.proposed.numbers.join(", ")}` : ""}
+          {typeof d.proposed.confidence === "number" ? ` (${d.proposed.confidence}% read confidence)` : ""}.{" "}
           <Button kind="secondary" busy={save.busy} onClick={() => void save.run(true)}>
             Accept the suggestion
           </Button>

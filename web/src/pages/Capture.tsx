@@ -4,7 +4,8 @@ import { api, newKey } from "../api";
 import { useLoad, useNames, useSession } from "../session";
 import { Button, Dl, Empty, ErrorNote, Field, Loading, PageHead, Status, UserPicker, useAction } from "../components/ui";
 import { NeedInstitution } from "../App";
-import { DOC_TYPES, type Batch, type Items } from "../types";
+import { BoxScan, SeparatorSheets, StatementPanel } from "./RecordsMore";
+import { DOC_TYPES, type Batch, type Contract, type Items } from "../types";
 import { bytes, words } from "../format";
 
 interface BatchItem {
@@ -64,6 +65,12 @@ export function CapturePage() {
         </div>
       )}
       {current && <Scanner batch={current} done={mine.reload} />}
+      {current && (current.status === "open" || current.status === "rejected") && (
+        <>
+          <SeparatorSheets batchId={current.id} institutionId={current.institution_id} />
+          <BoxScan batchId={current.id} onFiled={mine.reload} />
+        </>
+      )}
     </div>
   );
 }
@@ -328,6 +335,8 @@ function NewBatch({ institutionId, done }: { institutionId: string; done: () => 
   const [kind, setKind] = useState<"in_house" | "contractor">("in_house");
   const [contractor, setContractor] = useState("");
   const [contract, setContract] = useState("");
+  const [contractId, setContractId] = useState("");
+  const contracts = useLoad(() => api<Items<Contract>>("/v1/digitisation-contracts"), []);
   const [operator, setOperator] = useState<{ id: string; display_name: string; login: string } | null>(null);
   const open = useAction(
     () =>
@@ -336,8 +345,9 @@ function NewBatch({ institutionId, done }: { institutionId: string; done: () => 
           description: description.trim(),
           operator_kind: kind,
           operator_user_id: operator!.id,
-          contractor_name: kind === "contractor" ? contractor.trim() : null,
+          contractor_name: kind === "contractor" ? contractor.trim() || null : null,
           contract_reference: kind === "contractor" ? contract.trim() || null : null,
+          contract_id: kind === "contractor" ? contractId || null : null,
         },
       }),
     () => {
@@ -370,8 +380,27 @@ function NewBatch({ institutionId, done }: { institutionId: string; done: () => 
         </fieldset>
         {kind === "contractor" && (
           <>
-            <Field label="Contractor">{(id) => <input id={id} value={contractor} onChange={(e) => setContractor(e.target.value)} required />}</Field>
-            <Field label="Contract reference">{(id) => <input id={id} value={contract} onChange={(e) => setContract(e.target.value)} />}</Field>
+            <Field label="Scanning contract" hint="Batches under a registered contract are billed at its rates.">
+              {(id) => (
+                <select id={id} value={contractId} onChange={(e) => setContractId(e.target.value)}>
+                  <option value="">None registered: name the contractor</option>
+                  {contracts.data?.items
+                    .filter((c) => c.status === "active")
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.contract_reference} · {c.contractor_name}
+                        {c.demo ? " (demonstration)" : ""}
+                      </option>
+                    ))}
+                </select>
+              )}
+            </Field>
+            {!contractId && (
+              <>
+                <Field label="Contractor">{(id) => <input id={id} value={contractor} onChange={(e) => setContractor(e.target.value)} required />}</Field>
+                <Field label="Contract reference">{(id) => <input id={id} value={contract} onChange={(e) => setContract(e.target.value)} />}</Field>
+              </>
+            )}
           </>
         )}
         <Field label="Operator" hint="Only this person can scan into the batch.">
@@ -453,6 +482,8 @@ export function BatchPage() {
           </section>
         )}
       </div>
+      {s.can("records:admin") && (b.status === "open" || b.status === "rejected") && <SeparatorSheets batchId={b.id} institutionId={inst.id} />}
+      {b.contract_reference && <StatementPanel key={b.status} batchId={b.id} />}
       <section className="panel">
         <h2>Documents in the batch</h2>
         <ErrorNote error={items.error} />

@@ -371,6 +371,58 @@ async def compliance_run(tenant_codes: list[str], on: str | None) -> list[dict[s
     return out
 
 
+async def records_worker(once: bool, sweep_every: int = 3600) -> None:
+    """Records (ADR-053): OCR the queued scans, send changed documents to the search index, and
+    sweep stored files for integrity (every ``sweep_every`` seconds)."""
+    from syntegra.platform.blobstore import build_blob_store
+    from syntegra.platform.ocr import build_ocr
+    from syntegra.platform.search_index import build_search_index
+    from syntegra.records import capture, integrity
+    from syntegra.records import search as records_search
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    sm = make_sessionmaker(engine)
+    store, ocr, index = (
+        build_blob_store(settings),
+        build_ocr(settings),
+        build_search_index(settings),
+    )
+    last_sweep = 0.0
+    loop = asyncio.get_running_loop()
+    while True:
+        counts: dict[str, object] = {}
+        if ocr is not None:
+            counts["ocr"] = await capture.process_due(
+                sm, ocr, store, max_attempts=settings.ocr_max_attempts
+            )
+        if index is not None:
+            counts["indexed"] = await records_search.push_due(sm, index)
+        if loop.time() - last_sweep >= sweep_every:
+            counts["integrity"] = await integrity.sweep(sm, store)
+            last_sweep = loop.time()
+        print(json.dumps(counts))
+        if once:
+            break
+        await asyncio.sleep(5 if any(counts.values()) else 20)
+    await engine.dispose()
+
+
+async def records_reindex(tenant_code: str) -> None:
+    """Rebuild a tenant's OpenSearch index from the database (ADR-053)."""
+    from syntegra.platform.search_index import build_search_index
+    from syntegra.records import search as records_search
+
+    settings = get_settings()
+    index = build_search_index(settings)
+    if index is None:
+        raise SystemExit("search runs in the database (SYNTEGRA_SEARCH_BACKEND=sql): nothing to do")
+    engine = make_engine(settings.database_url)
+    n = await records_search.reindex(make_sessionmaker(engine), index, tenant_code)
+    print(json.dumps({"indexed": n}))
+    await engine.dispose()
+
+
 async def email_test(to: str) -> None:
     """Send one message straight through the configured sender, to prove the SES set-up
     (verified identity, region, IAM permission, sandbox) before real email depends on it."""
@@ -666,6 +718,11 @@ def main() -> None:
     )
     cr.add_argument("--tenant", action="append", default=[], help="e.g. NG-AB (default: all)")
     cr.add_argument("--on", help="the day to measure, YYYY-MM-DD (default: today)")
+    rw = sub.add_parser("records-worker", help="OCR, search indexing and integrity sweeps")
+    rw.add_argument("--once", action="store_true")
+    rw.add_argument("--sweep-every", type=int, default=3600, help="seconds between sweeps")
+    ri = sub.add_parser("records-reindex", help="rebuild a tenant's search index")
+    ri.add_argument("--tenant-code", required=True)
     et = sub.add_parser("email-test", help="send one test message through the configured sender")
     et.add_argument("--to", required=True)
     sc = sub.add_parser("seed-curriculum", help="load the national school curriculum")
@@ -750,6 +807,10 @@ def main() -> None:
         asyncio.run(daybook(args.once))
     elif args.cmd == "compliance":
         print(json.dumps(asyncio.run(compliance_run(args.tenant, args.on)), indent=2))
+    elif args.cmd == "records-worker":
+        asyncio.run(records_worker(args.once, args.sweep_every))
+    elif args.cmd == "records-reindex":
+        asyncio.run(records_reindex(args.tenant_code))
     elif args.cmd == "email-test":
         asyncio.run(email_test(args.to))
     elif args.cmd == "seed-curriculum":

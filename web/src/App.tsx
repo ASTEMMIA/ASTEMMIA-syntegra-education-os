@@ -10,6 +10,7 @@ import { FilesPage, FilePage } from "./pages/Files";
 import { FilePlanPage } from "./pages/FilePlan";
 import { CapturePage, BatchesPage, BatchPage } from "./pages/Capture";
 import { DispositionsPage } from "./pages/Dispositions";
+import { ArchivesPage, BillingPage, OcrQueuePage, TransferPage } from "./pages/RecordsMore";
 import { OversightPage } from "./pages/Oversight";
 import { ClassPage, ClassesPage, MyClassesPage } from "./pages/Classes";
 import { AdmissionsPage } from "./pages/Admissions";
@@ -51,7 +52,7 @@ import { AssignmentPage, CoursePage, CoursesPage, GradebookPage, LecturePage } f
 import { RubricsPage } from "./pages/Rubrics";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
-const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight"];
+const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight", "/ocr", "/billing", "/archives"];
 
 interface NavItem {
   to: string;
@@ -105,7 +106,10 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/file-plan", label: "File plan", show: s.can("file:manage", "records:admin", "records:oversight") },
     { to: "/capture", label: "My scanning", show: s.can("document:capture") },
     { to: "/batches", label: "Batches", show: s.can("records:admin", "document:index", "records:oversight") },
-    { to: "/dispositions", label: "Paper disposal", show: s.can("disposal:approve", "records:admin", "records:oversight") },
+    { to: "/ocr", label: "Reading scans", show: s.can("records:admin") },
+    { to: "/billing", label: "Scanning billing", show: s.can("records:admin", "records:oversight") },
+    { to: "/archives", label: "To the State Archives", show: s.can("records:admin", "archives:receive") },
+    { to: "/dispositions", label: "Paper disposal", show: s.can("archives:receive", "records:oversight") },
     { to: "/oversight", label: "Overview", show: s.can("records:oversight", "records:admin") },
   ];
   const scopes = me.grants.filter((g, i, a) => a.findIndex((x) => x.scope_node_id === g.scope_node_id) === i);
@@ -337,6 +341,10 @@ export function App() {
         <Route path="/batches" element={<BatchesPage />} />
         <Route path="/batches/:id" element={<BatchPage />} />
         <Route path="/dispositions" element={<DispositionsPage />} />
+        <Route path="/ocr" element={<OcrQueuePage />} />
+        <Route path="/billing" element={<BillingPage />} />
+        <Route path="/archives" element={<ArchivesPage />} />
+        <Route path="/archives/:id" element={<TransferPage />} />
         <Route path="/oversight" element={<OversightPage />} />
         <Route path="/learners" element={<LearnersPage />} />
         <Route path="/learners/:id" element={<LearnerPage />} />

@@ -1,6 +1,7 @@
 """Document and records management (ADR-027)."""
 
 import hashlib
+import uuid
 from datetime import date, timedelta
 
 import orjson
@@ -12,6 +13,7 @@ from syntegra.core.errors import Conflict, Forbidden, InvariantViolation, NotFou
 from syntegra.iam import api as iam
 from syntegra.platform.blobstore import BlobExists, LocalBlobStore
 from syntegra.records import api as rec
+from syntegra.records import pages, transfer
 from syntegra.records.domain import (
     Numbering,
     check_content,
@@ -120,17 +122,27 @@ async def test_file_plan_numbering_and_tracking(sm, world):
                 title="Community volunteers",
                 numbering="annual",
                 classification="internal",
-                paper_rule="destroy",
-                paper_retain_years=3,
+                paper_rule="transfer_archives",
             ),
         )
         assert (local.code, local.plan) == ("PRI/9", "local")
+        # State decision, 11 December 2026: paper goes to the State Archives, which set its
+        # retention; a school neither destroys it nor sets years.
+        for rule, years in (("destroy", None), ("retain", None), ("transfer_archives", 3)):
+            with pytest.raises(ValidationFailed, match="State Archives"):
+                await rec.add_series(
+                    s,
+                    a.aba.id,
+                    rec.SeriesIn(
+                        "PRI", "Primary", "PRI/8", "Other", "annual", "internal", rule, years
+                    ),
+                )
         with pytest.raises(Conflict, match="already exists"):
             await rec.add_series(
                 s,
                 a.aba.id,
                 rec.SeriesIn(
-                    "PRI", "Primary", "PRI/9", "Again", "annual", "internal", "destroy", 3
+                    "PRI", "Primary", "PRI/9", "Again", "annual", "internal", "transfer_archives"
                 ),
             )
         # Personal files: one per person, numbered within the series.
@@ -390,51 +402,158 @@ async def test_records_are_permanent(sm, world):
             await s.rollback()
 
 
-async def test_paper_disposition_after_digitisation(sm, world):
+async def test_paper_goes_to_the_state_archives(sm, world):
+    """State decision, 11 December 2026: digitised paper is consigned to the State Archives,
+    approved by a second person, handed over and received; the Archives alone decide later."""
     a = await _captured(sm, await _setup(sm, world))
+    root = a.tenant.root_scope_node_id
+    async with sm() as s, s.begin(), as_(a, scope=root):
+        arch2 = await _user(s, a, "archives2@abia.example", "ARCH", root)
     async with sm() as s, s.begin(), as_(a, a.rec, a.school):
-        with pytest.raises(Conflict, match="only a closed file"):
-            await rec.request_disposition(s, a.file.id, "destroy", reason="LRN/2: 6 years")
-        await rec.close_file(s, a.file.id, closed_on=date(2012, 7, 20))
+        loose = await rec.open_file(s, a.series["GOV/2"].id, rec.FileIn("Minutes", "Office"))
+        with pytest.raises(Forbidden):  # schools no longer decide what happens to paper
+            await rec.request_disposition(s, a.file.id, "destroy", reason="space")
+        [due] = await transfer.due(s, a.aba.id)
+        assert (due.file.id, due.documents, due.pages, due.held, due.out) == (
+            a.file.id,
+            2,
+            3,
+            False,
+            False,
+        )
+        await rec.set_legal_hold(s, a.file.id, True)
+        assert (await transfer.due(s, a.aba.id))[0].held
+        problems = [
+            ([], "choose the files"),
+            ([(a.file.id, "B1"), (a.file.id, "B2")], "listed twice"),
+            ([(a.file.id, "B1")], "legal hold"),
+            ([(loose.id, "B1")], "not digitised"),
+        ]
+        for files, msg in problems:
+            with pytest.raises(ValidationFailed, match=msg):
+                await transfer.prepare(s, a.aba.id, files)
+        await rec.set_legal_hold(s, a.file.id, False)
+        with pytest.raises(ValidationFailed, match="box label"):
+            await transfer.prepare(s, a.aba.id, [(a.file.id, " ")])
+        f = await rec._file(s, a.file.id)
+        f.holder_name = "LGEA office"
+        await s.flush()
+        assert (await transfer.due(s, a.aba.id))[0].out
+        with pytest.raises(ValidationFailed, match="booked out"):
+            await transfer.prepare(s, a.aba.id, [(a.file.id, "B1")])
+        f.holder_name = None
+        await s.flush()
+        first = await transfer.prepare(s, a.aba.id, [(a.file.id, "B1")])
+        assert (await transfer.cancel(s, first.id)).status == "cancelled"
+        with pytest.raises(Conflict):
+            await transfer.cancel(s, first.id)
+        t = await transfer.prepare(s, a.aba.id, [(a.file.id, "BOX 1")], note="Learner files A-E")
+        assert t.consignment_number.startswith("ATC-") and (t.files, t.boxes, t.documents) == (
+            1,
+            1,
+            2,
+        )
+        assert (
+            t.items[0].batches == [a.batch.batch_number] and await transfer.due(s, a.aba.id) == []
+        )
+        with pytest.raises(ValidationFailed, match="another consignment"):
+            await transfer.prepare(s, a.aba.id, [(a.file.id, "B2")])
+        with pytest.raises(Conflict, match="four-eyes"):
+            await transfer.approve(s, t.id)
+        with pytest.raises(Conflict, match="approve it first"):
+            await transfer.hand_over(s, t.id, reference="SA/2026/1", on=date(2026, 12, 1))
+        with pytest.raises(NotFound):
+            await transfer.get(s, uuid.uuid4())
+    async with sm() as s, s.begin(), as_(a, a.arch, root):
+        with pytest.raises(ValidationFailed, match="another institution"):
+            await transfer.prepare(s, a.umu.id, [(a.file.id, "B1")])
+    async with sm() as s, s.begin(), as_(a, a.rec2, a.school):
+        assert (await transfer.approve(s, t.id)).status == "approved"
+        with pytest.raises(Conflict, match="is approved"):
+            await transfer.approve(s, t.id)
+        with pytest.raises(ValidationFailed, match="reference"):
+            await transfer.hand_over(s, t.id, reference=" ", on=date(2026, 12, 1))
+        with pytest.raises(ValidationFailed, match="future"):
+            await transfer.hand_over(s, t.id, reference="SA/1", on=today() + timedelta(days=1))
+    async with sm() as s, s.begin(), as_(a, a.arch, root):
+        with pytest.raises(Conflict, match="not handed over"):
+            await transfer.receive(s, t.id)
+    async with sm() as s, s.begin(), as_(a, a.rec, a.school):
+        out = await transfer.hand_over(s, t.id, reference="ABSA/TR/2026/07", on=today())
+        assert (out.status, out.transfer_reference) == ("handed_over", "ABSA/TR/2026/07")
+        with pytest.raises(Conflict):
+            await transfer.cancel(s, t.id)
+        with pytest.raises(Forbidden):  # only the State Archives receive
+            await transfer.receive(s, t.id)
+        await rec.set_legal_hold(s, a.file.id, True)
+    with pytest.raises(Conflict, match="legal hold"):
+        async with sm() as s, s.begin(), as_(a, a.arch, root):
+            await transfer.receive(s, t.id)
+    async with sm() as s, s.begin(), as_(a, a.rec, a.school):
+        await rec.set_legal_hold(s, a.file.id, False)
+    async with sm() as s, s.begin(), as_(a, a.arch, root):
+        got = await transfer.receive(s, t.id, note="Boxes checked against the list")
+        assert (got.status, got.received_by) == ("received", a.arch)
+        held = await rec.get_file(s, a.file.id)
+        assert (held.status, held.holder_name) == ("transferred", "Abia State Archives")
+        moves = await rec.file_history(s, a.file.id)
+        assert moves[-1].kind == "to_archives" and "ABSA/TR/2026/07" in moves[-1].note
+        assert [x.id for x in await transfer.consignments(s, status="received")] == [t.id]
+        mine = await transfer.consignments(s, institution_id=a.aba.id)
+        assert [x.status for x in mine] == ["cancelled", "received"]
+        with pytest.raises(ValidationFailed, match="is transferred"):
+            await transfer.prepare(s, a.aba.id, [(a.file.id, "B9")])
+        assert [f.id for f in await rec.due_for_disposition(s)] == [a.file.id]
+        csv_text = transfer.as_csv(got)
+        assert csv_text.splitlines()[0] == ",".join(transfer.HEAD) and "BOX 1" in csv_text
+        assert pages.page_count(transfer.as_pdf(got), pages.PDF) == 1
+        assert "ATC-" in pages.page_texts(transfer.as_pdf(got), pages.PDF)[0]
+        # The Archives' own decision on paper they hold, four-eyes, logged.
         assert [f.id for f in await rec.due_for_disposition(s, a.aba.id)] == [a.file.id]
+        with pytest.raises(ValidationFailed, match="destroy or keep"):
+            await rec.request_disposition(s, a.file.id, "transfer_archives", reason="x")
+        with pytest.raises(ValidationFailed, match="reason"):
+            await rec.request_disposition(s, a.file.id, "destroy", reason=" ")
+        with pytest.raises(Conflict, match="only paper the State Archives hold"):
+            await rec.request_disposition(s, loose.id, "destroy", reason="x")
         await rec.set_legal_hold(s, a.file.id, True)
         with pytest.raises(Conflict, match="legal hold"):
-            await rec.request_disposition(s, a.file.id, "destroy", reason="LRN/2: 6 years")
+            await rec.request_disposition(s, a.file.id, "destroy", reason="x")
         await rec.set_legal_hold(s, a.file.id, False)
-        p = await rec.request_disposition(s, a.file.id, "destroy", reason="LRN/2: 6 years")
+        keep = await rec.request_disposition(s, a.file.id, "retain", reason="Historic value")
+    async with sm() as s, s.begin(), as_(a, arch2, root):
+        kept = await rec.decide_disposition(s, keep.id, approve=True)
+        assert kept.status == "approved" and (await rec.get_file(s, a.file.id)).status == (
+            "transferred"
+        )
+    async with sm() as s, s.begin(), as_(a, a.arch, root):
+        p = await rec.request_disposition(s, a.file.id, "destroy", reason="Archives schedule 4")
+        with pytest.raises(Conflict, match="already pending"):
+            await rec.request_disposition(s, a.file.id, "retain", reason="x")
         with pytest.raises(Conflict, match="four-eyes"):
-            await rec.decide_disposition(s, p.id, approve=True, certificate_reference="DC-1")
-    async with sm() as s, s.begin(), as_(a, a.head, a.school):
+            await rec.decide_disposition(s, p.id, approve=True, certificate_reference="X")
+    async with sm() as s, s.begin(), as_(a, arch2, root):
         with pytest.raises(ValidationFailed, match="destruction certificate"):
             await rec.decide_disposition(s, p.id, approve=True)
+        with pytest.raises(ValidationFailed, match="why"):
+            await rec.decide_disposition(s, p.id, approve=False)
+        with pytest.raises(NotFound):
+            await rec.decide_disposition(s, uuid.uuid4(), approve=True)
+        await rec.set_legal_hold(s, a.file.id, True)
+        with pytest.raises(Conflict, match="legal hold"):
+            await rec.decide_disposition(s, p.id, approve=True, certificate_reference="X")
+        await rec.set_legal_hold(s, a.file.id, False)
         done = await rec.decide_disposition(
-            s, p.id, approve=True, certificate_reference="ASUBEB/DC/2026/014"
+            s, p.id, approve=True, certificate_reference="ABSA/DC/2027/003"
         )
-        assert done.status == "approved"
-        assert (await rec.get_file(s, a.file.id)).status == "disposed"
+        assert done.status == "approved" and (await rec.get_file(s, a.file.id)).status == "disposed"
+        with pytest.raises(Conflict, match="already approved"):
+            await rec.decide_disposition(s, p.id, approve=True)
         # The paper is gone; the digital record stays, permanently.
         assert (await rec.download(s, a.store, a.d1.id)).content == PDF2
-
-
-async def test_destruction_needs_digitisation(sm, world):
-    a = await _setup(sm, world)
-    async with sm() as s, s.begin(), as_(a, a.rec, a.school):
-        f = await rec.open_file(
-            s,
-            a.series["LRN/3"].id,
-            rec.FileIn("Attendance 2011", "Store", year=2011, opened_on=date(2011, 1, 10)),
-        )
-        await rec.close_file(s, f.id, closed_on=date(2011, 12, 15))
-        with pytest.raises(Conflict, match="only after it has been digitised"):
-            await rec.request_disposition(s, f.id, "destroy", reason="LRN/3: 6 years")
-        kept = await rec.request_disposition(s, f.id, "retain", reason="Historic value")
-        assert kept.action == "retain"
-        reg = await rec.open_file(
-            s, a.series["LRN/1"].id, rec.FileIn("Admission register", "Strongroom")
-        )
-        await rec.close_file(s, reg.id)
-        with pytest.raises(Conflict, match="keeps this paper permanently"):
-            await rec.request_disposition(s, reg.id, "destroy", reason="space")
+    async with sm() as s, s.begin(), as_(a, a.tch, a.school):
+        with pytest.raises(Forbidden):
+            await transfer.consignments(s)
 
 
 # --------------------------------------------------------------------------- HTTP

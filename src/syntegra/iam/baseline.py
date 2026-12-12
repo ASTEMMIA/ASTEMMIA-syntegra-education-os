@@ -125,6 +125,14 @@ PERMISSIONS: dict[str, PermissionDef] = {
         PermissionDef("document:capture", "Documents — scan and upload", T.CONFIDENTIAL),
         PermissionDef("file:manage", "Paper files — open, track, close", T.INTERNAL),
         PermissionDef(
+            "archives:receive",
+            "State Archives — receive paper originals and decide their disposal",
+            T.CONFIDENTIAL,
+        ),
+        PermissionDef(
+            "document:share", "Documents — share with an outside party by link", T.CONFIDENTIAL
+        ),
+        PermissionDef(
             "records:admin", "Records — file plan, batches, holds, disposition", T.CONFIDENTIAL
         ),
         PermissionDef(
@@ -367,6 +375,8 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "records:oversight": Cell.YES,
     },
     "ARCH": {
+        "archives:receive": Cell.YES,
+        "document:share": Cell.YES,
         "document:view_internal": Cell.YES,
         "document:view_confidential": Cell.YES,
         "document:view_restricted": Cell.YES,
@@ -379,6 +389,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
     "CAPT": {"document:capture": Cell.YES},
     "CURA": {"assessment:configure": Cell.YES, "scheme:manage": Cell.YES},
     "REC": {
+        "document:share": Cell.YES,
         "document:view_internal": Cell.YES,
         "document:view_confidential": Cell.YES,
         "document:view_restricted": Cell.PARTIAL,
@@ -403,6 +414,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "document:view_restricted": Cell.YES,  # HR casework
     },
     "IADM": {
+        "document:share": Cell.YES,
         "scheme:manage": Cell.YES,
         "lesson_plan:approve": Cell.YES,
         "curriculum:oversee": Cell.YES,
@@ -437,6 +449,7 @@ _EXTENSIONS: dict[str, dict[str, Cell]] = {
         "records:admin": Cell.YES,
     },
     "HEAD": {
+        "document:share": Cell.YES,
         "lesson_plan:write": Cell.YES,
         "lesson_plan:approve": Cell.YES,
         "curriculum:oversee": Cell.YES,

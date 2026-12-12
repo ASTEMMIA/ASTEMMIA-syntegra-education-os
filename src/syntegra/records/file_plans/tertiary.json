@@ -1,8 +1,8 @@
 {
  "plan": "tertiary",
  "title": "Model file plan for tertiary institutions",
- "version": 1,
- "note": "Digital copies are kept permanently in the state repository. The paper rule applies only to the original, after verified digitisation.",
+ "version": 2,
+ "note": "Digital copies are kept permanently in the state repository. Paper originals go to the Abia State Archives once the file is digitised (State decision, 11 December 2026); the Archives decide their retention under their own authority.",
  "functions": [
   {
    "code": "GOV",
@@ -15,7 +15,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -27,7 +27,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": true
@@ -39,7 +39,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": true
@@ -51,8 +51,8 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 6,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -64,7 +64,7 @@
      "classification": "public",
      "paper": {
       "retain_years": null,
-      "then": "retain"
+      "then": "transfer_archives"
      },
      "vital": true
     },
@@ -75,7 +75,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -94,7 +94,7 @@
      "classification": "confidential",
      "paper": {
       "retain_years": null,
-      "then": "retain"
+      "then": "transfer_archives"
      },
      "vital": true
     },
@@ -105,8 +105,8 @@
      "numbering": "self",
      "classification": "confidential",
      "paper": {
-      "retain_years": 10,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -118,7 +118,7 @@
      "classification": "confidential",
      "paper": {
       "retain_years": null,
-      "then": "retain"
+      "then": "transfer_archives"
      },
      "vital": true
     },
@@ -130,7 +130,7 @@
      "classification": "confidential",
      "paper": {
       "retain_years": null,
-      "then": "retain"
+      "then": "transfer_archives"
      },
      "vital": true
     },
@@ -141,8 +141,8 @@
      "numbering": "self",
      "classification": "restricted",
      "paper": {
-      "retain_years": 10,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -153,8 +153,8 @@
      "numbering": "self",
      "classification": "restricted",
      "paper": {
-      "retain_years": 10,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -165,7 +165,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -183,7 +183,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": true
@@ -195,7 +195,7 @@
      "numbering": "annual",
      "classification": "public",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -207,7 +207,7 @@
      "numbering": "annual",
      "classification": "confidential",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -219,8 +219,8 @@
      "numbering": "annual",
      "classification": "confidential",
      "paper": {
-      "retain_years": 3,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     }
@@ -237,7 +237,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -249,8 +249,8 @@
      "numbering": "annual",
      "classification": "confidential",
      "paper": {
-      "retain_years": 10,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -262,7 +262,7 @@
      "classification": "public",
      "paper": {
       "retain_years": null,
-      "then": "retain"
+      "then": "transfer_archives"
      },
      "vital": true
     }
@@ -279,7 +279,7 @@
      "numbering": "self",
      "classification": "confidential",
      "paper": {
-      "retain_years": 6,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": true
@@ -291,8 +291,8 @@
      "numbering": "self",
      "classification": "restricted",
      "paper": {
-      "retain_years": 6,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -303,7 +303,7 @@
      "numbering": "annual",
      "classification": "confidential",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -315,8 +315,8 @@
      "numbering": "annual",
      "classification": "confidential",
      "paper": {
-      "retain_years": 6,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     }
@@ -333,8 +333,8 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 7,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -345,8 +345,8 @@
      "numbering": "annual",
      "classification": "confidential",
      "paper": {
-      "retain_years": 7,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -357,8 +357,8 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 7,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -369,7 +369,7 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 10,
+      "retain_years": null,
       "then": "transfer_archives"
      },
      "vital": false
@@ -388,7 +388,7 @@
      "classification": "internal",
      "paper": {
       "retain_years": null,
-      "then": "retain"
+      "then": "transfer_archives"
      },
      "vital": true
     },
@@ -399,8 +399,8 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 7,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -411,8 +411,8 @@
      "numbering": "annual",
      "classification": "internal",
      "paper": {
-      "retain_years": 7,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     },
@@ -423,8 +423,8 @@
      "numbering": "annual",
      "classification": "restricted",
      "paper": {
-      "retain_years": 25,
-      "then": "destroy"
+      "retain_years": null,
+      "then": "transfer_archives"
      },
      "vital": false
     }

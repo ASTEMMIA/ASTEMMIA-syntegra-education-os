@@ -4,11 +4,10 @@ import { api } from "../api";
 import { useLoad, useNames, useSession } from "../session";
 import { Button, Empty, ErrorNote, Field, Loading, PageHead, Status, useAction } from "../components/ui";
 import type { Disposition, Items, PaperFile } from "../types";
-import { PAPER_RULE, date } from "../format";
 
 const ACTION: Record<string, string> = {
   destroy: "Destroy the paper",
-  transfer_archives: "Transfer the paper to the State Archives",
+  transfer_archives: "Transfer the paper to the State Archives (before the State decision)",
   retain: "Keep the paper",
 };
 
@@ -19,7 +18,7 @@ export function DispositionsPage() {
   const [status, setStatus] = useState<"pending" | "approved" | "rejected">("pending");
   const list = useLoad(() => api<Items<Disposition>>("/v1/dispositions", { query: { status } }), [status]);
   const due = useLoad(
-    () => (inst && s.can("records:admin", "records:oversight", "disposal:approve") ? api<Items<PaperFile>>(`/v1/institutions/${inst.id}/disposition-due`) : Promise.resolve(null)),
+    () => (inst && s.can("archives:receive", "records:oversight") ? api<Items<PaperFile>>(`/v1/institutions/${inst.id}/disposition-due`) : Promise.resolve(null)),
     [inst?.id],
   );
   const name = useNames(list.data?.items.flatMap((p) => [p.requested_by, p.decided_by]) ?? []);
@@ -27,14 +26,14 @@ export function DispositionsPage() {
     <div className="page">
       <PageHead eyebrow="Paper originals" title="Paper disposal" />
       <p className="lead narrow">
-        Scanned records are kept permanently. This page is only about the paper originals once their files have closed: destroy
-        them (only after digitisation), send them to the State Archives, or keep them. Each proposal is approved by a second person.
+        Scanned records are kept permanently. Paper originals go to the Abia State Archives once digitised; schools destroy
+        nothing. This page records the State Archives&apos; own decisions about paper they hold, each approved by a second officer.
       </p>
       {inst && due.data && (
         <section className="panel">
-          <h2>Due for a decision at {inst.name}</h2>
+          <h2>Held by the State Archives from {inst.name}</h2>
           {due.data.items.length === 0 ? (
-            <p className="muted">No closed files have reached the end of their paper retention.</p>
+            <p className="muted">No paper from here is waiting for an Archives decision.</p>
           ) : (
             <ul className="plain">
               {due.data.items.map((f) => (
@@ -42,8 +41,7 @@ export function DispositionsPage() {
                   <Link className="mono" to={`/files/${f.id}`}>
                     {f.file_number}
                   </Link>{" "}
-                  {f.title} · due {date(f.paper_due)} · {PAPER_RULE[f.paper_rule]}
-                  {!f.digitised && f.paper_rule === "destroy" && <span className="warn small"> · scan it first</span>}
+                  {f.title}
                 </li>
               ))}
             </ul>

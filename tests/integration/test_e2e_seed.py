@@ -20,6 +20,7 @@ from sqlalchemy import update
 
 from syntegra.iam.models import AppUser
 from syntegra.records import api as rec
+from syntegra.records import billing as records_billing
 from tests.integration.test_learners import _setup, _user
 from tests.integration.test_staff import _person, as_
 
@@ -263,7 +264,7 @@ async def test_seed_for_browser_run(sm, world, engine):
         )
         await _user(s, a, "scanner@contractor.example", "CAPT", a.school)
         await _user(s, a, "other@contractor.example", "CAPT", a.school)
-        await _user(s, a, "archives@abia.example", "ARCH", root)
+        a.archives_user = await _user(s, a, "archives@abia.example", "ARCH", root)
         # The school's designated safeguarding lead (ADR-041).
         await _user(s, a, "dsl@central.example", "DSL", a.school)
         # Pastoral lead: wellbeing follow-up and interventions (ADR-042).
@@ -287,6 +288,19 @@ async def test_seed_for_browser_run(sm, world, engine):
             s,
             series["GOV/2"].id,
             rec.FileIn("PTA and SBMC minutes 2025", "Head teacher's office", year=2025),
+        )
+    # A scanning contract let by the State, for the billing walk-through (ADR-053).
+    async with sm() as s, s.begin(), as_(a, a.archives_user, root):
+        await records_billing.create_contract(
+            s,
+            records_billing.ContractIn(
+                "DEMO/ABIA/DIG/2026/01",
+                "Demonstration Imaging Services",
+                2_500,
+                10_000,
+                date(2026, 1, 1),
+                demo=True,
+            ),
         )
     # Ada teaches Primary 4A Mathematics too, for the markbook walk-through (ADR-032).
     from syntegra.academic import api as acad

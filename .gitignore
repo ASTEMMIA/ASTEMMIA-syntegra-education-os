@@ -12,3 +12,10 @@ htmlcov/
 # The pilot institution list is confidential until approved (ADR-031): supplied at deployment.
 deploy/pilot/*.csv
 !deploy/pilot/pilot-institutions.example.csv
+
+# Terraform (deploy/terraform): local state and real variable files stay out of git.
+.terraform/
+*.tfstate
+*.tfstate.*
+deploy/terraform/**/*.tfvars
+!deploy/terraform/**/example.tfvars

@@ -21,6 +21,9 @@ from syntegra.core.errors import ValidationFailed as DomainValidation
 from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.scanning import ScannerUnavailable
 from syntegra.records import api as rec
+from syntegra.records import capture as cap
+from syntegra.records import disclosure
+from syntegra.records import search as ranked_search
 from syntegra.records.domain import DOC_TYPES, PLAN_NAMES, model_plan
 from syntegra.web.deps import UowDep, remember, replay
 from syntegra.web.routers.common import dump, require_any
@@ -36,6 +39,24 @@ Plan = Literal[PLAN_NAMES]  # type: ignore[valid-type]
 def _store(request: Request) -> BlobStore:
     store: BlobStore = request.app.state.document_store
     return store
+
+
+def _ocr(request: Request) -> str | None:
+    """The OCR engine's name when captured scans are read (None when OCR is switched off)."""
+    engine = request.app.state.ocr
+    return engine.name if engine is not None else None
+
+
+async def ocr_now(request: Request, uow: UowDep, document_ids: list[uuid.UUID]) -> None:
+    """In dev the scans just captured are read at once; production leaves them to the worker."""
+    if request.app.state.ocr_inline and request.app.state.ocr is not None and document_ids:
+        await cap.run_queued(
+            uow.session,
+            request.app.state.ocr,
+            _store(request),
+            document_ids,
+            max_attempts=request.app.state.settings.ocr_max_attempts,
+        )
 
 
 def _max_bytes(request: Request) -> int:
@@ -331,6 +352,7 @@ class BatchBody(Model):
     operator_user_id: uuid.UUID
     contractor_name: str | None = Field(default=None, max_length=200)
     contract_reference: str | None = Field(default=None, max_length=60)
+    contract_id: uuid.UUID | None = None
 
 
 @router.post(
@@ -429,14 +451,16 @@ async def _capture(
         page_count=m.pop("page_count"),
     )
     data = rec.CaptureIn(file=file, **m)
-    if target[0] == "batch":
-        d = await rec.capture(
-            uow.session, _store(request), target[1], data, max_bytes=_max_bytes(request)
-        )
-    else:
-        d = await rec.upload(
-            uow.session, _store(request), target[1], data, max_bytes=_max_bytes(request)
-        )
+    fn = rec.capture if target[0] == "batch" else rec.upload
+    d = await fn(
+        uow.session,
+        _store(request),
+        target[1],
+        data,
+        max_bytes=_max_bytes(request),
+        ocr_engine=_ocr(request),
+    )
+    await ocr_now(request, uow, [d.id])
     return remember(uow, key, digest, 201, _dump(d))
 
 
@@ -507,8 +531,12 @@ async def check(
 # --------------------------------------------------------------------------- documents
 
 
-@router.get("/documents", summary="Search documents (only what you may read is returned)")
+@router.get(
+    "/documents",
+    summary="Search documents, ranked, with passages (only what you may read is counted)",
+)
 async def search(
+    request: Request,
     uow: UowDep,
     q: str | None = None,
     institution_id: uuid.UUID | None = None,
@@ -521,9 +549,11 @@ async def search(
     link_target: uuid.UUID | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    classification: Classification | None = None,
     limit: int = 50,
+    offset: int = 0,
 ) -> JSONResponse:
-    items = await rec.search(
+    page = await ranked_search.ranked(
         uow.session,
         rec.SearchIn(
             text=q,
@@ -537,10 +567,25 @@ async def search(
             link_target=link_target,
             date_from=date_from,
             date_to=date_to,
+            classification=classification,
             limit=limit,
+            offset=offset,
         ),
+        request.app.state.search_index,
     )
-    return JSONResponse({"items": _dump(items)})
+    return JSONResponse(
+        {
+            "total": page.total,
+            "offset": page.offset,
+            "limit": page.limit,
+            "ranked_by": page.ranked_by,
+            "items": [
+                _dump(f.document)
+                | {"score": f.score, "snippet": [{"text": t, "hit": h} for t, h in f.snippet]}
+                for f in page.items
+            ],
+        }
+    )
 
 
 def _detail(d: rec.DocumentDetail) -> dict[str, Any]:
@@ -568,8 +613,13 @@ async def content(
     version: int | None = None,
     purpose: str | None = None,
 ) -> Response:
-    d = await rec.download(
-        uow.session, _store(request), document_id, version=version, purpose=purpose
+    d, marked = await disclosure.rendition(
+        uow.session,
+        _store(request),
+        document_id,
+        base_url=request.app.state.settings.public_base_url,
+        version=version,
+        purpose=purpose,
     )
     return Response(
         d.content,
@@ -577,7 +627,9 @@ async def content(
         headers={
             "Content-Disposition": f'attachment; filename="{d.filename}"',
             "Cache-Control": "no-store",
+            # The stored original's checksum; a watermarked copy differs from it by design.
             "X-Content-SHA256": d.sha256,
+            "X-Watermarked": "true" if marked else "false",
         },
     )
 
@@ -654,7 +706,11 @@ async def add_version(
         rec.ContentIn(data, mime, file.filename, meta.ocr_text, meta.page_count),
         note=meta.note,
         max_bytes=_max_bytes(request),
+        ocr_engine=_ocr(request),
     )
+    await ocr_now(request, uow, [document_id])
+    if request.app.state.ocr_inline:
+        d = await rec.detail_of(uow.session, document_id)
     return remember(uow, key, digest, 201, _detail(d))
 
 
@@ -694,13 +750,13 @@ async def access_log(document_id: uuid.UUID, uow: UowDep) -> JSONResponse:
     summary="Closed paper files whose retention has run out",
 )
 async def disposition_due(institution_id: uuid.UUID, uow: UowDep) -> JSONResponse:
-    await _any(uow, "records:admin", "records:oversight", "disposal:approve")
+    await _any(uow, "archives:receive", "records:oversight")
     items = await rec.due_for_disposition(uow.session, institution_id)
     return JSONResponse({"items": _dump(items)})
 
 
 class DispositionBody(Model):
-    action: Literal["destroy", "transfer_archives", "retain"]
+    action: Literal["destroy", "retain"]  # the State Archives' decision on paper they hold
     reason: str = Field(min_length=3, max_length=255)
 
 
@@ -715,7 +771,7 @@ async def request_disposition(
     key, digest, replayed = await _guarded(uow, request, {"f": str(file_id)} | body.model_dump())
     if replayed:
         return replayed
-    await uow.require("records:admin")
+    await uow.require("archives:receive")
     p = await rec.request_disposition(uow.session, file_id, body.action, reason=body.reason)
     return remember(uow, key, digest, 201, _dump(p))
 

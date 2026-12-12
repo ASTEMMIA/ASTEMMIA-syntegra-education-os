@@ -15,7 +15,9 @@ from typing import Any
 from sqlalchemy import (
     JSON,
     CheckConstraint,
+    Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
@@ -24,7 +26,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
-from syntegra.platform.db import Base, Evidential, Permanent, TenantScoped
+from syntegra.platform.db import Base, BigInt, Evidential, Permanent, TenantScoped
 
 S = "rec"
 CLASSIFICATIONS = "('public','internal','confidential','restricted','special')"
@@ -32,6 +34,16 @@ CLASSIFICATIONS = "('public','internal','confidential','restricted','special')"
 
 def LongText() -> Any:
     return String(1_000_000).with_variant(mysql.MEDIUMTEXT(), "mysql")
+
+
+def tenant_fk(column: str, target: str) -> ForeignKeyConstraint:
+    """A foreign key that carries the tenant: (column, tenant_id) -> target (id, tenant_id), so a
+    row can never point at another tenant's row (ADR-053)."""
+    return ForeignKeyConstraint([column, "tenant_id"], [f"{target}.id", f"{target}.tenant_id"])
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({','.join(repr(v) for v in values)})"
 
 
 class RecordsSeries(Base, TenantScoped):
@@ -84,6 +96,7 @@ class PaperFile(Base, TenantScoped):
         Index(None, "tenant_id", "series_id"),
         Index(None, "tenant_id", "person_id"),
         Index(None, "tenant_id", "status"),
+        UniqueConstraint("id", "tenant_id"),
         {"schema": S},
     )
 
@@ -121,7 +134,9 @@ class FileMovement(Base, TenantScoped, Evidential):
     __tablename__ = "file_movement"
     __audit_entity__ = "file_movement"
     __table_args__ = (
-        CheckConstraint("kind IN ('issue','return','pass','external_out')", name="kind"),
+        CheckConstraint(
+            "kind IN ('issue','return','pass','external_out','to_archives')", name="kind"
+        ),
         Index(None, "tenant_id", "file_id"),
         {"schema": S},
     )
@@ -149,12 +164,16 @@ class DigitisationBatch(Base, TenantScoped):
             "operator_kind = 'in_house' OR contractor_name IS NOT NULL", name="contractor"
         ),
         Index(None, "tenant_id", "operator_user_id"),
+        UniqueConstraint("id", "tenant_id"),
+        tenant_fk("contract_id", "rec.digitisation_contract"),
         {"schema": S},
     )
 
     institution_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("org.institution.id"), nullable=False
     )
+    # The digitisation contract it is billed under (ADR-053); None for in-house batches.
+    contract_id: Mapped[uuid.UUID | None]
     batch_number: Mapped[str] = mapped_column(String(20), nullable=False)  # BAT-2026-000001
     operator_kind: Mapped[str] = mapped_column(String(10), nullable=False)
     contractor_name: Mapped[str | None] = mapped_column(String(200))
@@ -184,6 +203,10 @@ class Document(Base, TenantScoped, Permanent):
         Index(None, "tenant_id", "institution_id", "status"),
         Index(None, "tenant_id", "file_id"),
         Index(None, "tenant_id", "batch_id"),
+        Index(None, "tenant_id", "search_revision"),
+        # MySQL ranks the database search with this (natural-language mode, ADR-053).
+        Index("ft_document_search_text", "search_text", mysql_prefix="FULLTEXT"),
+        UniqueConstraint("id", "tenant_id"),
         {"schema": S},
     )
 
@@ -206,6 +229,14 @@ class Document(Base, TenantScoped, Permanent):
     current_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     page_count: Mapped[int | None] = mapped_column(Integer)
     search_text: Mapped[str] = mapped_column(LongText(), nullable=False, default="")
+    # Ranked search (ADR-053): every change that matters to search raises search_revision; the
+    # worker copies the document to the search index and records indexed_revision.
+    search_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    indexed_revision: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     captured_by: Mapped[uuid.UUID | None]
     indexed_by: Mapped[uuid.UUID | None]
     indexed_at: Mapped[datetime | None]
@@ -221,6 +252,7 @@ class DocumentVersion(Base, TenantScoped, Evidential):
     __table_args__ = (
         UniqueConstraint("tenant_id", "document_id", "version"),
         UniqueConstraint("tenant_id", "blob_key"),
+        UniqueConstraint("id", "tenant_id"),
         {"schema": S},
     )
 
@@ -297,3 +329,275 @@ class PaperDisposition(Base, TenantScoped):
     decided_at: Mapped[datetime | None]
     decision_note: Mapped[str | None] = mapped_column(String(255))
     certificate_reference: Mapped[str | None] = mapped_column(String(60))  # destruction / transfer
+
+
+# --------------------------------------------------------------------------- ADR-053
+
+OCR_STATUSES = ("queued", "running", "done", "failed")
+
+
+class OcrRun(Base, TenantScoped):
+    """One OCR of one version of a document: queued, running (an asynchronous job), done (the
+    text and its confidence) or failed after its retries. Re-OCR adds a new run; the latest run
+    that is done gives the version's OCR text."""
+
+    __tablename__ = "ocr_run"
+    __audit_entity__ = "ocr_run"
+    __audit_exclude__ = frozenset({"row_version", "updated_at", "text"})
+    __table_args__ = (
+        CheckConstraint(_in("status", OCR_STATUSES), name="status"),
+        CheckConstraint("attempts >= 0", name="attempts"),
+        CheckConstraint("confidence IS NULL OR confidence BETWEEN 0 AND 100", name="confidence"),
+        tenant_fk("document_id", "rec.document"),
+        Index(None, "tenant_id", "document_id", "version"),
+        Index(None, "status", "next_attempt_at"),
+        {"schema": S},
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="queued")
+    engine: Mapped[str] = mapped_column(String(12), nullable=False)
+    job_id: Mapped[str | None] = mapped_column(String(100))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(nullable=False)
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    text: Mapped[str | None] = mapped_column(LongText())
+    confidence: Mapped[float | None] = mapped_column(Float)
+    pages: Mapped[int | None] = mapped_column(Integer)
+    finished_at: Mapped[datetime | None]
+
+
+SCAN_STATUSES = ("review", "filed")
+
+
+class CaptureScan(Base, TenantScoped):
+    """A multi-document scan (several documents behind separator and cover sheets), kept with its
+    SHA-256 while its operator reviews how it is split, then filed as documents."""
+
+    __tablename__ = "capture_scan"
+    __audit_entity__ = "capture_scan"
+    __table_args__ = (
+        CheckConstraint(_in("status", SCAN_STATUSES), name="status"),
+        CheckConstraint("pages >= 1", name="pages"),
+        UniqueConstraint("tenant_id", "blob_key"),
+        tenant_fk("batch_id", "rec.digitisation_batch"),
+        Index(None, "tenant_id", "batch_id", "status"),
+        {"schema": S},
+    )
+
+    batch_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    blob_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    mime: Mapped[str] = mapped_column(String(40), nullable=False)
+    original_name: Mapped[str | None] = mapped_column(String(255))
+    pages: Mapped[int] = mapped_column(Integer, nullable=False)
+    # [{"first", "last", "doc_type", "file_id", "title", "note"}], as detected then corrected.
+    parts: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="review")
+    filed_at: Mapped[datetime | None]
+    filed_documents: Mapped[int | None] = mapped_column(Integer)
+
+
+class DigitisationContract(Base, TenantScoped):
+    """A contract for scanning by an outside firm: its rates per page and per document."""
+
+    __tablename__ = "digitisation_contract"
+    __audit_entity__ = "digitisation_contract"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "contract_reference"),
+        UniqueConstraint("id", "tenant_id"),
+        CheckConstraint("rate_per_page >= 0 AND rate_per_document >= 0", name="rates"),
+        CheckConstraint("ends_on IS NULL OR ends_on >= starts_on", name="dates"),
+        CheckConstraint(_in("status", ("active", "closed")), name="status"),
+        {"schema": S},
+    )
+
+    contract_reference: Mapped[str] = mapped_column(String(60), nullable=False)
+    contractor_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    rate_per_page: Mapped[int] = mapped_column(Integer, nullable=False)  # minor units (kobo)
+    rate_per_document: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="NGN")
+    starts_on: Mapped[date] = mapped_column(nullable=False)
+    ends_on: Mapped[date | None]
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="active")
+    demo: Mapped[bool] = mapped_column(nullable=False, default=False)
+
+
+STATEMENT_STATUSES = ("draft", "approved", "rejected")
+
+
+class BillingStatement(Base, TenantScoped):
+    """What a contractor is owed for one accepted batch, at the contract's rates (CEDA §6.3).
+    Drawn up when the batch passes its check; approved or rejected by the records officer."""
+
+    __tablename__ = "billing_statement"
+    __audit_entity__ = "billing_statement"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "statement_number"),
+        UniqueConstraint("tenant_id", "batch_id"),
+        CheckConstraint(_in("status", STATEMENT_STATUSES), name="status"),
+        CheckConstraint("pages >= 0 AND documents >= 0 AND amount >= 0", name="amounts"),
+        tenant_fk("contract_id", "rec.digitisation_contract"),
+        tenant_fk("batch_id", "rec.digitisation_batch"),
+        Index(None, "tenant_id", "contract_id", "status"),
+        {"schema": S},
+    )
+
+    statement_number: Mapped[str] = mapped_column(String(20), nullable=False)  # DBS-2026-000001
+    contract_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    batch_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    pages: Mapped[int] = mapped_column(Integer, nullable=False)
+    documents: Mapped[int] = mapped_column(Integer, nullable=False)
+    rate_per_page: Mapped[int] = mapped_column(Integer, nullable=False)
+    rate_per_document: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount: Mapped[int] = mapped_column(BigInt, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="draft")
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(255))
+
+
+class ShareLink(Base, TenantScoped):
+    """A time-limited link that lets one outside party (an examination body, a court) open one
+    document. Only the SHA-256 of its token is kept. Every use is a disclosure."""
+
+    __tablename__ = "share_link"
+    __audit_entity__ = "share_link"
+    __table_args__ = (
+        UniqueConstraint("token_hash"),
+        UniqueConstraint("id", "tenant_id"),
+        tenant_fk("document_id", "rec.document"),
+        Index(None, "tenant_id", "document_id"),
+        {"schema": S},
+    )
+
+    document_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(200), nullable=False)
+    reason: Mapped[str] = mapped_column(String(255), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(nullable=False)
+    revoked_at: Mapped[datetime | None]
+    revoked_by: Mapped[uuid.UUID | None]
+    opened: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class Disclosure(Base, TenantScoped, Evidential):
+    """The disclosure log (CEDA §8.4): a share link created, opened by its recipient, revoked."""
+
+    __tablename__ = "record_disclosure"
+    __audit_entity__ = "record_disclosure"
+    __table_args__ = (
+        CheckConstraint(_in("action", ("created", "opened", "revoked")), name="action"),
+        tenant_fk("share_link_id", "rec.share_link"),
+        tenant_fk("document_id", "rec.document"),
+        Index(None, "tenant_id", "document_id"),
+        {"schema": S},
+    )
+
+    share_link_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    document_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    action: Mapped[str] = mapped_column(String(8), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(200), nullable=False)
+    user_id: Mapped[uuid.UUID | None]  # who created or revoked it; None when the recipient opens
+    at: Mapped[datetime] = mapped_column(nullable=False)
+
+
+class IntegrityIncident(Base, TenantScoped):
+    """A stored file that no longer matches its SHA-256, or is missing (ADR-027 §5)."""
+
+    __tablename__ = "integrity_incident"
+    __audit_entity__ = "integrity_incident"
+    __table_args__ = (
+        CheckConstraint(_in("kind", ("mismatch", "missing")), name="kind"),
+        CheckConstraint(_in("status", ("open", "resolved")), name="status"),
+        tenant_fk("version_id", "rec.document_version"),
+        tenant_fk("document_id", "rec.document"),
+        Index(None, "tenant_id", "status"),
+        {"schema": S},
+    )
+
+    version_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    document_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    expected_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    actual_sha256: Mapped[str | None] = mapped_column(String(64))
+    detected_at: Mapped[datetime] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="open")
+    resolved_by: Mapped[uuid.UUID | None]
+    resolved_at: Mapped[datetime | None]
+    resolution: Mapped[str | None] = mapped_column(String(255))
+
+
+class IntegritySweep(Base, TenantScoped):
+    """Where the periodic integrity sweep of a tenant's stored files has got to."""
+
+    __tablename__ = "integrity_sweep"
+    __audit_entity__ = "integrity_sweep"
+    __table_args__ = (UniqueConstraint("tenant_id"), {"schema": S})
+
+    after_version_id: Mapped[uuid.UUID | None]  # resume after this version (None: from start)
+    checked: Mapped[int] = mapped_column(BigInt, nullable=False, default=0)
+    failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    passes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)  # full cycles done
+    last_run_at: Mapped[datetime | None]
+
+
+TRANSFER_STATUSES = ("draft", "approved", "handed_over", "received", "cancelled")
+
+
+class ArchiveTransfer(Base, TenantScoped):
+    """A consignment of digitised paper files going to the Abia State Archives (State decision,
+    11 December 2026): prepared by the records officer, approved by a second person, handed over
+    with a transfer reference, and received by a State Archives officer."""
+
+    __tablename__ = "archive_transfer"
+    __audit_entity__ = "archive_transfer"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "consignment_number"),
+        UniqueConstraint("id", "tenant_id"),
+        CheckConstraint(_in("status", TRANSFER_STATUSES), name="status"),
+        CheckConstraint("boxes >= 1", name="boxes"),
+        Index(None, "tenant_id", "institution_id", "status"),
+        {"schema": S},
+    )
+
+    consignment_number: Mapped[str] = mapped_column(String(20), nullable=False)  # ATC-2026-…
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="draft")
+    boxes: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    note: Mapped[str | None] = mapped_column(String(255))
+    approved_by: Mapped[uuid.UUID | None]
+    approved_at: Mapped[datetime | None]
+    transfer_reference: Mapped[str | None] = mapped_column(String(60))
+    handed_over_on: Mapped[date | None]
+    handed_over_by: Mapped[uuid.UUID | None]
+    received_by: Mapped[uuid.UUID | None]
+    received_at: Mapped[datetime | None]
+    receipt_note: Mapped[str | None] = mapped_column(String(255))
+
+
+class ArchiveTransferItem(Base, TenantScoped):
+    """One paper file in a consignment: its box, and what was digitised from it."""
+
+    __tablename__ = "archive_transfer_item"
+    __audit_entity__ = "archive_transfer_item"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "transfer_id", "file_id"),
+        tenant_fk("transfer_id", "rec.archive_transfer"),
+        tenant_fk("file_id", "rec.paper_file"),
+        Index(None, "tenant_id", "file_id"),
+        {"schema": S},
+    )
+
+    transfer_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    file_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    box: Mapped[str] = mapped_column(String(20), nullable=False)
+    documents: Mapped[int] = mapped_column(Integer, nullable=False)
+    pages: Mapped[int] = mapped_column(Integer, nullable=False)
+    batches: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)

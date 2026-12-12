@@ -85,7 +85,7 @@ export function FilePlanPage() {
                       <Chip level={x.classification} />
                     </td>
                     <td>
-                      {x.paper_rule === "retain" ? "Keep permanently" : `${x.paper_retain_years} years, then ${x.paper_rule === "destroy" ? "destroy (once digitised)" : "to the State Archives"}`}
+                      {PAPER_RULE[x.paper_rule]}
                     </td>
                     <td>
                       {s.can("file:manage") && x.active && (
@@ -186,11 +186,11 @@ function OpenFile({ series, close }: { series: Series; close: () => void }) {
 }
 
 function LocalSeries({ institutionId, done }: { institutionId: string; done: () => void }) {
-  const [f, setF] = useState({ function_code: "", function_name: "", code: "", title: "", numbering: "annual", classification: "internal", paper_rule: "destroy", paper_retain_years: "6" });
+  const [f, setF] = useState({ function_code: "", function_name: "", code: "", title: "", numbering: "annual", classification: "internal", paper_rule: "transfer_archives" });
   const add = useAction(
     () =>
       api(`/v1/institutions/${institutionId}/file-plan/series`, {
-        json: { ...f, paper_retain_years: f.paper_rule === "retain" ? null : Number(f.paper_retain_years) },
+        json: { ...f, paper_retain_years: null },
       }),
     done,
   );
@@ -233,20 +233,7 @@ function LocalSeries({ institutionId, done }: { institutionId: string; done: () 
             </select>
           )}
         </Field>
-        <Field label="Paper, after the file closes">
-          {(id) => (
-            <select id={id} value={f.paper_rule} onChange={set("paper_rule")}>
-              {Object.entries(PAPER_RULE).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        {f.paper_rule !== "retain" && (
-          <Field label="Years kept first">{(id) => <input id={id} type="number" min={0} max={100} value={f.paper_retain_years} onChange={set("paper_retain_years")} />}</Field>
-        )}
+        <p className="muted small">The paper original goes to the Abia State Archives once the file is digitised.</p>
         <div className="form-actions">
           <ErrorNote error={add.error} />
           <Button busy={add.busy} type="submit" kind="secondary">

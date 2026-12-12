@@ -109,6 +109,27 @@ class Settings(BaseSettings):
     document_bucket: str | None = None
     document_kms_key_id: str | None = None  # key id or ARN
     document_max_mb: int = Field(default=50, ge=1, le=500)
+    # Production OCR (ADR-053): Amazon Textract. Single images are read synchronously; multi-page
+    # PDF and TIFF scans asynchronously from S3 (the document bucket, or ocr_input_bucket when
+    # Textract runs in another region). "dev" reads a PDF's text layer and is dev/test only.
+    ocr_engine: Literal["dev", "textract", "none"] = "dev"
+    ocr_region: str | None = None  # default: residency_region
+    ocr_input_bucket: str | None = None  # default: document_bucket (same region only)
+    ocr_max_attempts: int = Field(default=5, ge=1, le=20)
+    # Run OCR in the request that captured the scan instead of in `syntegra records-worker`.
+    # Default: on with the dev engine, off with Textract.
+    ocr_inline: bool | None = None
+    # Ranked search (ADR-053): OpenSearch (index per tenant) or the database itself ("sql":
+    # MySQL FULLTEXT natural-language ranking plus field boosts). Permission trimming is the same.
+    search_backend: Literal["sql", "opensearch"] = "sql"
+    opensearch_endpoint: str | None = None  # https://vpc-....af-south-1.es.amazonaws.com
+    opensearch_region: str | None = None  # default: residency_region; requests are SigV4-signed
+    opensearch_index_prefix: str = "syntegra-records"
+    # Separator and cover sheets (ADR-053): "qr" reads the QR code from each page image; "dev"
+    # reads the code from a PDF's text layer and is dev/test only. "auto": dev in dev/test.
+    separator_detector: Literal["auto", "dev", "qr"] = "auto"
+    # Time-limited share links for outside parties (ADR-027 §3).
+    share_link_max_days: int = Field(default=30, ge=1, le=30)
 
     # The browser app (ADR-028): built files of web/, served at /app when the folder exists.
     web_dir: str = "web/dist"

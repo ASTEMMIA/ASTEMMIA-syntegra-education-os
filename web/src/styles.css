@@ -527,3 +527,10 @@ li.panel.emergency { border-left: 4px solid var(--bad); }
 fieldset.criterion { min-inline-size: 0; min-width: 0; }
 .criterion .row > *, .level-row > * { min-width: 0; }
 .criterion input { width: 100%; box-sizing: border-box; }
+
+/* Ranked search results with the matching passage (ADR-053) */
+.results { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.9rem; }
+.result { border-bottom: 1px solid var(--line, #ddd); padding-bottom: 0.7rem; overflow-wrap: anywhere; }
+.snippet { margin: 0.3rem 0 0; font-size: 0.92rem; }
+.snippet mark { background: #fde68a; color: inherit; padding: 0 0.1em; border-radius: 2px; }
+.break { overflow-wrap: anywhere; word-break: break-all; }

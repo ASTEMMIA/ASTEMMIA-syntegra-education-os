@@ -4,6 +4,7 @@ import { api, download, saveBlob } from "../api";
 import { useLoad, useNames, useSession } from "../session";
 import { Button, Chip, Dl, Empty, ErrorNote, Field, Loading, PageHead, Status, UserPicker, useAction } from "../components/ui";
 import { NeedInstitution } from "../App";
+import { CoverSheetButton } from "./RecordsMore";
 import type { Doc, Items, Movement, PaperFile } from "../types";
 import { MOVE, PAPER_RULE, date, dateTime } from "../format";
 
@@ -143,6 +144,7 @@ export function FilePage() {
             Continue in a new volume
           </Button>
         )}
+        {s.can("file:manage") && <CoverSheetButton fileId={f.id} />}
       </PageHead>
       <ErrorNote error={act.error} />
       <div className="two">
@@ -158,7 +160,7 @@ export function FilePage() {
               ["Closed", date(f.closed_on)],
               ["Status", <Status key="s" value={f.status} />],
               ["Paper rule", PAPER_RULE[f.paper_rule]],
-              ["Paper may go", f.paper_due ? date(f.paper_due) : f.paper_rule === "retain" ? "Never" : "When the file closes and retention runs out"],
+              ["Paper original", f.status === "transferred" ? "Held by the Abia State Archives" : f.digitised ? "Due to go to the State Archives" : "At the school until digitised"],
               ["Digitised", f.digitised ? "Yes, every document verified" : "Not yet"],
               ["Legal hold", f.legal_hold ? "Yes: nothing may be disposed of" : "No"],
             ]}
@@ -211,7 +213,7 @@ export function FilePage() {
             </ul>
           )}
         </section>
-        {s.can("records:admin") && live && <AdminPanel f={f} onDone={reload} />}
+        {(s.can("records:admin") || s.can("archives:receive")) && (live || f.status === "transferred") && <AdminPanel f={f} onDone={reload} />}
       </div>
     </div>
   );
@@ -287,8 +289,9 @@ function MoveForm({ f, onDone }: { f: PaperFile; onDone: () => void }) {
 }
 
 function AdminPanel({ f, onDone }: { f: PaperFile; onDone: () => void }) {
-  const [action, setAction] = useState<"destroy" | "transfer_archives" | "retain">(f.paper_rule);
-  const [reason, setReason] = useState(`${f.series_code}: ${PAPER_RULE[f.paper_rule]}`);
+  const s = useSession();
+  const [action, setAction] = useState<"destroy" | "retain">("retain");
+  const [reason, setReason] = useState("");
   const hold = useAction(() => api(`/v1/files/${f.id}/legal-hold`, { json: { hold: !f.legal_hold } }), onDone);
   const propose = useAction(() => api(`/v1/files/${f.id}/disposition`, { json: { action, reason: reason.trim() } }), onDone);
   return (
@@ -298,7 +301,7 @@ function AdminPanel({ f, onDone }: { f: PaperFile; onDone: () => void }) {
         {f.legal_hold ? "Lift the legal hold" : "Place a legal hold"}
       </Button>
       <ErrorNote error={hold.error} />
-      {f.status === "closed" && (
+      {s.can("archives:receive") && f.status === "transferred" && (
         <form
           className="stack sec"
           onSubmit={(e) => {
@@ -307,14 +310,14 @@ function AdminPanel({ f, onDone }: { f: PaperFile; onDone: () => void }) {
           }}
         >
           <p className="muted small">
-            Propose what happens to the paper. Someone else approves it. The scanned copies stay in the repository permanently whatever is decided.
+            The State Archives hold this paper and decide what becomes of it. Another Archives officer approves. The scanned copies stay in
+            the repository permanently whatever is decided.
           </p>
-          <Field label="Proposal">
+          <Field label="Decision">
             {(id) => (
               <select id={id} value={action} onChange={(e) => setAction(e.target.value as typeof action)}>
-                <option value="destroy">Destroy the paper (only once digitised)</option>
-                <option value="transfer_archives">Transfer the paper to the State Archives</option>
                 <option value="retain">Keep the paper</option>
+                <option value="destroy">Destroy the paper</option>
               </select>
             )}
           </Field>

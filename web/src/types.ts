@@ -404,3 +404,168 @@ export interface StaffRef {
   registered_teacher: boolean;
   current_post: { institution_id: string | null; position: string } | null;
 }
+
+// --------------------------------------------------------------------------- ADR-053
+
+export interface Segment {
+  text: string;
+  hit: boolean;
+}
+
+export interface Found extends Doc {
+  score: number | null;
+  snippet: Segment[];
+}
+
+export interface SearchPage {
+  total: number;
+  offset: number;
+  limit: number;
+  ranked_by: "database" | "opensearch";
+  items: Found[];
+}
+
+export interface ScanPart {
+  first: number;
+  last: number;
+  title: string;
+  doc_type: DocType | null;
+  file_id: string | null;
+  file_reference: string | null;
+  note: string | null;
+}
+
+export interface Scan {
+  id: string;
+  batch_id: string;
+  original_name: string | null;
+  sha256: string;
+  pages: number;
+  status: "review" | "filed";
+  parts: ScanPart[];
+  filed_documents: number | null;
+}
+
+export interface OcrRun {
+  id: string;
+  document_id: string;
+  document_number: string;
+  version: number;
+  status: "queued" | "running" | "done" | "failed";
+  engine: string;
+  attempts: number;
+  next_attempt_at: string;
+  last_error: string | null;
+  confidence: number | null;
+  pages: number | null;
+  finished_at: string | null;
+}
+
+export interface Share {
+  id: string;
+  document_id: string;
+  version: number;
+  recipient: string;
+  reason: string;
+  expires_at: string;
+  revoked_at: string | null;
+  opened: number;
+  status: "active" | "expired" | "revoked";
+  created_by: string | null;
+  created_at: string;
+}
+
+export interface DisclosureEntry {
+  action: "created" | "opened" | "revoked";
+  recipient: string;
+  user_id: string | null;
+  at: string;
+}
+
+export interface Contract {
+  id: string;
+  contract_reference: string;
+  contractor_name: string;
+  rate_per_page: number;
+  rate_per_document: number;
+  currency: string;
+  starts_on: string;
+  ends_on: string | null;
+  status: "active" | "closed";
+  demo: boolean;
+  statements: number;
+  approved_amount: number;
+  draft_amount: number;
+}
+
+export interface Statement {
+  id: string;
+  statement_number: string;
+  contract_id: string;
+  contract_reference: string;
+  contractor_name: string;
+  batch_id: string;
+  batch_number: string;
+  institution_id: string;
+  pages: number;
+  documents: number;
+  rate_per_page: number;
+  rate_per_document: number;
+  amount: number;
+  currency: string;
+  status: "draft" | "approved" | "rejected";
+  decided_by: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  demo: boolean;
+}
+
+export interface ArchiveItem {
+  file_id: string;
+  reference: string;
+  title: string;
+  box: string;
+  documents: number;
+  pages: number;
+  batches: string[];
+}
+
+export interface ArchiveTransfer {
+  id: string;
+  consignment_number: string;
+  institution_id: string;
+  institution_name: string;
+  status: "draft" | "approved" | "handed_over" | "received" | "cancelled";
+  boxes: number;
+  note: string | null;
+  prepared_by: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  transfer_reference: string | null;
+  handed_over_on: string | null;
+  received_by: string | null;
+  received_at: string | null;
+  receipt_note: string | null;
+  files: number;
+  documents: number;
+  pages: number;
+  items: ArchiveItem[];
+}
+
+export interface DueFile {
+  file: { id: string; reference: string; title: string; status: string };
+  documents: number;
+  pages: number;
+  held: boolean;
+  out: boolean;
+}
+
+export interface Incident {
+  id: string;
+  document_id: string;
+  document_number: string;
+  kind: "mismatch" | "missing";
+  detected_at: string;
+  status: "open" | "resolved";
+  resolution: string | null;
+}

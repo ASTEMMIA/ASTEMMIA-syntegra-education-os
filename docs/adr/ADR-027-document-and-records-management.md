@@ -1,8 +1,9 @@
 # ADR-027: Document and records management for schools (EDRMS)
 
 **Status:** Accepted 2026-11-22. Design recorded in CEDA v1.11; built and recorded in CEDA v1.12
-(package `syntegra.records`, migration 0017). The paper retention periods in the model file plans
-are proposals to agree with the Abia State Government and the State Archives.
+(package `syntegra.records`, migration 0017). Completed by ADR-053 (2026-12-12): OCR, ranked
+search, separator sheets, disclosure, billing, integrity, the infrastructure code, and paper
+originals going to the Abia State Archives once digitised.
 ## Context
 Abia's government schools hold large volumes of paper records. They must be digitised by scanning,
 indexed for easy retrieval, registered to their school, and searchable, with access controlled by
@@ -188,6 +189,15 @@ under "What was built". New roles: ARCH (State Archives officer) and CAPT (captu
    contractor, the firm and contract reference. The new CAPT role scans only into batches assigned
    to that operator and cannot read or search the repository.
 
+## Decision confirmed by the State (2026-12-11)
+5. **Paper originals go to the Abia State Archives after digitisation.** Schools no longer apply
+   paper retention periods or destroy paper: every series of the model file plans transfers its
+   paper once the file is digitised, and the State Archives decide its retention under their own
+   authority. Consignments are approved by a second person, handed over with a reference and
+   received by a State Archives officer on the platform (ADR-053 §7). This replaces the paper
+   rules (destroy, transfer, retain) and retention years in decision 3 and §7 below; earlier
+   disposition records stay readable.
+
 ## What was built
 **Tables** (`rec` schema, migration 0017): `records_series` (an institution's file plan),
 `paper_file` (cover, home location, holder, legal hold, digitised flag), `file_movement`
@@ -247,8 +257,13 @@ access log); disposition due, request, decision, list; and the repository overvi
   5. retention and disposal.
 
   Digitisation billing (§6.3) follows if the scanning is contracted out.
+* **Done in ADR-053:** production OCR (Textract) and ranked search (OpenSearch, with the same
+  permission trimming); separator and cover sheets; watermarking, share links and QR codes on
+  printed copies; the integrity sweep; digitisation billing (§6.3) for contracted batches; the S3
+  bucket, KMS keys, Object Lock, replication and AWS Backup in the infrastructure code; paper
+  originals to the State Archives (State decision of 2026-12-11, which removes the paper retention
+  periods this ADR left to agree).
 * **Open:**
-  * agree the paper retention periods in the three model plans with the State Archives;
-  * production OCR (Textract) and search ranking (OpenSearch); the same permission trimming applies;
-  * the S3 bucket, KMS key, Object Lock and replication in the infrastructure code;
-  * the scanning hardware, and digitisation billing (§6.3) for contracted batches.
+  * the scanning hardware and capture station software;
+  * whether Amazon Textract is offered in af-south-1, or the State approves OCR in another region;
+  * applying the infrastructure code in each environment, and the first recorded restore test.

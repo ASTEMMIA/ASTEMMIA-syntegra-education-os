@@ -25,10 +25,12 @@ export function words(code: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** State decision, 11 December 2026: paper goes to the State Archives once digitised. The other
+ * two rules only describe series set up before it. */
 export const PAPER_RULE: Record<string, string> = {
-  destroy: "Destroy after retention, once digitised",
-  transfer_archives: "Transfer to the State Archives",
-  retain: "Keep the paper permanently",
+  transfer_archives: "To the Abia State Archives once digitised",
+  destroy: "Destroy (a rule from before the State decision)",
+  retain: "Keep (a rule from before the State decision)",
 };
 
 export const NUMBERING: Record<string, string> = {

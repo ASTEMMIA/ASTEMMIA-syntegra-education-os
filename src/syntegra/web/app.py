@@ -33,11 +33,14 @@ from syntegra.platform.crypto import (
 from syntegra.platform.db import make_engine, make_sessionmaker
 from syntegra.platform.email import build_sender
 from syntegra.platform.exam_exchange import build_exchange
+from syntegra.platform.ocr import build_ocr, ocr_inline
 from syntegra.platform.payments import build_gateway
 from syntegra.platform.push import build_push_sender
 from syntegra.platform.scanning import build_scanner
+from syntegra.platform.search_index import build_search_index
 from syntegra.platform.settings import Settings, get_settings
 from syntegra.platform.sms import build_sms_sender
+from syntegra.records.separators import build_detector
 from syntegra.web import problems
 from syntegra.web.auth import build_keys, token_policy
 from syntegra.web.routers import (
@@ -73,6 +76,7 @@ from syntegra.web.routers import (
     portal,
     private_schools,
     records,
+    records_capture,
     safeguarding,
     spa,
     staff,
@@ -142,6 +146,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.push_sender = build_push_sender(settings)
     app.state.sms_sender = build_sms_sender(settings)
     app.state.exam_exchange = build_exchange(settings)
+    # Records, complete (ADR-053): OCR, ranked search, separator sheets. Each refuses its dev
+    # stand-in outside dev/test.
+    app.state.ocr = build_ocr(settings)
+    app.state.ocr_inline = ocr_inline(settings, app.state.ocr)
+    app.state.search_index = build_search_index(settings)
+    app.state.detector = build_detector(settings)
     app.state.sso = SsoConfig(
         client=OidcClient(),
         cipher=field_crypto.cipher,
@@ -165,6 +175,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(staff.router)
     app.include_router(development.router)
     app.include_router(records.router)
+    app.include_router(records_capture.router)
+    app.include_router(records_capture.public)
     app.include_router(academic.router)
     app.include_router(learners.router)
     app.include_router(learners.public)

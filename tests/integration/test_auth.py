@@ -189,6 +189,10 @@ def test_dev_login_route_absent_when_disabled(monkeypatch):
     with pytest.raises(RuntimeError, match="real SMS provider"):  # SMS: Termii, or none
         create_app(Settings(**base, **keys, **captcha, **s3, **pay, **clam, push_provider="none"))
     off = {"push_provider": "none", "sms_provider": "none"}
+    with pytest.raises(RuntimeError, match="dev OCR engine"):  # OCR: Textract, or none (ADR-053)
+        create_app(Settings(**base, **keys, **captcha, **s3, **pay, **clam, **off))
+    off["ocr_engine"] = "textract"
     app = create_app(Settings(**base, **keys, **captcha, **s3, **pay, **clam, **off))
+    assert app.state.detector.name == "qr" and app.state.search_index is None
     paths = set(app.openapi()["paths"])
     assert "/v1/auth/dev-login" not in paths and "/v1/auth/refresh" in paths

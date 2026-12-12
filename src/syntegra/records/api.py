@@ -26,7 +26,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, literal, select
+from sqlalchemy.dialects.mysql import match
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.core.clock import today, utcnow
@@ -40,6 +41,7 @@ from syntegra.institutions.models import Institution, InstitutionLevel
 from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.outbox import publish
 from syntegra.platform.sequence import next_value
+from syntegra.platform.session import PLATFORM_BYPASS
 from syntegra.records import events
 from syntegra.records.domain import (
     DOC_TYPES,
@@ -59,21 +61,29 @@ from syntegra.records.domain import (
     model_plan,
     paper_due,
     plan_for_levels,
+    propose_metadata,
     search_terms,
+    snippet,
+    statement_amount,
 )
 from syntegra.records.models import (
+    BillingStatement,
+    CaptureScan,
     DigitisationBatch,
+    DigitisationContract,
     Document,
     DocumentAccess,
     DocumentLink,
     DocumentVersion,
     FileMovement,
+    OcrRun,
     PaperDisposition,
     PaperFile,
     RecordsSeries,
 )
 
 MAX_SEARCH = 200
+ARCHIVES = "archives:receive"  # State Archives officers (ARCH)
 UNFILED_DEFAULT = Classification.CONFIDENTIAL  # a loose scan, until it is filed
 
 # --------------------------------------------------------------------------- access
@@ -767,12 +777,28 @@ class BatchIn:
     operator_user_id: uuid.UUID
     contractor_name: str | None = None
     contract_reference: str | None = None
+    contract_id: uuid.UUID | None = None  # bill it under this digitisation contract
 
 
 async def open_batch(session: AsyncSession, institution_id: uuid.UUID, data: BatchIn) -> BatchView:
     inst = await _institution(session, institution_id)
     if data.operator_kind not in ("in_house", "contractor"):
         raise ValidationFailed("the operator is in_house or contractor")
+    contract = None
+    if data.contract_id:
+        contract = await _contract(session, data.contract_id)
+        if data.operator_kind != "contractor":
+            raise ValidationFailed("only a contractor's batch is billed under a contract")
+        if contract.status != "active":
+            raise Conflict(f"contract {contract.contract_reference} is closed")
+        data = BatchIn(
+            data.description,
+            "contractor",
+            data.operator_user_id,
+            contract.contractor_name,
+            contract.contract_reference,
+            contract.id,
+        )
     contractor = _clean(data.contractor_name, 200, "the contractor name")
     if data.operator_kind == "contractor" and not contractor:
         raise ValidationFailed("name the contractor doing the scanning")
@@ -789,6 +815,7 @@ async def open_batch(session: AsyncSession, institution_id: uuid.UUID, data: Bat
         operator_kind=data.operator_kind,
         contractor_name=contractor if data.operator_kind == "contractor" else None,
         contract_reference=_clean(data.contract_reference, 60, "the contract reference"),
+        contract_id=contract.id if contract else None,
         operator_user_id=data.operator_user_id,
         description=description,
         status="open",
@@ -909,6 +936,37 @@ def _reindex(doc: Document, ocr: str | None) -> None:
     doc.search_text = search_terms(
         doc.document_number, doc.title, doc.doc_type, " ".join(doc.keywords or []), ocr
     )
+    touch(doc)
+
+
+def touch(doc: Document) -> None:
+    """Something search shows has changed: the index worker sends the document again."""
+    doc.search_revision = (doc.search_revision or 0) + 1
+
+
+def _proposal(
+    given: dict[str, Any] | None, ocr: str | None, confidence: float | None
+) -> dict[str, Any] | None:
+    """What OCR suggests, under anything the capture station already proposed."""
+    found = propose_metadata(ocr or "", confidence, today_=today())
+    merged = {**found, **(given or {})}
+    return merged or None
+
+
+def enqueue_ocr(session: AsyncSession, doc: Document, version: int, engine: str) -> OcrRun:
+    """Queue OCR of one version: the capture station sent no text for it."""
+    run = OcrRun(
+        tenant_id=doc.tenant_id,
+        scope_node_id=doc.scope_node_id,
+        document_id=doc.id,
+        version=version,
+        status="queued",
+        engine=engine,
+        attempts=0,
+        next_attempt_at=utcnow(),
+    )
+    session.add(run)
+    return run
 
 
 async def _register(
@@ -919,6 +977,7 @@ async def _register(
     *,
     batch: DigitisationBatch | None,
     max_bytes: int,
+    ocr_engine: str | None = None,
 ) -> Document:
     ctx = current_context()
     _check_file(data.file, max_bytes)  # before anything is registered
@@ -977,7 +1036,7 @@ async def _register(
         source=data.source,
         status="captured",
         keywords=[],
-        proposed=data.proposed,
+        proposed=_proposal(data.proposed, data.file.ocr_text, None),
         current_version=1,
         page_count=data.file.page_count,
         captured_by=ctx.user_id,
@@ -987,6 +1046,8 @@ async def _register(
     await _store(session, store, doc, 1, data.file, max_bytes=max_bytes)
     _reindex(doc, data.file.ocr_text)
     await session.flush()
+    if ocr_engine and not data.file.ocr_text:
+        enqueue_ocr(session, doc, 1, ocr_engine)
     _emit(session, doc, "document", events.DOCUMENT_CAPTURED, document_number=doc.document_number)
     return doc
 
@@ -998,6 +1059,7 @@ async def capture(
     data: CaptureIn,
     *,
     max_bytes: int = 50 * 1024 * 1024,
+    ocr_engine: str | None = None,
 ) -> DocumentView:
     """Capture one scanned document into a batch (the assigned operator only)."""
     b = await _batch(session, batch_id)
@@ -1007,7 +1069,9 @@ async def capture(
     inst = await _institution(session, b.institution_id)
     if data.source != "scanned":
         raise ValidationFailed("batches hold scanned paper; upload born-digital files directly")
-    doc = await _register(session, store, inst, data, batch=b, max_bytes=max_bytes)
+    doc = await _register(
+        session, store, inst, data, batch=b, max_bytes=max_bytes, ocr_engine=ocr_engine
+    )
     return _doc_view(doc)
 
 
@@ -1018,10 +1082,13 @@ async def upload(
     data: CaptureIn,
     *,
     max_bytes: int = 50 * 1024 * 1024,
+    ocr_engine: str | None = None,
 ) -> DocumentView:
     """Register a born-digital document (or a single scan) outside a batch."""
     inst = await _institution(session, institution_id)
-    doc = await _register(session, store, inst, data, batch=None, max_bytes=max_bytes)
+    doc = await _register(
+        session, store, inst, data, batch=None, max_bytes=max_bytes, ocr_engine=ocr_engine
+    )
     return _doc_view(doc)
 
 
@@ -1057,6 +1124,16 @@ async def finish_batch(session: AsyncSession, batch_id: uuid.UUID) -> BatchView:
     _operator(b)
     if b.status not in ("open", "rejected"):
         raise Conflict(f"batch {b.batch_number} is {b.status}")
+    waiting = (
+        await session.execute(
+            select(func.count()).where(CaptureScan.batch_id == b.id, CaptureScan.status == "review")
+        )
+    ).scalar_one()
+    if waiting:
+        raise Conflict(
+            f"{waiting} scan(s) are waiting for their split to be checked",
+            next_action="Check how each scan was split into documents, then file it.",
+        )
     if not (await _batch_view(session, b)).documents:
         raise Conflict("nothing has been captured into this batch")
     b.status, b.captured_at = "captured", utcnow()
@@ -1090,6 +1167,8 @@ async def check_batch(
     b.qc_by, b.qc_at, b.qc_sampled, b.qc_defects = ctx.user_id, utcnow(), sampled, defects
     b.qc_note = _clean(note, 500, "the note")
     await session.flush()
+    if accept and b.contract_id:
+        await _draft_statement(session, b)
     _emit(session, b, "digitisation_batch", events.BATCH_QC, accepted=accept)
     return await _batch_view(session, b)
 
@@ -1253,6 +1332,11 @@ async def _detail(session: AsyncSession, d: Document) -> DocumentDetail:
     )
 
 
+async def detail_of(session: AsyncSession, document_id: uuid.UUID) -> DocumentDetail:
+    """A document's record as it now stands, for a caller that has just changed it."""
+    return await _detail(session, await _document(session, document_id))
+
+
 async def get_document(
     session: AsyncSession, document_id: uuid.UUID, *, purpose: str | None = None
 ) -> DocumentDetail:
@@ -1386,14 +1470,7 @@ async def index(session: AsyncSession, document_id: uuid.UUID, data: IndexIn) ->
     if d.status == "verified":
         d.verified_by = d.verified_at = None  # changed metadata is checked again
     d.status, d.indexed_by, d.indexed_at = "indexed", _actor(), utcnow()
-    ocr = (
-        await session.execute(
-            select(DocumentVersion.ocr_text).where(
-                DocumentVersion.document_id == d.id, DocumentVersion.version == d.current_version
-            )
-        )
-    ).scalar_one_or_none()
-    _reindex(d, ocr)
+    _reindex(d, await version_text(session, d.id, d.current_version))
     await session.flush()
     return await _detail(session, d)
 
@@ -1413,6 +1490,7 @@ async def verify(session: AsyncSession, document_id: uuid.UUID) -> DocumentView:
         if b.status != "accepted":
             raise Conflict(f"batch {b.batch_number} has not passed its quality check")
     d.status, d.verified_by, d.verified_at = "verified", me, utcnow()
+    touch(d)
     await session.flush()
     _emit(session, d, "document", events.DOCUMENT_VERIFIED, document_number=d.document_number)
     return _doc_view(d)
@@ -1426,6 +1504,7 @@ async def add_version(
     *,
     note: str,
     max_bytes: int = 50 * 1024 * 1024,
+    ocr_engine: str | None = None,
 ) -> DocumentDetail:
     """Store a new version (a rescan, a corrected copy). Earlier versions stay as they were;
     the document is checked again."""
@@ -1448,6 +1527,8 @@ async def add_version(
         d.status, d.verified_by, d.verified_at = "indexed", None, None
     _reindex(d, file.ocr_text)
     await session.flush()
+    if ocr_engine and not file.ocr_text:
+        enqueue_ocr(session, d, n, ocr_engine)  # a rescan is read again
     return await _detail(session, d)
 
 
@@ -1472,6 +1553,7 @@ async def reclassify(
     if to not in await readable(session) and not await _allowed(session, "records:oversight"):
         raise Forbidden("you cannot classify a document above what you may read")
     d.classification = to.value
+    touch(d)
     await session.flush()
     _emit(
         session,
@@ -1497,48 +1579,118 @@ class SearchIn:
     link_target: uuid.UUID | None = None
     date_from: date | None = None
     date_to: date | None = None
+    classification: str | None = None
     limit: int = 50
+    offset: int = 0
 
 
-async def search(session: AsyncSession, q: SearchIn) -> list[DocumentView]:
-    """Full-text and metadata search, trimmed to what the caller may read at their scope.
-    (Production adds OpenSearch for ranking; the same trimming applies.)"""
-    levels = {c.value for c in await readable(session)}
-    stmt = select(Document).where(Document.classification.in_(levels))
-    for word in search_terms(q.text).split()[:8]:
-        stmt = stmt.where(Document.search_text.contains(word, autoescape=True))
-    if q.institution_id:
-        stmt = stmt.where(Document.institution_id == q.institution_id)
-    if q.doc_type:
-        stmt = stmt.where(Document.doc_type == q.doc_type)
-    if q.series_id:
-        stmt = stmt.where(Document.series_id == q.series_id)
-    if q.file_id:
-        stmt = stmt.where(Document.file_id == q.file_id)
-    if q.batch_id:
-        stmt = stmt.where(Document.batch_id == q.batch_id)
-    if q.status:
-        stmt = stmt.where(Document.status == q.status)
+@dataclass(frozen=True, slots=True)
+class Found:
+    document: DocumentView
+    score: float | None
+    snippet: list[tuple[str, bool]]  # the OCR passage around the match; True marks a match
+
+
+@dataclass(frozen=True, slots=True)
+class SearchPage:
+    total: int
+    offset: int
+    limit: int
+    ranked_by: str  # "database" or "opensearch"
+    items: list[Found]
+
+
+def terms_of(text: str | None) -> list[str]:
+    return search_terms(text).split()[:8]
+
+
+async def levels_for(session: AsyncSession, q: SearchIn) -> list[str]:
+    """The classifications this search may return: what the caller may read here, narrowed to
+    the one asked for."""
+    levels = sorted(c.value for c in await readable(session))
+    return [x for x in levels if x == q.classification] if q.classification else levels
+
+
+def _conditions(q: SearchIn, levels: list[str]) -> list[Any]:
+    conds: list[Any] = [Document.classification.in_(levels)]
+    conds += [Document.search_text.contains(w, autoescape=True) for w in terms_of(q.text)]
+    exact = {
+        Document.institution_id: q.institution_id,
+        Document.doc_type: q.doc_type,
+        Document.series_id: q.series_id,
+        Document.file_id: q.file_id,
+        Document.batch_id: q.batch_id,
+        Document.status: q.status,
+    }
+    conds += [col == value for col, value in exact.items() if value]
     if q.date_from:
-        stmt = stmt.where(Document.document_date >= q.date_from)
+        conds.append(Document.document_date >= q.date_from)
     if q.date_to:
-        stmt = stmt.where(Document.document_date <= q.date_to)
+        conds.append(Document.document_date <= q.date_to)
     if q.link_kind or q.link_target:
         sub = select(DocumentLink.document_id)
         if q.link_kind:
             sub = sub.where(DocumentLink.kind == q.link_kind)
         if q.link_target:
             sub = sub.where(DocumentLink.target_id == q.link_target)
-        stmt = stmt.where(Document.id.in_(sub))
-    limit = max(1, min(q.limit, MAX_SEARCH))
-    rows = (
-        await session.execute(
-            stmt.order_by(Document.document_date.desc(), Document.document_number.desc()).limit(
-                limit
-            )
-        )
-    ).scalars()
-    return [_doc_view(d) for d in rows]
+        conds.append(Document.id.in_(sub))
+    return conds
+
+
+def _score(terms: list[str], fulltext: bool, text: str) -> Any:
+    """Field boosts (document number 8, title 4, anywhere 1) for every word, plus MySQL's own
+    natural-language relevance of the whole query when it is the database."""
+    score: Any = literal(0.0)
+    for t in terms:
+        score = score + case((func.lower(Document.document_number).contains(t), 8), else_=0)
+        score = score + case((func.lower(Document.title).contains(t, autoescape=True), 4), else_=0)
+        score = score + 1
+    if fulltext:
+        relevance = match(Document.search_text.expression, against=text)
+        score = score + relevance.in_natural_language_mode()
+    return score
+
+
+async def snippets(
+    session: AsyncSession, docs: list[Document], terms: list[str]
+) -> dict[uuid.UUID, list[tuple[str, bool]]]:
+    out = {}
+    for d in docs:
+        out[d.id] = snippet(await version_text(session, d.id, d.current_version), terms)
+    return out
+
+
+async def ranked_sql(
+    session: AsyncSession, q: SearchIn, *, fulltext: bool | None = None
+) -> SearchPage:
+    """Search in the database, ranked. Trimmed (classification and scope) in the query itself,
+    so totals and pages count only what the caller may open."""
+    levels = await levels_for(session, q)
+    conds = _conditions(q, levels)
+    terms = terms_of(q.text)
+    if fulltext is None:
+        fulltext = session.get_bind().dialect.name == "mysql"
+    total = (await session.execute(select(func.count(Document.id)).where(*conds))).scalar_one()
+    limit, offset = max(1, min(q.limit, MAX_SEARCH)), max(0, q.offset)
+    order: list[Any] = [Document.document_date.desc(), Document.document_number.desc()]
+    stmt: Any = select(Document).where(*conds)
+    score = _score(terms, fulltext, " ".join(terms)) if terms else None
+    if score is not None:
+        stmt = select(Document, score.label("score")).where(*conds)
+        order.insert(0, score.desc())
+    rows = (await session.execute(stmt.order_by(*order).limit(limit).offset(offset))).all()
+    docs = [r[0] for r in rows]
+    found = await snippets(session, docs, terms)
+    items = [
+        Found(_doc_view(r[0]), float(r[1]) if score is not None else None, found[r[0].id])
+        for r in rows
+    ]
+    return SearchPage(int(total), offset, limit, "database", items)
+
+
+async def search(session: AsyncSession, q: SearchIn) -> list[DocumentView]:
+    """Full-text and metadata search, trimmed to what the caller may read at their scope."""
+    return [f.document for f in (await ranked_sql(session, q)).items]
 
 
 @dataclass(frozen=True, slots=True)
@@ -1620,52 +1772,37 @@ async def _disp_view(session: AsyncSession, p: PaperDisposition) -> DispositionV
 async def due_for_disposition(
     session: AsyncSession, institution_id: uuid.UUID | None = None
 ) -> list[FileView]:
-    """Closed files whose paper retention has run out and which have no decision yet."""
-    q = select(PaperFile).where(PaperFile.status == "closed", PaperFile.legal_hold.is_(False))
+    """Paper originals the State Archives hold with no decision yet on what becomes of them."""
+    q = select(PaperFile).where(PaperFile.status == "transferred", PaperFile.legal_hold.is_(False))
     if institution_id:
         q = q.where(PaperFile.institution_id == institution_id)
     decided = select(PaperDisposition.file_id).where(
         PaperDisposition.status.in_(("pending", "approved"))
     )
-    out = []
-    for f in (await session.execute(q.where(PaperFile.id.not_in(decided)))).scalars():
-        v = await _file_view(session, f)
-        if v.paper_rule != "retain" and v.paper_due is not None and v.paper_due <= today():
-            out.append(v)
-    return out
+    rows = (await session.execute(q.where(PaperFile.id.not_in(decided)))).scalars()
+    return [await _file_view(session, f) for f in rows]
 
 
 async def request_disposition(
     session: AsyncSession, file_id: uuid.UUID, action: str, *, reason: str
 ) -> DispositionView:
-    """Propose what happens to a closed paper original. The digital record is not affected:
-    it stays in the repository permanently."""
+    """The State Archives' own decision about a paper original they hold: destroy it, or keep it
+    for good. Schools no longer destroy paper (State decision, 11 December 2026); the digital
+    record is not affected and stays in the repository permanently."""
+    await _require(session, ARCHIVES)
     f = await _file(session, file_id)
-    v = await _file_view(session, f)
-    if action not in ("destroy", "transfer_archives", "retain"):
-        raise ValidationFailed("the action is destroy, transfer_archives or retain")
+    if action not in ("destroy", "retain"):
+        raise ValidationFailed("the State Archives destroy or keep a paper original")
     why = _clean(reason, 255, "the reason")
     if not why:
-        raise ValidationFailed("give the reason (e.g. the file plan rule)")
-    if f.status != "closed":
-        raise Conflict("only a closed file in the registry can be dispositioned")
+        raise ValidationFailed("give the reason (the State Archives' authority)")
+    if f.status != "transferred":
+        raise Conflict(
+            "only paper the State Archives hold is theirs to decide",
+            next_action="Digitise the file and send it to the State Archives first.",
+        )
     if f.legal_hold:
         raise Conflict("this file is under a legal hold")
-    if _is_out(f):
-        raise Conflict("the file is out; it must be back in the registry")
-    if action != "retain":
-        if v.paper_rule == "retain":
-            raise Conflict("the file plan keeps this paper permanently")
-        if v.paper_due is None or v.paper_due > today():
-            raise Conflict(f"the paper is kept until {v.paper_due}")
-    if action == "destroy":
-        if v.paper_rule != "destroy":
-            raise Conflict("the file plan sends this paper to the State Archives, not destruction")
-        if not f.digitised:
-            raise Conflict(
-                "paper is destroyed only after it has been digitised and verified",
-                next_action="Scan the file, verify every document, then mark it digitised.",
-            )
     open_req = (
         await session.execute(
             select(PaperDisposition.id).where(
@@ -1697,6 +1834,9 @@ async def decide_disposition(
     note: str | None = None,
     certificate_reference: str | None = None,
 ) -> DispositionView:
+    """A second State Archives officer decides (four-eyes); a destruction needs its
+    certificate."""
+    await _require(session, ARCHIVES)
     p = (
         await session.execute(select(PaperDisposition).where(PaperDisposition.id == disposition_id))
     ).scalar_one_or_none()
@@ -1711,10 +1851,8 @@ async def decide_disposition(
     if approve and f.legal_hold:
         raise Conflict("this file is under a legal hold")
     cert = _clean(certificate_reference, 60, "the certificate reference")
-    if approve and p.action != "retain" and not cert:
-        raise ValidationFailed(
-            "give the destruction certificate or State Archives transfer reference"
-        )
+    if approve and p.action == "destroy" and not cert:
+        raise ValidationFailed("give the destruction certificate reference")
     if not approve and not (note or "").strip():
         raise ValidationFailed("say why the request is refused")
     p.status = "approved" if approve else "rejected"
@@ -1722,9 +1860,6 @@ async def decide_disposition(
     p.decision_note, p.certificate_reference = _clean(note, 255, "the note"), cert
     if approve and p.action == "destroy":
         f.status = "disposed"
-    elif approve and p.action == "transfer_archives":
-        f.status = "transferred"
-        f.holder_name = None
     await session.flush()
     _emit(
         session,
@@ -1838,3 +1973,82 @@ async def documents_about(
     if kind not in LINK_KINDS:
         raise ValidationFailed(f"a link is to one of {', '.join(LINK_KINDS)}")
     return await search(session, SearchIn(link_kind=kind, link_target=target_id, limit=MAX_SEARCH))
+
+
+# --------------------------------------------------------------------------- shared (ADR-053)
+
+
+async def version_text(session: AsyncSession, document_id: uuid.UUID, version: int) -> str | None:
+    """A version's OCR text: the latest OCR run that finished, else the capture station's."""
+    run = (
+        await session.execute(
+            select(OcrRun.text)
+            .where(
+                OcrRun.document_id == document_id,
+                OcrRun.version == version,
+                OcrRun.status == "done",
+            )
+            .order_by(OcrRun.finished_at.desc(), OcrRun.id.desc())
+            .limit(1)
+        )
+    ).first()
+    if run is not None:
+        return run[0]
+    return (
+        await session.execute(
+            select(DocumentVersion.ocr_text).where(
+                DocumentVersion.document_id == document_id, DocumentVersion.version == version
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def _contract(session: AsyncSession, contract_id: uuid.UUID) -> DigitisationContract:
+    """A scanning contract of this tenant. Contracts are let by ASUBEB or the State for many
+    schools, so each school beneath sees them (they hold rates, nothing personal)."""
+    c = (
+        await session.execute(
+            select(DigitisationContract)
+            .where(
+                DigitisationContract.id == contract_id,
+                DigitisationContract.tenant_id == current_context().tenant_id,
+            )
+            .execution_options(**{PLATFORM_BYPASS: True})
+        )
+    ).scalar_one_or_none()
+    if c is None:
+        raise NotFound("contract not found")
+    return c
+
+
+async def _draft_statement(session: AsyncSession, b: DigitisationBatch) -> BillingStatement:
+    """The contractor's statement for an accepted batch (a batch is accepted once): its
+    documents and their pages at the contract's rates."""
+    assert b.contract_id is not None
+    c = await _contract(session, b.contract_id)
+    docs, pages = (
+        await session.execute(
+            select(
+                func.count(), func.coalesce(func.sum(func.coalesce(Document.page_count, 1)), 0)
+            ).where(Document.batch_id == b.id)
+        )
+    ).one()
+    amount = statement_amount(int(pages), int(docs), c.rate_per_page, c.rate_per_document)
+    seq = await next_value(session, b.tenant_id, f"rec.statement.{today().year}")
+    st = BillingStatement(
+        tenant_id=b.tenant_id,
+        scope_node_id=b.scope_node_id,  # the school's: its records officer decides it
+        statement_number=f"DBS-{today().year}-{seq:06d}",
+        contract_id=c.id,
+        batch_id=b.id,
+        pages=int(pages),
+        documents=int(docs),
+        rate_per_page=c.rate_per_page,
+        rate_per_document=c.rate_per_document,
+        amount=amount,
+        currency=c.currency,
+        status="draft",
+    )
+    session.add(st)
+    await session.flush()
+    return st
