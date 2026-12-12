@@ -1,0 +1,27 @@
+# The front door: HTTPS (Let's Encrypt), the site password, then the app.
+# setup.sh fills in @HOST@, @USER@, @HASH@ and @TOKEN@.
+# The password is asked once, at /gate, which then sets the gate cookie. Every other request
+# needs that cookie; the app's own "Authorization: Bearer" header is left untouched.
+@HOST@ {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+
+	handle /gate {
+		route {
+			basic_auth {
+				@USER@ @HASH@
+			}
+			header Set-Cookie "syntegra_gate=@TOKEN@; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000"
+			redir * /app/ 302
+		}
+	}
+
+	handle {
+		route {
+			@no_gate not header_regexp Cookie "(^|; ?)syntegra_gate=@TOKEN@(;|$)"
+			redir @no_gate /gate 302
+			redir / /app/ 302
+			reverse_proxy api:8000
+		}
+	}
+}

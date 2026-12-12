@@ -1,0 +1,222 @@
+# Free-tier test server (AWS, eu-north-1)
+
+One small EC2 server that runs the whole of Syntegra Education with Docker Compose, filled with
+demonstration data, at **https://app.engageducation.com** behind a site password. It is for
+trying the platform and showing it to people. It is not a pilot or production environment.
+
+**Demonstration data only.** The server runs in dev mode: the sign-in asks for a login name and
+nothing else, and the encryption keys are the public development keys in the repository. Never
+enter real learner, parent or staff details. Production follows CEDA §15 (RDS Multi-AZ, ECS/EKS,
+`deploy/terraform/records`) instead.
+
+## What runs
+
+| Part | Where |
+|---|---|
+| EC2 `t3.small` (2 GB, Ubuntu 24.04), 30 GB encrypted gp3 disk, 2 GB swap | default VPC, eu-north-1 |
+| MySQL 9.7.4, the app (API + all screens), the notify, Daybook, records and email workers | Docker Compose, `server/compose.yml` |
+| Caddy: HTTPS from Let's Encrypt, the site password, then the app | `server/Caddyfile.template` |
+| A fixed public address (Elastic IP), so the name and certificate survive stop/start | |
+| An S3 bucket holding the source bundle (the repository at one commit) | private, TLS only |
+| A monthly budget that emails you at 80% spent and when the forecast passes 100% | |
+| Optional: the domain's DNS in Route 53, with the site's record (section "DNS") | |
+
+Access: HTTPS (443) only from the addresses in `allowed_cidrs`. Port 80 is open so Let's Encrypt
+can issue the certificate; it only redirects to HTTPS. There is no SSH; you reach the server
+through Session Manager. The server's role can read the source bundle and nothing else, and the
+containers cannot use it (IMDSv2, hop limit 1).
+
+What dev mode means on screen: email and texts are written to the worker logs, not sent;
+payments go through the built-in test gateway; OCR reads the text layer of PDFs (Amazon
+Textract is not offered in eu-north-1); search uses MySQL full-text ranking.
+
+## Cost
+
+eu-north-1 on-demand prices (AWS Price List, December 2026), paid from your free-plan credits
+(100 USD, until 12 June 2027):
+
+| | per hour | per month, running all the time |
+|---|---|---|
+| t3.small | 0.0216 USD | about 15.80 USD |
+| 30 GB gp3 disk | | about 2.50 USD |
+| public IPv4 address | 0.005 USD | about 3.65 USD |
+| Route 53 hosted zone, if `dns_zone` is set | | 0.50 USD |
+| **Total** | | **about 22.50 USD**: the credits last about 4½ months |
+
+Stopped, only the disk and the address are charged: about 6 USD a month. `m7i-flex.large`
+(8 GB) is also on the free plan, at about 80 USD a month in total. The T3 server is set to
+"standard" CPU credits, so it slows down instead of charging extra under heavy load.
+
+## Before you start
+
+- The AWS CLI signed in to the project (`aws login`) with the `default` profile.
+- Terraform 1.9 or later, and git.
+- For the progress log (step 6): the
+  [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html).
+- Access to the domain at its registrar, Squarespace Domains (to change its nameservers once).
+
+## Deploy
+
+1. **Settings.** In this folder:
+
+   ```bash
+   cp example.tfvars terraform.tfvars
+   ```
+
+   Edit `terraform.tfvars`: put your address (from https://checkip.amazonaws.com) followed by
+   `/32` in `allowed_cidrs`, one line per tester; and your email in `alert_email`. Check the DNS
+   lines against the section "DNS" below. Git ignores this file.
+
+2. **Source bundle.** Commit what you want on the server, then:
+
+   ```bash
+   ./bundle.sh
+   ```
+
+3. **Credentials for Terraform.** Terraform cannot read the `aws login` sign-in directly, so
+   hand it the current session (it lasts as long as the sign-in, at most 12 hours):
+
+   ```bash
+   eval "$(aws configure export-credentials --profile default --format env)"
+   ```
+
+4. **Create it.**
+
+   ```bash
+   terraform init
+   terraform apply
+   ```
+
+5. **Point the name at the server**, as the section "DNS" below describes. Until
+   `app.engageducation.com` points at the server, Caddy cannot get the certificate; it keeps
+   trying and succeeds within minutes of the change.
+
+6. **Wait about 20–25 minutes** while the server builds the app image and loads the
+   demonstration data. To watch:
+
+   ```bash
+   aws ssm start-session --target "$(terraform output -raw instance_id)"
+   ```
+
+   Then, in that session:
+
+   ```bash
+   sudo tail -f /var/log/syntegra-setup.log
+   ```
+
+   It ends with `== ready: https://app.engageducation.com/app/`.
+
+7. **Open it.** Go to `https://app.engageducation.com/`. The browser asks for the site password
+   once (user `syntegra`):
+
+   ```bash
+   terraform output -raw site_password
+   ```
+
+   Then sign in with an organisation code and a login name:
+
+   | Organisation code | Login | Who |
+   |---|---|---|
+   | `SYNTEGRA` | `admin@example.org` | platform administrator |
+   | `NG-AB` | `admin@abia.example` | Abia State officer: monitoring dashboard, the example schools |
+   | `NG-ARMY` | `army.admin@example.org` | Army education administrator: the Army estate, the Depot school |
+
+## DNS
+
+`engageducation.com` is registered at **Squarespace Domains** (until 15 October 2027), but its
+DNS is answered by **DigitalOcean** (`ns1–3.digitalocean.com`). On 12 December 2026 the bare
+domain, `www` and `app` all pointed at the DigitalOcean server 134.209.246.54, and there were
+no email (MX) or text (TXT) records.
+
+**When the DigitalOcean account or its domain entry is deleted, the whole domain stops
+resolving**: `app`, `www` and the bare name all fail, even with the AWS server running. The
+registration at Squarespace is unaffected. So move the DNS before DigitalOcean goes. There are
+two ways:
+
+**A. Route 53 (the settings in `example.tfvars`).** With `dns_zone = "engageducation.com"`,
+Terraform creates the domain's zone in Route 53 with the `app` record pointing at the server,
+plus the records in `dns_records_kept` (the bare domain and `www`, still pointing at
+DigitalOcean so the current site keeps working). Then:
+
+1. Before switching, compare the zone with DigitalOcean's (Networking → Domains →
+   engageducation.com). Add any record that is missing, other than DigitalOcean's own NS and
+   SOA records, to `dns_records_kept` (A records), or ask for other types to be added to
+   `main.tf`. Apply again.
+2. Print the four Route 53 nameservers:
+
+   ```bash
+   terraform output dns_nameservers
+   ```
+
+3. At Squarespace (Domains → engageducation.com → DNS → Nameservers), choose custom
+   nameservers and enter those four in place of DigitalOcean's.
+4. Within a few hours (up to 48), the internet asks Route 53. Check:
+
+   ```bash
+   dig NS engageducation.com +short
+   ```
+
+   ```bash
+   dig app.engageducation.com +short
+   ```
+
+5. When the DigitalOcean server is shut down, delete its entries from `dns_records_kept`, or
+   point them at the new site, and apply. The DigitalOcean account can then close without
+   affecting the domain.
+
+`terraform destroy` would also delete the zone. Before destroying, either move the
+nameservers elsewhere or remove the zone from Terraform's care with
+`terraform state rm aws_route53_zone.domain aws_route53_record.kept` (then delete the zone in
+the console when no longer needed).
+
+**B. Keep DNS where it is for now.** Set `dns_zone = ""` and, after applying, create the
+record from `terraform output dns_record` at DigitalOcean: change the A record for `app` to the
+`site_address` output. Before DigitalOcean closes, move the DNS anyway: to Route 53 (way A) or
+to Squarespace's own DNS (Squarespace: Domains → DNS → "Use Squarespace nameservers"), copying
+every record across first.
+
+## Update to a newer commit
+
+```bash
+./bundle.sh
+eval "$(aws configure export-credentials --profile default --format env)"
+terraform apply
+aws ssm send-command --instance-ids "$(terraform output -raw instance_id)" \
+  --document-name AWS-RunShellScript --parameters commands=/usr/local/sbin/syntegra-update
+```
+
+The `terraform apply` uploads the new bundle. The `aws ssm send-command` makes the server fetch
+it, rebuild and restart; migrations run on start. The data stays, and the demonstration data is
+not loaded twice.
+
+## Pause and resume
+
+```bash
+aws ec2 stop-instances --instance-ids "$(terraform output -raw instance_id)"
+```
+
+```bash
+aws ec2 start-instances --instance-ids "$(terraform output -raw instance_id)"
+```
+
+The stack starts by itself after a start, at the same address.
+
+## Remove everything
+
+```bash
+terraform destroy
+```
+
+This deletes the server, its disk and data, the address, the bucket, the budget and, when
+`dns_zone` is set, the DNS zone: read the end of the section "DNS" first.
+
+## When something is wrong
+
+| Symptom | Look at |
+|---|---|
+| The page never loads | Is your address in `allowed_cidrs`? Does `dig app.engageducation.com +short` give `site_address`? |
+| Certificate warning | DNS not yet pointing at `site_address`; Caddy retries: `sudo docker compose -p syntegra logs caddy` |
+| Setup stopped | `/var/log/syntegra-setup.log`; run `sudo /usr/local/sbin/syntegra-update` to try again |
+| `429 Too Many Requests` pulling images | Docker Hub's limit for anonymous pulls; wait an hour and run `syntegra-update` again |
+| Emails (such as parent sign-in codes) | `sudo docker compose -p syntegra logs send-email` |
+| Budget email | Stop the server, or `terraform destroy` |

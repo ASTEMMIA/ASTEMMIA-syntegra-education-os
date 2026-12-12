@@ -1,0 +1,62 @@
+#!/bin/bash
+# First boot of the Syntegra free-tier test server, rendered by Terraform (main.tf).
+# Installs Docker, fetches the source bundle and hands over to server/setup.sh.
+# Log: /var/log/syntegra-setup.log
+set -euo pipefail
+exec > >(tee -a /var/log/syntegra-setup.log) 2>&1
+echo "== first boot $(date -u)"
+
+install -d -m 700 /opt/syntegra
+cat > /opt/syntegra/site.env <<'EOF'
+BUCKET='${bucket}'
+BUNDLE_KEY='${bundle_key}'
+AWS_REGION='${region}'
+SITE_HOSTNAME='${hostname}'
+SITE_USER='${site_user}'
+SITE_PASSWORD_HASH='${site_hash}'
+SITE_GATE_TOKEN='${gate_token}'
+DEMO_LEARNERS='${demo_learners}'
+EOF
+chmod 600 /opt/syntegra/site.env
+
+# 2 GB of swap: building the image while the stack runs can pass 2 GB on t3.small.
+if [ ! -f /swapfile ]; then
+  fallocate -l 2G /swapfile
+  chmod 600 /swapfile
+  mkswap /swapfile
+  swapon /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+fi
+
+# Docker Engine and Compose from Docker's own Ubuntu repository.
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y ca-certificates curl
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+. /etc/os-release
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" \
+  > /etc/apt/sources.list.d/docker.list
+apt-get update -y
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+systemctl enable --now docker
+snap install aws-cli --classic
+
+# `syntegra-update` fetches the newest bundle and (re)starts the stack; README: "Update".
+cat > /usr/local/sbin/syntegra-update <<'EOF'
+#!/bin/bash
+set -euo pipefail
+. /opt/syntegra/site.env
+cd /opt/syntegra
+/snap/bin/aws s3 cp "s3://$BUCKET/$BUNDLE_KEY" bundle.tar.gz --region "$AWS_REGION" --only-show-errors
+rm -rf src.new src.old
+mkdir src.new
+tar -xzf bundle.tar.gz -C src.new
+if [ -d src ]; then mv src src.old; fi
+mv src.new src
+exec bash /opt/syntegra/src/deploy/aws-free-tier/server/setup.sh
+EOF
+chmod 755 /usr/local/sbin/syntegra-update
+/usr/local/sbin/syntegra-update
+echo "== first boot finished $(date -u)"

@@ -1,0 +1,113 @@
+# The whole Syntegra stack on one small server (deploy/aws-free-tier). Started by setup.sh with
+# --env-file compose.env, which holds the generated database passwords and the site address.
+# Dev mode: the development sign-in and the public development keys. Demonstration data only.
+name: syntegra
+
+x-app: &app
+  image: syntegra-app:local
+  pull_policy: never
+  restart: unless-stopped
+  environment: &app-env
+    SYNTEGRA_ENV: dev
+    SYNTEGRA_DEV_AUTH: "true"
+    SYNTEGRA_DATABASE_URL: mysql+asyncmy://syntegra:${MYSQL_PASSWORD}@mysql:3306/
+    SYNTEGRA_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+    SYNTEGRA_RESIDENCY_REGION: eu-north-1
+    SYNTEGRA_DOCUMENT_DIR: /data/documents
+  volumes:
+    - documents:/data/documents
+  depends_on:
+    api: { condition: service_healthy }
+  # The image's health check polls the web port, which only the api service serves.
+  healthcheck:
+    disable: true
+
+services:
+  mysql:
+    image: mysql:9.7.4-oraclelinux9
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: syntegra
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    # Sized for a 2 GB server: a 256 MB buffer pool and no performance schema.
+    command:
+      - --default-time-zone=+00:00
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --innodb-buffer-pool-size=256M
+      - --performance-schema=OFF
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      retries: 60
+
+  # The app keeps each bounded context in its own schema, so its user needs rights on all of them.
+  mysql-grants:
+    image: mysql:9.7.4-oraclelinux9
+    depends_on: { mysql: { condition: service_healthy } }
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    entrypoint: ["sh", "-c", "mysql -hmysql -uroot -p\"$$MYSQL_ROOT_PASSWORD\" -e \"GRANT ALL ON *.* TO 'syntegra'@'%'\""]
+
+  # Named volumes start out owned by root; the app runs as uid 10001.
+  documents-owner:
+    image: syntegra-app:local
+    pull_policy: never
+    user: "0"
+    volumes:
+      - documents:/data/documents
+    entrypoint: ["chown", "-R", "10001:0", "/data/documents"]
+
+  api:
+    <<: *app
+    build:
+      context: ../../..
+    depends_on:
+      mysql-grants: { condition: service_completed_successfully }
+      documents-owner: { condition: service_completed_successfully }
+    volumes:
+      - documents:/data/documents
+      - ../../pilot:/pilot:ro # the example school list for the demonstration data
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec uvicorn syntegra.web.app:create_app --factory --host 0.0.0.0 --port 8000 --workers ${WEB_WORKERS:-2} --proxy-headers --forwarded-allow-ips '*'
+    healthcheck:
+      test: ["CMD", "python3.14", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2)"]
+      interval: 10s
+      start_period: 120s
+      retries: 30
+
+  # Background workers (deploy/pilot/README.md). In dev mode email is printed to the log.
+  notify:
+    <<: *app
+    command: ["python", "-m", "syntegra.cli", "notify"]
+  daybook:
+    <<: *app
+    command: ["python", "-m", "syntegra.cli", "daybook"]
+  records-worker:
+    <<: *app
+    command: ["python", "-m", "syntegra.cli", "records-worker"]
+  send-email:
+    <<: *app
+    command: ["python", "-m", "syntegra.cli", "send-email"]
+
+  caddy:
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ${CADDYFILE}:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  mysql:
+  documents:
+  caddy-data:
+  caddy-config:

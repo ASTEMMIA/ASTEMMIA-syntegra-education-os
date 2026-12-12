@@ -1,0 +1,63 @@
+#!/bin/bash
+# Builds and starts the stack on the test server, then loads the demonstration data once.
+# Run by `syntegra-update` (user-data.sh.tftpl) as root. Safe to run again.
+set -euo pipefail
+STATE=${SYNTEGRA_STATE:-/opt/syntegra}
+. "$STATE/site.env"
+HERE=$(cd "$(dirname "$0")" && pwd)
+
+# Database passwords are made here, once, and never leave the server.
+if [ ! -f "$STATE/stack.env" ]; then
+  (
+    umask 077
+    {
+      echo "MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)"
+      echo "MYSQL_PASSWORD=$(openssl rand -hex 24)"
+    } > "$STATE/stack.env"
+  )
+fi
+(
+  umask 077
+  cat "$STATE/stack.env"
+  echo "PUBLIC_BASE_URL=https://$SITE_HOSTNAME"
+  echo "CADDYFILE=$STATE/Caddyfile"
+  echo "WEB_WORKERS=${WEB_WORKERS:-2}"
+) > "$STATE/compose.env"
+
+# The Caddyfile, filled in with plain string replacement (the hash contains "$" and "/").
+caddyfile=$(<"$HERE/Caddyfile.template")
+caddyfile=${caddyfile//@HOST@/$SITE_HOSTNAME}
+caddyfile=${caddyfile//@USER@/$SITE_USER}
+caddyfile=${caddyfile//@HASH@/$SITE_PASSWORD_HASH}
+caddyfile=${caddyfile//@TOKEN@/$SITE_GATE_TOKEN}
+printf '%s\n' "$caddyfile" > "$STATE/Caddyfile"
+chmod 644 "$STATE/Caddyfile"
+
+compose=(docker compose -p syntegra -f "$HERE/compose.yml" --env-file "$STATE/compose.env")
+if [ "${SYNTEGRA_SKIP_BUILD:-0}" = 1 ]; then
+  echo "== using the syntegra-app:local image already built"
+else
+  echo "== building the app image (about 10 minutes on t3.small)"
+  "${compose[@]}" build api
+fi
+echo "== starting the stack"
+"${compose[@]}" up -d --remove-orphans
+
+echo "== waiting for the app"
+for _ in $(seq 1 120); do
+  id=$("${compose[@]}" ps -q api)
+  status=$(docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null || echo starting)
+  [ "$status" = healthy ] && break
+  sleep 5
+done
+if [ "$status" != healthy ]; then
+  echo "the app did not become healthy; see: docker compose -p syntegra logs api" >&2
+  exit 1
+fi
+
+if [ ! -f "$STATE/demo-loaded" ]; then
+  SYNTEGRA_STATE="$STATE" bash "$HERE/seed-demo.sh"
+  touch "$STATE/demo-loaded"
+fi
+docker image prune -f > /dev/null
+echo "== ready: https://$SITE_HOSTNAME/app/"
