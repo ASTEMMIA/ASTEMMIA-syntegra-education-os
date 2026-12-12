@@ -361,7 +361,7 @@ class TermResult:
     term: str
     total: Decimal
     grade: str | None
-    passed: bool
+    passed: bool | None  # None: the pass mark is not known
 
 
 @dataclass(frozen=True, slots=True)
@@ -384,7 +384,7 @@ def result_flags(subject: str, results: list[TermResult]) -> list[LearnerFlag]:
                     f"down from {before.total} ({before.term}) to {last.total} ({last.term})",
                 )
             )
-        if not before.passed and not last.passed:
+        if before.passed is False and last.passed is False:
             out.append(
                 LearnerFlag(
                     "repeated_failure",

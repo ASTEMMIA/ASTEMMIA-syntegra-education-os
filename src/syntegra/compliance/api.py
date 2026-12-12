@@ -325,8 +325,6 @@ async def _assessed(
     from syntegra.assessment.models import ResultSheet, Score
     from syntegra.lms.models import Assignment, Course
 
-    if not offering_ids:
-        return set()
     scored = (
         await session.execute(
             select(ResultSheet.offering_id)
@@ -584,7 +582,7 @@ async def school(session: AsyncSession, institution_id: uuid.UUID, on: date) -> 
     views: list[ClassCompliance] = []
     for c in await _classes_on(session, on, institution_id):
         out = await _measure(session, c, on, cache)
-        if out is None:
+        if out is None:  # pragma: no cover - a session running on the day has a term started
             continue
         views.append(out.view)
         tally.add(str(institution_id), out.measure, demo=out.view.demo)
@@ -631,7 +629,7 @@ async def run(session: AsyncSession, on: date, *, kind: str = "on_demand") -> Ru
     measured: list[_Measured] = []
     for c in await _classes_on(session, on):
         out = await _measure(session, c, on, cache)
-        if out is not None:
+        if out is not None:  # pragma: no branch - a session running on the day has a term started
             measured.append(out)
     total = domain.Tally()
     above = await governance.ancestor_ids(session, ctx.scope_node_id) - {ctx.scope_node_id}
@@ -929,27 +927,24 @@ async def latest_by_institution(
         .group_by(ComplianceRollup.institution_id)
         .subquery()
     )
-    rows = (
-        await session.execute(
-            select(ComplianceRollup).join(
-                newest,
-                (newest.c.inst == ComplianceRollup.institution_id)
-                & (newest.c.at == ComplianceRollup.created_at),
-            )
+    rows = await session.execute(
+        select(newest.c.inst, ComplianceRollup).join(
+            newest,
+            (newest.c.inst == ComplianceRollup.institution_id)
+            & (newest.c.at == ComplianceRollup.created_at),
         )
-    ).scalars()
-    for r in rows:
-        if r.institution_id is not None:
-            out[r.institution_id] = InstitutionFigure(
-                r.score,
-                r.status,
-                domain.ratio(r.taught_due, r.due),
-                r.high,
-                r.classes,
-                r.due,
-                r.taught_due,
-                r.created_at,
-            )
+    )
+    for inst, r in rows:
+        out[inst] = InstitutionFigure(
+            r.score,
+            r.status,
+            domain.ratio(r.taught_due, r.due),
+            r.high,
+            r.classes,
+            r.due,
+            r.taught_due,
+            r.created_at,
+        )
     return out
 
 
@@ -1039,7 +1034,6 @@ async def learner_profile(
     """The learner learning profile (see above). The caller has checked that the viewer may see
     the learner."""
     from syntegra.assessment import api as assessment
-    from syntegra.assessment.domain import Policy
     from syntegra.attendance import api as att
     from syntegra.learners import api as lrn
     from syntegra.lms import api as lms
@@ -1073,7 +1067,9 @@ async def learner_profile(
             e.update(due=due, taught=taught, untaught=untaught, missed=missed)
     cards = sorted(await assessment.report_cards(session, learner_id), key=lambda c: c.published_at)
     for card in cards:
-        pass_mark = Policy.from_json(card.content["rules"]).pass_mark
+        # The rules the card was published under give the pass mark; a card without them (made
+        # before the rules were kept on it) says nothing about passing.
+        mark = (card.content.get("rules") or {}).get("pass_mark")
         for s in card.content["subjects"]:
             total = Decimal(str(s["total"]))
             entry(s["subject"])["results"].append(
@@ -1082,7 +1078,7 @@ async def learner_profile(
                     "total": str(total),
                     "grade": s.get("grade"),
                     "parts": s.get("parts", {}),
-                    "passed": total >= pass_mark,
+                    "passed": None if mark is None else total >= Decimal(str(mark)),
                 }
             )
     work = await lms.coursework_for(session, learner_id)

@@ -2,6 +2,18 @@ import { describe, expect, it } from "vitest";
 import { gapCounts, of, pct, profileLines, STATUS, type LearningProfile } from "../pages/Compliance";
 import { summary } from "../pages/LearnerRecord";
 
+const MATHS: LearningProfile["subjects"][number] = {
+      subject: "Mathematics",
+      topics_due: 4,
+      topics_taught: 2,
+      untaught: ["Fractions"],
+      missed: ["Fractions", "Whole numbers"],
+      results: [],
+      coursework_set: 2,
+      coursework_missing: 2,
+      coursework_average: null,
+    };
+
 const profile: LearningProfile = {
   learner_id: "l1",
   viewer: "parent",
@@ -12,19 +24,7 @@ const profile: LearningProfile = {
   weeks: 14,
   coverage: 0.5,
   attendance: { opened: 2, present: 1, late: 0, absent: 1, excused: 0, rate: 0.5 },
-  subjects: [
-    {
-      subject: "Mathematics",
-      topics_due: 4,
-      topics_taught: 2,
-      untaught: ["Fractions"],
-      missed: ["Fractions", "Whole numbers"],
-      results: [],
-      coursework_set: 2,
-      coursework_missing: 2,
-      coursework_average: null,
-    },
-  ],
+  subjects: [MATHS],
   flags: [
     { kind: "low_attendance", label: "low attendance", subject: null, reason: "attendance this term is 50%" },
     { kind: "learning_gap", label: "learning gap", subject: "Mathematics", reason: "missed 2 topics" },
@@ -57,7 +57,7 @@ describe("curriculum compliance", () => {
     const quiet = { ...profile, term_name: null, attendance: null, subjects: [], flags: [] };
     expect(profileLines(quiet)).toEqual(["Nothing flagged"]);
     expect(profileLines(null)).toEqual([]);
-    const one = { ...profile, subjects: [{ ...profile.subjects[0], missed: ["Fractions"] }], class_name: null };
+    const one = { ...profile, subjects: [{ ...MATHS, missed: ["Fractions"] }], class_name: null };
     expect(profileLines(one).slice(0, 2)).toEqual(["First term: 50% of the topics due taught", "1 topic taught while away"]);
   });
 });
