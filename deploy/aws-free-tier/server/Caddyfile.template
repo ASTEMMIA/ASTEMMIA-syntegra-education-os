@@ -6,6 +6,14 @@
 	encode zstd gzip
 	header Strict-Transport-Security "max-age=31536000"
 
+	# Port 443 only admits the allowed addresses, so Let's Encrypt must use the
+	# HTTP check on port 80 (open to all) rather than the TLS check on 443.
+	tls {
+		issuer acme {
+			disable_tlsalpn_challenge
+		}
+	}
+
 	handle /gate {
 		route {
 			basic_auth {
