@@ -513,7 +513,7 @@ interface ProfileSubject {
   topics_taught: number;
   untaught: string[];
   missed: string[];
-  results: { term: string; total: string; grade: string | null; parts: Record<string, string>; passed: boolean }[];
+  results: { term: string; total: string; grade: string | null; parts: Record<string, string>; passed: boolean | null }[];
   coursework_set: number;
   coursework_missing: number;
   coursework_average: number | null;
