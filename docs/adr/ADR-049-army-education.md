@@ -31,12 +31,10 @@
     Primary 5 or Primary 6 only where primary ends in that year.
   * Entrance examinations: where primary ends at Primary 5, only Primary 5 pupils sit, and the
     Primary 4 and 5 continuous assessment records are seen.
-* **Not yet built (Army C):**
-  * the wards of serving personnel, with Army number, rank, unit and service status;
-  * fee concessions for them;
-  * transfers driven by a parent's posting;
-  * the NAEC course catalogue and personnel course records;
-  * NACOE programmes.
+* **Army C, built in ADR-051:** the wards of serving personnel (Army number, rank, unit and
+  service status), fee concessions for them, transfers driven by a parent's posting, the NAEC
+  course catalogue and personnel course records, and NACOE programmes. What remains to confirm
+  with the Army is listed there.
 
 ## Context
 In the Nigerian Army, three bodies deliver education:

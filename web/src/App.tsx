@@ -20,6 +20,15 @@ import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
 import { ArmyPage, ArmySchoolPage } from "./pages/Army";
 import { ArmyPerformancePage } from "./pages/ArmyPerformance";
+import {
+  ArmyCoursesPage,
+  ArmyPostingPage,
+  ArmyPostingsPage,
+  ArmySittingPage,
+  ArmyWardPage,
+  ArmyWardsPage,
+  NacoePage,
+} from "./pages/ArmyPeople";
 import { InfrastructurePage, SitePage } from "./pages/Infrastructure";
 import { InspectionPage, InspectionsPage } from "./pages/Inspections";
 import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
@@ -120,6 +129,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {parentOnly && <NavLink to="/my-behaviour">{student ? "Behaviour and check-in" : "Behaviour"}</NavLink>}
             {parentOnly && <NavLink to="/my-send">{student ? "My support" : "Support"}</NavLink>}
             {parentOnly && parent && <NavLink to="/my-entrance">Entrance exams</NavLink>}
+            {parentOnly && parent && me.tenant_code === "NG-ARMY" && <NavLink to="/army/wards">Army sponsor</NavLink>}
             {parentOnly && <NavLink to="/certificates/mine">Certificates</NavLink>}
             <NavLink to="/messages">
               Messages
@@ -131,6 +141,11 @@ function Shell({ children }: { children: React.ReactNode }) {
             </NavLink>
             {s.can("monitoring:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army" end>Army education</NavLink>}
             {s.can("monitoring:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/performance">Army dashboard</NavLink>}
+            {!parentOnly && s.can("army_ward:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/wards">Wards of personnel</NavLink>}
+            {!parentOnly && s.can("army_posting:manage") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/postings">Postings</NavLink>}
+            {!parentOnly && s.can("naec_course:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/courses">NAEC courses</NavLink>}
+            {!parentOnly && s.can("nacoe:manage") && me.tenant_code === "NG-ARMY" &&
+              (s.institution?.level_codes.includes("nce") || s.can("naec_course:view")) && <NavLink to="/army/nacoe">NACOE</NavLink>}
             {s.can("monitoring:view") && <NavLink to="/monitoring">Monitoring</NavLink>}
             {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure">Infrastructure</NavLink>}
             {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">Inspections</NavLink>}
@@ -244,6 +259,13 @@ export function App() {
         <Route path="/army" element={<ArmyPage />} />
         <Route path="/army/performance" element={<ArmyPerformancePage />} />
         <Route path="/army/schools/:id" element={<ArmySchoolPage />} />
+        <Route path="/army/wards" element={<ArmyWardsPage />} />
+        <Route path="/army/wards/:id" element={<ArmyWardPage />} />
+        <Route path="/army/postings" element={<ArmyPostingsPage />} />
+        <Route path="/army/postings/:id" element={<ArmyPostingPage />} />
+        <Route path="/army/courses" element={<ArmyCoursesPage />} />
+        <Route path="/army/courses/sittings/:id" element={<ArmySittingPage />} />
+        <Route path="/army/nacoe" element={<NacoePage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
         <Route path="/infrastructure/:id" element={<SitePage />} />
         <Route path="/inspections" element={<InspectionsPage />} />
