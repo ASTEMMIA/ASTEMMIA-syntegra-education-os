@@ -25,7 +25,7 @@ const LECTURE = "Quadratic equations: completing the square";
 const HOMEWORK = "Completing the square: exercise 4B";
 const RECORDING = "https://recordings.example/sss1-science/maths/completing-the-square";
 const RUBRIC = "Solving equations";
-const PHONE = { width: 390, height: 844 };
+const PHONE = { width: Number(process.env.PHONE_WIDTH ?? 390), height: 844 };
 
 /** A datetime-local value `minutes` from now, in the browser's (and this machine's) time zone. */
 function localIn(minutes) {
@@ -57,10 +57,21 @@ async function shot(p, name) {
   step += 1;
   await p.screenshot({ path: `${SHOTS}/${String(step).padStart(2, "0")}-${name}.png`, fullPage: true });
 }
-/** Nothing wider than the screen: the page itself never scrolls sideways. */
+/** The screen's content is no wider than the screen: wide tables scroll inside their own box. */
 async function fits(p, what) {
-  const [scroll, width] = await p.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-  assert.ok(scroll <= width, `${what}: ${scroll}px wide on a ${width}px screen`);
+  const [wide, width] = await p.evaluate(() => {
+    const w = window.innerWidth;
+    const out = [...document.querySelectorAll(".page *")]
+      .filter((e) => {
+        for (let a = e.parentElement; a && !a.classList.contains("page"); a = a.parentElement)
+          if (["auto", "scroll", "hidden"].includes(getComputedStyle(a).overflowX)) return false;
+        return e.getBoundingClientRect().right > w + 0.5;
+      })
+      .slice(0, 5)
+      .map((e) => `${e.tagName.toLowerCase()}.${e.className} (${Math.round(e.getBoundingClientRect().right)}px)`);
+    return [out, w];
+  });
+  assert.deepEqual(wide, [], `${what}: wider than the ${width}px screen`);
 }
 const courses = (p) => p.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Courses and lectures" }).click();
 
