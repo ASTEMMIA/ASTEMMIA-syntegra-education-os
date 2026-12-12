@@ -80,10 +80,12 @@ Stopped, only the disk and the address are charged: about 6 USD a month. `m7i-fl
    eval "$(aws configure export-credentials --profile default --format env)"
    ```
 
-4. **Create it.**
+4. **Create it.** Terraform keeps its state in an S3 bucket of the project (section "State");
+   make that bucket once, then:
 
    ```bash
-   terraform init
+   cp backend.example.hcl backend.hcl   # put in the bucket's name
+   terraform init -backend-config=backend.hcl
    terraform apply
    ```
 
@@ -174,6 +176,34 @@ record from `terraform output dns_record` at DigitalOcean: change the A record f
 `site_address` output. Before DigitalOcean closes, move the DNS anyway: to Route 53 (way A) or
 to Squarespace's own DNS (Squarespace: Domains → DNS → "Use Squarespace nameservers"), copying
 every record across first.
+
+## State
+
+Terraform's record of what it made, including the site password, is kept in a private,
+encrypted, versioned S3 bucket of the project (`syntegra-test-tfstate-<account id>`), not on
+the computer that ran it. Any computer signed in to the project can then update or remove the
+server:
+
+```bash
+eval "$(aws configure export-credentials --profile default --format env)"
+terraform init -backend-config=backend.hcl
+terraform output -raw site_password
+```
+
+To make the bucket the first time:
+
+```bash
+B=syntegra-test-tfstate-$(aws sts get-caller-identity --query Account --output text)
+aws s3api create-bucket --bucket "$B" --region eu-north-1 \
+  --create-bucket-configuration LocationConstraint=eu-north-1
+aws s3api put-public-access-block --bucket "$B" --public-access-block-configuration \
+  BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket "$B" --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket "$B" --server-side-encryption-configuration \
+  '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+```
+
+`terraform destroy` leaves this bucket; delete it by hand when you no longer need it.
 
 ## Update to a newer commit
 

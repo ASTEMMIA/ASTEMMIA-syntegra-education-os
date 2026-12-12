@@ -3,6 +3,9 @@
 # runs in dev mode with the public development keys, so real learner records must never go here.
 terraform {
   required_version = ">= 1.9.0"
+  # State lives in an S3 bucket of the project, so it outlives the machine that applied it
+  # (it holds the site password). The bucket is named in backend.hcl: README, "State".
+  backend "s3" {}
   required_providers {
     aws = {
       source  = "hashicorp/aws"

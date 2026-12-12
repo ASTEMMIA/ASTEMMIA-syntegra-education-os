@@ -24,3 +24,4 @@ deploy/terraform/**/*.tfvars
 deploy/aws-free-tier/.build/
 deploy/aws-free-tier/*.tfvars
 !deploy/aws-free-tier/example.tfvars
+deploy/aws-free-tier/backend.hcl
