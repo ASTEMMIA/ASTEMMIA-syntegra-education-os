@@ -38,6 +38,7 @@ import { CbtKiosk } from "./pages/Cbt";
 import { AwardListPage, CertificatePage, CertificatesPage, MyCertificatesPage, RequestsPage, SchoolCertificatesPage, VerifyPage } from "./pages/Certificates";
 import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { AssignmentPage, CoursePage, CoursesPage, GradebookPage, LecturePage } from "./pages/Learning";
+import { RubricsPage } from "./pages/Rubrics";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
 const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight"];
@@ -297,6 +298,7 @@ export function App() {
         <Route path="/courses/:id/gradebook" element={<GradebookPage />} />
         <Route path="/lectures/:id" element={<LecturePage />} />
         <Route path="/assignments/:id" element={<AssignmentPage />} />
+        <Route path="/rubrics/:institutionId" element={<RubricsPage />} />
         <Route path="/transfer-records/:id" element={<TransferRecordPage />} />
         <Route path="/fees" element={<FeesPage />} />
         <Route path="/pay/dev/:ref" element={<DevPayPage />} />

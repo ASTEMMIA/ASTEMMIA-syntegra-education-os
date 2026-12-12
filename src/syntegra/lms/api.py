@@ -491,6 +491,12 @@ async def get_course(session: AsyncSession, course_id: uuid.UUID) -> CourseView:
             terms = [{"id": t.id, "name": t.name} for t in rows]
         else:
             terms = [{"id": period.id, "name": period.name}]
+        for t in terms:  # the parts of each term's sheet an assignment can count towards
+            rules = (await assessment.get_sheet(session, o.id, t["id"])).rules
+            t["parts"] = [
+                {"code": cm["code"], "name": cm["name"], "max_score": cm["max_score"]}
+                for cm in rules["components"]
+            ]
     return CourseView(
         c.id,
         o.id,
@@ -665,26 +671,59 @@ class RubricView:
     description: str | None
     max_points: str
     criteria: list[CriterionView]
+    assignments: int = 0  # assignments marked by it
+    graded: int = 0  # grades given with it: once there is one, it is not changed in place
 
 
-async def _rubric_view(session: AsyncSession, r: Rubric) -> RubricView:
-    crit = list(
+async def _criteria(session: AsyncSession, rubric_id: uuid.UUID) -> list[RubricCriterion]:
+    """Every criterion ever on the rubric, those taken out (a position below 1) included."""
+    return list(
         (
             await session.execute(
                 select(RubricCriterion)
-                .where(RubricCriterion.rubric_id == r.id)
+                .where(RubricCriterion.rubric_id == rubric_id)
                 .order_by(RubricCriterion.position)
                 .execution_options(**BYPASS)
             )
         ).scalars()
     )
+
+
+async def _use(session: AsyncSession, rubric_id: uuid.UUID) -> tuple[list[Assignment], int]:
+    xs = list(
+        (
+            await session.execute(
+                select(Assignment)
+                .where(Assignment.rubric_id == rubric_id)
+                .execution_options(**BYPASS)
+            )
+        ).scalars()
+    )
+    graded = 0
+    if xs:
+        graded = (
+            await session.execute(
+                select(func.count())
+                .select_from(Grade)
+                .where(Grade.assignment_id.in_([x.id for x in xs]))
+                .execution_options(**BYPASS)
+            )
+        ).scalar_one()
+    return xs, graded
+
+
+async def _rubric_view(session: AsyncSession, r: Rubric) -> RubricView:
+    crit = [c for c in await _criteria(session, r.id) if c.position > 0]
     top = sum((max(Decimal(lv["points"]) for lv in c.levels) for c in crit), Decimal(0))
+    xs, graded = await _use(session, r.id)
     return RubricView(
         r.id,
         r.title,
         r.description,
         str(_q(top)),
         [CriterionView(c.id, c.title, c.levels) for c in crit],
+        len(xs),
+        graded,
     )
 
 
@@ -710,6 +749,29 @@ def _levels(raw: list[dict[str, Any]], where: str) -> list[dict[str, Any]]:
     return out
 
 
+def _clean(
+    criteria: list[dict[str, Any]],
+) -> list[tuple[str | None, str, list[dict[str, Any]]]]:
+    """(the id of the criterion it keeps, if any; its title; its levels), in the rubric's
+    order."""
+    if not 1 <= len(criteria) <= 10:
+        raise ValidationFailed("a rubric needs between 1 and 10 criteria")
+    out = []
+    for i, c in enumerate(criteria, 1):
+        name = str(c.get("title", "")).strip()
+        if not name:
+            raise ValidationFailed(f"criterion {i} needs a title")
+        kept = c.get("id")
+        out.append(
+            (
+                str(kept) if kept else None,
+                name[:160],
+                _levels(list(c.get("levels", [])), f"criterion {i}"),
+            )
+        )
+    return out
+
+
 async def create_rubric(
     session: AsyncSession,
     institution_id: uuid.UUID,
@@ -720,14 +782,7 @@ async def create_rubric(
     inst = await academic.institution(session, institution_id)
     if not await _holds(session, MARK, inst.scope_node_id):
         raise Forbidden("only the school's teachers can do this")
-    if not 1 <= len(criteria) <= 10:
-        raise ValidationFailed("a rubric needs between 1 and 10 criteria")
-    cleaned = []
-    for i, c in enumerate(criteria, 1):
-        name = str(c.get("title", "")).strip()
-        if not name:
-            raise ValidationFailed(f"criterion {i} needs a title")
-        cleaned.append((name[:160], _levels(list(c.get("levels", [])), f"criterion {i}")))
+    cleaned = [(name, levels) for _id, name, levels in _clean(criteria)]
     r = Rubric(
         tenant_id=inst.tenant_id,
         scope_node_id=inst.scope_node_id,
@@ -748,6 +803,72 @@ async def create_rubric(
                 levels=levels,
             )
         )
+    await session.flush()
+    return await _rubric_view(session, r)
+
+
+async def update_rubric(
+    session: AsyncSession,
+    rubric_id: uuid.UUID,
+    title: str,
+    description: str | None,
+    criteria: list[dict[str, Any]],
+) -> RubricView:
+    """Change a rubric in place: its title, its criteria (kept, added, reordered or taken out)
+    and their levels. Once any work has been graded with it the rubric is not changed, so a
+    grade always shows the rubric it was given by: make a copy instead. While assignments use
+    it, its highest total must stay what they are marked out of."""
+    r = (
+        await session.execute(
+            select(Rubric)
+            .where(Rubric.id == rubric_id, Rubric.tenant_id == current_context().tenant_id)
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one_or_none()
+    if r is None or not await _holds(session, MARK, r.scope_node_id):
+        raise NotFound("rubric not found")
+    cleaned = _clean(criteria)
+    xs, graded = await _use(session, r.id)
+    if graded:
+        raise Conflict(
+            "work has been graded with this rubric, so it is kept as it is",
+            next_action="Make a copy of the rubric and change the copy.",
+        )
+    top = _q(sum((max(Decimal(lv["points"]) for lv in lvs) for *_, lvs in cleaned), Decimal(0)))
+    if xs and top != xs[0].max_score:
+        raise ValidationFailed(
+            f"{len(xs)} assignment(s) are marked out of {_q(xs[0].max_score)} with this rubric;"
+            " keep its highest total at that, or make a copy"
+        )
+    rows = await _criteria(session, r.id)
+    by_id = {str(c.id): c for c in rows if c.position > 0}
+    kept = [k for k, *_ in cleaned if k is not None]
+    if len(set(kept)) != len(kept) or not set(kept) <= set(by_id):
+        raise ValidationFailed("a criterion can be kept only once, and only from this rubric")
+    # Positions are unique on the rubric: move every row out of the way first, then place the
+    # rubric's criteria at 1, 2, ... and keep the ones taken out below 1, never shown.
+    for i, c in enumerate(rows):
+        c.position = -100_000 - i
+    await session.flush()
+    for pos, (k, name, levels) in enumerate(cleaned, 1):
+        if k is None:
+            session.add(
+                RubricCriterion(
+                    tenant_id=r.tenant_id,
+                    scope_node_id=r.scope_node_id,
+                    rubric_id=r.id,
+                    position=pos,
+                    title=name,
+                    levels=levels,
+                )
+            )
+        else:
+            c = by_id[k]
+            c.position, c.title, c.levels = pos, name, levels
+    out = [c for c in rows if str(c.id) not in kept]
+    for i, c in enumerate(out, 1):
+        c.position = -i
+    r.title, r.description = title.strip(), (description or "").strip() or None
     await session.flush()
     return await _rubric_view(session, r)
 
@@ -1343,31 +1464,109 @@ async def release(session: AsyncSession, assignment_id: uuid.UUID) -> Assignment
     return await get_assignment(session, x.id)
 
 
-async def post_to_results(session: AsyncSession, assignment_id: uuid.UUID) -> AssignmentView:
-    """Write each released grade not yet posted into the term's result sheet, scaled to the
-    part's maximum. The sheet's own rules apply: it must be open."""
+@dataclass(frozen=True, slots=True)
+class PostingLine:
+    learner_id: uuid.UUID
+    name: str
+    score: str | None  # the grade, out of the assignment's maximum
+    grade_status: str | None  # draft · released
+    to_post: str | None  # the grade scaled to the part's maximum
+    on_sheet: str | None  # what the sheet holds for the part now
+    outcome: str  # ready · posted · skipped
+    reason: str | None  # why it is skipped
+
+
+@dataclass(frozen=True, slots=True)
+class PostingView:
+    assignment_id: uuid.UUID
+    term_id: uuid.UUID
+    term_name: str
+    component: str
+    component_name: str
+    component_max: int
+    out_of: str
+    sheet_status: str  # open · submitted · approved ...: only an open sheet takes scores
+    pass_mark: int
+    parts: list[dict[str, Any]]  # the sheet's parts: code, name, max_score
+    can_post: bool
+    ready: int
+    lines: list[PostingLine]
+
+
+async def _posting(
+    session: AsyncSession, assignment_id: uuid.UUID
+) -> tuple[Assignment, Offering, Access, PostingView, list[Grade]]:
     x, _c, o, a = await _assignment(session, assignment_id)
-    _teacher(a)
+    if not _staff(a):
+        raise Forbidden("posting to the result sheet is for the subject's teacher and the head")
     if not x.component or not x.term_id:
         raise Conflict("this assignment does not count towards a result sheet")
     sheet = await assessment.get_sheet(session, o.id, x.term_id)
-    top = next(
-        Decimal(cm["max_score"]) for cm in sheet.rules["components"] if cm["code"] == x.component
-    )
-    ready = [
-        g
-        for g in (
-            await session.execute(
-                select(Grade)
-                .where(
-                    Grade.assignment_id == x.id,
-                    Grade.status == "released",
-                    Grade.posted_at.is_(None),
-                )
-                .execution_options(**BYPASS)
+    part = next(cm for cm in sheet.rules["components"] if cm["code"] == x.component)
+    top = Decimal(part["max_score"])
+    on_sheet = {ln.learner_id: ln.scores.get(x.component, {}).get("score") for ln in sheet.lines}
+    work = await _work(session, x, None)
+    lines, ready = [], []
+    for lid, p in await _members(session, o):
+        g = work.get(lid, ([], None))[1]
+        reason = None
+        if g is None:
+            reason = "not graded"
+        elif g.status != "released":
+            reason = "the grade is not released yet"
+        elif g.posted_at is None and lid not in on_sheet:
+            reason = "not on this term's sheet: not in the class during the term"
+        elif g.posted_at is None:
+            ready.append(g)
+        lines.append(
+            PostingLine(
+                lid,
+                _name(p),
+                str(_q(g.score)) if g else None,
+                g.status if g else None,
+                (_s(g.posted_score) if g.posted_at else str(_q(g.score * top / x.max_score)))
+                if g
+                else None,
+                on_sheet.get(lid),
+                "posted" if g and g.posted_at else ("skipped" if reason else "ready"),
+                reason,
             )
-        ).scalars()
-    ]
+        )
+    view = PostingView(
+        x.id,
+        x.term_id,
+        sheet.term_name,
+        x.component,
+        part["name"],
+        int(part["max_score"]),
+        str(_q(x.max_score)),
+        sheet.status,
+        int(sheet.rules["pass_mark"]),
+        [
+            {"code": cm["code"], "name": cm["name"], "max_score": cm["max_score"]}
+            for cm in sheet.rules["components"]
+        ],
+        a.role == "teacher",
+        len(ready),
+        lines,
+    )
+    return x, o, a, view, ready
+
+
+async def posting(session: AsyncSession, assignment_id: uuid.UUID) -> PostingView:
+    """What posting would write to the term's result sheet, learner by learner: ready (the
+    score it would write, and what the sheet holds now), already posted, or skipped and why."""
+    return (await _posting(session, assignment_id))[3]
+
+
+async def post_to_results(session: AsyncSession, assignment_id: uuid.UUID) -> AssignmentView:
+    """Write each released grade not yet posted into the term's result sheet, scaled to the
+    part's maximum. The sheet's own rules apply: it must be open, and a learner who was not in
+    the class during the term is skipped (see :func:`posting`)."""
+    x, o, a, view, ready = await _posting(session, assignment_id)
+    _teacher(a)
+    assert x.component and x.term_id
+    top = Decimal(view.component_max)
     if not ready:
         raise Conflict("there are no released grades waiting to be posted")
     scaled = {g.learner_id: _q(g.score * top / x.max_score) for g in ready}
@@ -1384,7 +1583,7 @@ async def post_to_results(session: AsyncSession, assignment_id: uuid.UUID) -> As
     for g in ready:
         g.posted_at, g.posted_score = now, scaled[g.learner_id]
     await _event(
-        session, x, "posted", note=f"{len(ready)} grades to {x.component} ({sheet.term_name})"
+        session, x, "posted", note=f"{len(ready)} grades to {x.component} ({view.term_name})"
     )
     await session.flush()
     return await get_assignment(session, x.id)
@@ -1464,6 +1663,7 @@ async def gradebook(session: AsyncSession, course_id: uuid.UUID) -> Gradebook:
                 "due_at": x.due_at,
                 "max_score": str(_q(x.max_score)),
                 "component": x.component,
+                "term_id": x.term_id,
                 "status": x.status,
             }
             for x in xs

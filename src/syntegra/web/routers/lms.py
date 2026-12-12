@@ -88,15 +88,19 @@ class LevelBody(Model):
 
 
 class CriterionBody(Model):
+    id: uuid.UUID | None = None  # changing a rubric: the criterion this one keeps
     title: str = Field(min_length=1, max_length=160)
     levels: list[LevelBody] = Field(min_length=2, max_length=6)
 
 
-class RubricBody(Model):
-    institution_id: uuid.UUID
+class RubricChange(Model):
     title: str = Field(min_length=3, max_length=160)
     description: str | None = Field(default=None, max_length=1000)
     criteria: list[CriterionBody] = Field(min_length=1, max_length=10)
+
+
+class RubricBody(RubricChange):
+    institution_id: uuid.UUID
 
 
 class AssignmentBody(Model):
@@ -253,6 +257,18 @@ async def create_rubric(body: RubricBody, uow: UowDep) -> JSONResponse:
     return _ok(v, 201)
 
 
+@router.put("/rubrics/{rubric_id}", summary="Change a rubric no work has been graded with yet")
+async def update_rubric(rubric_id: uuid.UUID, body: RubricChange, uow: UowDep) -> JSONResponse:
+    v = await lms.update_rubric(
+        uow.session,
+        rubric_id,
+        body.title,
+        body.description,
+        [c.model_dump(mode="json") for c in body.criteria],
+    )
+    return _ok(v)
+
+
 # --------------------------------------------------------------------------- assignments
 
 
@@ -343,6 +359,14 @@ async def ask_resubmission(
 @router.post("/assignments/{assignment_id}/release", summary="Release the grades to families")
 async def release(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
     return _ok(await lms.release(uow.session, assignment_id))
+
+
+@router.get(
+    "/assignments/{assignment_id}/posting",
+    summary="What posting would write to the term's result sheet, learner by learner",
+)
+async def posting(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await lms.posting(uow.session, assignment_id))
 
 
 @router.post(

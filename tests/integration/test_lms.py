@@ -17,8 +17,9 @@ from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.iam.models import AppUser
 from syntegra.learners import api as lrn
+from syntegra.learners.models import ClassMembership
 from syntegra.lms import api as lms
-from syntegra.lms.models import LearningResource, LmsEvent, Submission
+from syntegra.lms.models import LearningResource, LmsEvent, RubricCriterion, Submission
 from syntegra.notifications.models import Notification
 from syntegra.platform.blobstore import LocalBlobStore
 from syntegra.platform.scanning import EICAR, DevScanner
@@ -263,6 +264,168 @@ async def test_rubrics(sm, world):
             await lms.rubrics(s, a.sec.id)
         with pytest.raises(Forbidden, match="teachers"):
             await lms.create_rubric(s, a.sec.id, "Mine", None, good)
+
+
+def _crit(title, *levels, id=None):
+    out = {"title": title, "levels": [{"label": lb, "points": p} for lb, p in levels]}
+    return {**out, "id": id} if id else out
+
+
+async def test_changing_a_rubric(sm, world):
+    """A rubric is changed in place (criteria kept, added, reordered, taken out) until work is
+    graded with it; while assignments use it, its highest total stays what they are out of."""
+    a = await _course(sm, await _world(sm, world))
+    async with sm() as s, s.begin(), as_(a, a.teacher, a.sec_scope):
+        r = await lms.create_rubric(
+            s,
+            a.sec.id,
+            "Essay",
+            None,
+            [
+                _crit("Method", ("Full", 6), ("None", 0)),
+                _crit("Accuracy", ("Right", 4), ("Wrong", 0)),
+            ],
+        )
+        method, accuracy = (str(c.id) for c in r.criteria)
+        assert (r.assignments, r.graded) == (0, 0)
+        # Reordered, one level changed, one criterion added.
+        v = await lms.update_rubric(
+            s,
+            r.id,
+            " Essay writing ",
+            " For essays ",
+            [
+                _crit("Accuracy", ("Right", 5), ("Wrong", 0), id=accuracy),
+                _crit("Method", ("Full", 6), ("Some", 3), ("None", 0), id=method),
+                _crit("Presentation", ("Neat", 2), ("Untidy", 0)),
+            ],
+        )
+        assert (v.title, v.description, v.max_points) == ("Essay writing", "For essays", "13.00")
+        assert [str(c.id) for c in v.criteria][:2] == [accuracy, method]
+        assert [c.title for c in v.criteria] == ["Accuracy", "Method", "Presentation"]
+        assert [lv["label"] for lv in v.criteria[1].levels] == ["Full", "Some", "None"]
+        presentation = str(v.criteria[2].id)
+        # Taken out twice: the criteria are kept, below position 1, and never shown.
+        v = await lms.update_rubric(
+            s, r.id, "Essay", None, [_crit("Method", ("Full", 6), ("None", 0), id=method)]
+        )
+        assert [c.title for c in v.criteria] == ["Method"] and v.max_points == "6.00"
+        v = await lms.update_rubric(
+            s, r.id, "Essay", None, [_crit("Content", ("Good", 6), ("Poor", 0))]
+        )
+        assert [c.title for c in v.criteria] == ["Content"]
+        rows = (
+            await s.execute(select(RubricCriterion).where(RubricCriterion.rubric_id == r.id))
+        ).scalars()
+        kept = {str(c.id): c.position for c in rows}
+        assert sorted(kept.values()) == [-3, -2, -1, 1] and kept[presentation] < 0
+        bad = [
+            ([], "between 1 and 10"),
+            ([_crit("A", ("x", 1), ("y", 0), id=method)] * 2, "only once"),
+            ([_crit("A", ("x", 1), ("y", 0), id=str(a.sec.id))], "only from this rubric"),
+            ([_crit("A", ("x", 1), ("y", 0), id=method)], "only from this rubric"),  # taken out
+        ]
+        for criteria, message in bad:
+            with pytest.raises(ValidationFailed, match=message):
+                await lms.update_rubric(s, r.id, "Essay", None, criteria)
+        with pytest.raises(NotFound, match="rubric not found"):
+            await lms.update_rubric(s, a.sec.id, "Essay", None, [_crit("A", ("x", 1), ("y", 0))])
+        # Used by an assignment: its highest total stays 6.
+        x = await lms.create_assignment(s, a.course.id, _hw(rubric_id=r.id, max_score=Decimal(6)))
+        with pytest.raises(ValidationFailed, match=r"1 assignment\(s\) are marked out of 6.00"):
+            await lms.update_rubric(s, r.id, "Essay", None, [_crit("A", ("x", 9), ("y", 0))])
+        v = await lms.update_rubric(
+            s, r.id, "Essay", None, [_crit("A", ("x", 3), ("y", 0)), _crit("B", ("x", 3), ("y", 0))]
+        )
+        assert (v.assignments, v.graded, v.max_points) == (1, 0, "6.00")
+        await lms.set_assignment(s, x.id)
+        await lms.grade(s, x.id, a.nn, score=None, levels=[0, 1], feedback=None)
+        v = (await lms.rubrics(s, a.sec.id))[0]
+        assert (v.assignments, v.graded) == (1, 1)
+        with pytest.raises(Conflict, match="kept as it is"):
+            await lms.update_rubric(s, r.id, "Essay", None, [_crit("A", ("x", 3), ("y", 3))])
+    async with sm() as s, s.begin(), as_(a, a.mum, a.sec_scope):
+        with pytest.raises(NotFound, match="rubric not found"):
+            await lms.update_rubric(s, r.id, "Essay", None, [_crit("A", ("x", 1), ("y", 0))])
+
+
+async def test_posting_learner_by_learner(sm, world):
+    """What posting would write, learner by learner; a learner not in the class during the
+    term is skipped, not a reason to post nobody."""
+    a = await _rubric(sm, await _course(sm, await _world(sm, world)))
+    cid, t1 = a.course.id, a.terms[0]
+    async with sm() as s, s.begin(), as_(a, a.teacher, a.sec_scope):
+        v = await lms.get_course(s, cid)
+        assert v.terms[0]["id"] == t1 and "CA1" in {p["code"] for p in v.terms[0]["parts"]}
+        quiz = await lms.create_assignment(s, cid, _hw(title="Quiz"))
+        x = await lms.create_assignment(
+            s, cid, _hw(rubric_id=a.rubric.id, component="CA1", term_id=t1)
+        )
+        await lms.set_assignment(s, x.id)
+        await lms.set_assignment(s, quiz.id)
+        with pytest.raises(Conflict, match="does not count"):
+            await lms.posting(s, quiz.id)
+        p = await lms.posting(s, x.id)
+        assert (p.component, p.component_max, p.out_of, p.sheet_status) == (
+            "CA1",
+            20,
+            "20.00",
+            "open",
+        )
+        assert p.can_post and p.ready == 0 and "CA1" in {c["code"] for c in p.parts}
+        assert {ln.reason for ln in p.lines} == {"not graded"}
+        await lms.grade(s, x.id, a.nn, score=None, levels=[0, 0], feedback=None)
+        await lms.grade(s, x.id, a.kene, score=None, levels=[1, 1], feedback=None)
+        p = await lms.posting(s, x.id)
+        assert {ln.reason for ln in p.lines} == {"the grade is not released yet"}
+        await lms.release(s, x.id)
+        book = await lms.gradebook(s, cid)
+        assert {c["term_id"] for c in book.assignments} == {t1, None}
+        # Kene joined the class after the first term: he is not on its sheet.
+        joined = (
+            await s.execute(
+                select(ClassMembership.valid_from).where(ClassMembership.learner_id == a.kene)
+            )
+        ).scalar_one()
+        after = (await acad.get_session(s, a.s1.id)).parts[0].ends_on + timedelta(days=1)
+        await s.execute(
+            update(ClassMembership)
+            .where(ClassMembership.learner_id == a.kene)
+            .values(valid_from=after)
+        )
+        p = await lms.posting(s, x.id)
+        by = {ln.learner_id: ln for ln in p.lines}
+        assert p.ready == 1 and by[a.nn].outcome == "ready" and by[a.nn].to_post == "20.00"
+        assert by[a.kene].outcome == "skipped" and "not in the class" in by[a.kene].reason
+    async with sm() as s, s.begin(), as_(a, a.head_sec, a.sec_scope):
+        assert not (await lms.posting(s, x.id)).can_post
+        with pytest.raises(Forbidden, match="subject's teacher can"):
+            await lms.post_to_results(s, x.id)
+    async with sm() as s, s.begin(), as_(a, a.mum, a.sec_scope):
+        with pytest.raises(Forbidden, match="teacher and the head"):
+            await lms.posting(s, x.id)
+    async with sm() as s, s.begin(), as_(a, a.teacher, a.sec_scope):
+        await lms.post_to_results(s, x.id)
+        p = await lms.posting(s, x.id)
+        by = {ln.learner_id: ln for ln in p.lines}
+        assert (by[a.nn].outcome, by[a.nn].to_post, by[a.nn].on_sheet) == (
+            "posted",
+            "20.00",
+            "20.00",
+        )
+        assert by[a.kene].outcome == "skipped" and p.ready == 0
+        with pytest.raises(Conflict, match="no released grades"):
+            await lms.post_to_results(s, x.id)
+        await s.execute(
+            update(ClassMembership)
+            .where(ClassMembership.learner_id == a.kene)
+            .values(valid_from=joined)
+        )
+        assert (await lms.posting(s, x.id)).ready == 1
+        await lms.post_to_results(s, x.id)
+        p = await lms.posting(s, x.id)
+        assert {ln.outcome for ln in p.lines} == {"posted"}
+        assert {ln.to_post for ln in p.lines} == {"20.00", "6.00"}
 
 
 async def _rubric(sm, a):
@@ -565,6 +728,27 @@ async def test_http(client, sm, world):
         headers=t,
     )
     assert r.status_code == 201 and r.json()["max_points"] == "5.00", r.text
+    neat = r.json()
+    r = await client.put(
+        f"/v1/lms/rubrics/{neat['id']}",
+        json={
+            "title": "Neatness and layout",
+            "criteria": [
+                {
+                    "id": neat["criteria"][0]["id"],
+                    "title": "Layout",
+                    "levels": [{"label": "Neat", "points": 4}, {"label": "Untidy", "points": 0}],
+                },
+                {
+                    "title": "Handwriting",
+                    "levels": [{"label": "Clear", "points": 1}, {"label": "Hard", "points": 0}],
+                },
+            ],
+        },
+        headers=t,
+    )
+    assert r.status_code == 200 and r.json()["criteria"][0]["id"] == neat["criteria"][0]["id"]
+    assert r.json()["title"] == "Neatness and layout" and r.json()["max_points"] == "5.00"
     body = {
         "title": "Quadratics",
         "instructions": "Solve the ten equations on page 42.",
@@ -613,6 +797,8 @@ async def test_http(client, sm, world):
     )
     assert r.status_code == 200, r.text
     assert (await client.post(f"/v1/lms/assignments/{xid}/release", headers=t)).status_code == 200
+    r = await client.get(f"/v1/lms/assignments/{xid}/posting", headers=head)
+    assert r.json()["ready"] == 1 and r.json()["can_post"] is False, r.text
     r = await client.post(f"/v1/lms/assignments/{xid}/post", headers=t)
     assert r.status_code == 200, r.text
     r = await client.get(f"/v1/lms/courses/{cid}/gradebook", headers=head)
