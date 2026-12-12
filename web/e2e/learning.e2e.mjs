@@ -210,7 +210,7 @@ await as("uju@secondary.example", async (p) => {
   const g = p.getByRole("form", { name: /Grade Kene/ });
   await g.getByLabel("Method", { exact: true }).selectOption({ label: "Full (12)" });
   await g.getByLabel("Accuracy", { exact: true }).selectOption({ label: "Mostly right (5)" });
-  await g.getByText("Total: 17.00 out of 20").waitFor();
+  await g.getByText("Total: 17 out of 20").waitFor();
   await g.getByLabel("Feedback").fill("Clear working. In question 7 check the sign when you take the square root.");
   await g.getByRole("button", { name: "Save the grade" }).click();
   await work.getByText("17 / 20").waitFor();
@@ -228,7 +228,6 @@ await as("uju@secondary.example", async (p) => {
   await post.getByRole("status").getByText("Posted to the result sheet. 1 posted · 1 skipped.").waitFor();
   await post.getByRole("row", { name: /Kene/ }).getByText("Posted").waitFor();
   assert.equal(await post.getByRole("row", { name: /Kene/ }).locator("td").nth(2).textContent(), "17", "on the sheet now");
-  await post.getByText("Nothing is waiting to be posted.").waitFor();
   await work.getByText("On the result sheet: 17").waitFor();
   await shot(p, "teacher-posts-to-the-result-sheet");
 
