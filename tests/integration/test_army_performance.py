@@ -6,6 +6,8 @@ from datetime import date
 
 from sqlalchemy import select
 
+from syntegra.attendance import api as attendance
+from syntegra.compliance import api as compliance
 from syntegra.defence import operations as ops
 from syntegra.defence import performance as army
 from syntegra.iam import api as iam
@@ -46,9 +48,13 @@ async def test_the_army_sees_every_school_from_attendance_to_examinations(sm, wo
     assert depot.approved_sheets == 0 and depot.learners > 0  # no examinations asked for
     assert depot.lectures == 0  # no lectures asked for
     assert kaduna.lectures == 12 * 3 * 2  # 12 classes, 3 subjects, 2 school days
+    assert all(d.lesson_registers > 0 for d in demo) and depot.lesson_registers == 0
     async with sm() as s, s.begin():
         again = await ops.load_demo_schools(s, CRYPTO, a.tenant.id, a.bodies)
         assert all(d.skipped for d in again)
+        # Curriculum compliance (ADR-052): the nightly snapshot of the whole Army.
+        snap = await compliance.scheduled(s, a.tenant.id, attendance.local_now().date())
+        assert snap.institutions == 5 and snap.classes > 0
         with _as(a, a.root):
             p = await army.performance(s)
 
@@ -76,6 +82,13 @@ async def test_the_army_sees_every_school_from_attendance_to_examinations(sm, wo
     d = next(x for x in p.schools if x.name == DEPOT)
     assert d.results == 0 and d.average_score is None and d.pass_rate is None
     assert d.lectures == 0 and d.lecture_attendance_rate is None
+    css = next(x for x in p.schools if x.name == KADUNA)
+    assert css.compliance_score is not None and css.compliance_status is not None
+    assert css.topic_coverage is not None and 0 <= css.topic_coverage <= 1
+    assert p.total.compliance_score is not None and p.total.topic_coverage is not None
+    assert next(g for g in p.by_body if g.code == "TRADOC").compliance_score is None
+    off = [x for x in p.schools if x.compliance_status == "off_track" and x.learners]
+    assert all("Curriculum compliance off track" in x.attention for x in off)
     quiet = next(x for x in p.schools if x.school_type == "TRG")
     assert not quiet.reporting and quiet.attention == [] and quiet.attendance_rate is None
     assert all(x.attention for x in p.attention)

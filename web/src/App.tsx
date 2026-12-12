@@ -37,6 +37,7 @@ import { AttendancePage, StaffAttendancePage } from "./pages/Attendance";
 import { AbsenceRequestsPage, LessonsPage } from "./pages/Absence";
 import { DevPayPage, FeesPage } from "./pages/Fees";
 import { CurriculumOversightPage, LessonPlansPage, SchemesPage } from "./pages/Curriculum";
+import { ComplianceClassPage, CompliancePage, LearningProfilePage } from "./pages/Compliance";
 import { DaybookPage } from "./pages/Daybook";
 import { ReportConcernPage, SafeguardingCasePage, SafeguardingPage } from "./pages/Safeguarding";
 import { BehaviourLearnerPage, BehaviourPage, InterventionPage, MyBehaviourPage, WellbeingPage } from "./pages/Behaviour";
@@ -89,6 +90,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/lesson-plans", label: "Lesson plans", show: s.can("lesson_plan:write", "lesson_plan:approve") },
     { to: "/curriculum-oversight", label: "Curriculum oversight", show: s.can("curriculum:oversee") && !!s.institution },
     { to: "/schemes", label: "Schemes of work", show: s.can("scheme:manage", "curriculum:oversee") },
+    { to: "/compliance", label: "Curriculum compliance", show: s.can("compliance:view") },
     { to: "/learners", label: "Learners", show: s.can("learner:register") || (s.can("learner:view") && s.cell("learner:view") !== "C") },
     { to: "/admissions", label: "Admissions", show: s.can("learner:register", "admission:decide") },
     { to: "/classes", label: "Classes", show: s.can("class:manage", "teaching:assign", "learner:register") },
@@ -311,6 +313,9 @@ export function App() {
         <Route path="/my-send" element={<MySendPage />} />
         <Route path="/curriculum-oversight" element={<CurriculumOversightPage />} />
         <Route path="/schemes" element={<SchemesPage />} />
+        <Route path="/compliance" element={<CompliancePage />} />
+        <Route path="/compliance/classes/:id" element={<ComplianceClassPage />} />
+        <Route path="/learners/:id/learning-profile" element={<LearningProfilePage />} />
         <Route path="/report-cards/:id" element={<ReportCardPage />} />
         <Route path="/transcripts/:id" element={<TranscriptPage />} />
         <Route path="/children" element={<MyChildrenPage />} />

@@ -47,6 +47,7 @@ from syntegra.academic.domain import year
 from syntegra.assessment import api as assessment
 from syntegra.attendance import api as attendance
 from syntegra.billing import api as billing
+from syntegra.compliance import demo as compliance_demo
 from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import Conflict, NotFound
 from syntegra.defence import api as defence
@@ -87,6 +88,7 @@ class OperationsSummary:
     scores: int = 0
     approved_sheets: int = 0
     lectures: int = 0
+    lesson_registers: int = 0  # demonstration lessons naming a topic (ADR-052)
     skipped: bool = False
 
 
@@ -402,6 +404,11 @@ async def load_operations(
                 seed=seed,
             )
             out.lectures = lec.delivered
+            # Lessons naming the topics of the scheme, for curriculum compliance (ADR-052).
+            taught = await compliance_demo.load_delivery(
+                session, core, today=attendance.local_now().date(), days=lecture_days, seed=seed
+            )
+            out.lesson_registers = taught.registers
     return out
 
 

@@ -21,6 +21,7 @@ class AcademicPeriod(Base, TenantScoped):
     __audit_entity__ = "academic_period"
     __table_args__ = (
         UniqueConstraint("tenant_id", "scope_node_id", "kind", "name", "parent_id"),
+        UniqueConstraint("tenant_id", "id"),  # tenant-carrying foreign keys (ADR-052)
         CheckConstraint("kind IN ('session','term','semester')", name="kind"),
         CheckConstraint("status IN ('planned','current','closed')", name="status"),
         CheckConstraint("ends_on > starts_on", name="dates"),
@@ -70,6 +71,7 @@ class Subject(Base, TenantScoped):
     __audit_entity__ = "subject"
     __table_args__ = (
         UniqueConstraint("tenant_id", "institution_key", "code"),
+        UniqueConstraint("tenant_id", "id"),  # tenant-carrying foreign keys (ADR-052)
         CheckConstraint("units IS NULL OR units BETWEEN 0 AND 30", name="units"),
         CheckConstraint("semester IS NULL OR semester IN (1, 2)", name="semester"),
         {"schema": S},
@@ -167,6 +169,7 @@ class ClassGroup(Base, TenantScoped):
     __audit_entity__ = "class_group"
     __table_args__ = (
         UniqueConstraint("tenant_id", "institution_id", "session_id", "year_code", "arm"),
+        UniqueConstraint("tenant_id", "id"),  # tenant-carrying foreign keys (ADR-052)
         CheckConstraint("capacity BETWEEN 1 AND 120", name="capacity"),
         CheckConstraint("status IN ('active','closed')", name="status"),
         Index(None, "tenant_id", "class_teacher_staff_id"),

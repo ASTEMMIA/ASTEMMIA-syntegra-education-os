@@ -49,6 +49,7 @@ from syntegra.web.routers import (
     auth,
     billing,
     certificates,
+    compliance,
     curriculum,
     daybook,
     defence,
@@ -189,6 +190,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(defence.router)
     app.include_router(army.router)
     app.include_router(lms.router)
+    app.include_router(compliance.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():

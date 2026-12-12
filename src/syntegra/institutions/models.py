@@ -33,6 +33,7 @@ class Institution(Base, TenantScoped):
     __table_args__ = (
         UniqueConstraint("tenant_id", "institution_code"),
         UniqueConstraint("tenant_id", "government_code"),
+        UniqueConstraint("tenant_id", "id"),  # tenant-carrying foreign keys (ADR-052)
         UniqueConstraint("tenant_id", "parent_scope_id", "location_key", "name_key"),
         Index(None, "tenant_id", "parent_scope_id"),
         Index(None, "tenant_id", "location_key"),
