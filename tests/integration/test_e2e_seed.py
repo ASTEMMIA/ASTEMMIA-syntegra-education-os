@@ -617,5 +617,9 @@ async def test_seed_for_browser_run(sm, world, engine):
         await ops.load_operations(s, CRYPTO, army.id, bodies, activity_days=5)
         # Four more Army schools with their first-term examinations, for the dashboard.
         await ops.load_demo_schools(s, CRYPTO, army.id, bodies, activity_days=5)
+        # Wards of personnel, concessions, a posting, NAEC courses and NACOE (ADR-051).
+        from syntegra.defence import people_demo
+
+        await people_demo.load_people(s, CRYPTO, army.id, bodies)
     await engine.dispose()
     shutil.copy(str(engine.url.database), str(TARGET))

@@ -178,6 +178,7 @@ async def seed_army(
 
     from syntegra.defence import api as defence
     from syntegra.defence import operations as ops
+    from syntegra.defence import people_demo
 
     settings = get_settings()
     if operations and settings.env == "prod":
@@ -193,6 +194,8 @@ async def seed_army(
             out["operations"] = dataclasses.asdict(run)
             demo = await ops.load_demo_schools(session, _crypto(settings), tenant_id, bodies)
             out["demo_schools"] = [dataclasses.asdict(d) for d in demo]
+            people = await people_demo.load_people(session, _crypto(settings), tenant_id, bodies)
+            out["people"] = dataclasses.asdict(people)
     await engine.dispose()
     return out
 

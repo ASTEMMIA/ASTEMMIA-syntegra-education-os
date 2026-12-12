@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "note": "DEMONSTRATION DATA (ADR-031, ADR-051). Every member of the Army, Army number, ward, concession rate, posting order, course result and student here is made up and marked as demonstration data, never matched with real people. The Army numbers start with DEMO so they can never be mistaken for real ones. The Army replaces them with its own records by import before go-live; the concession rates are illustrative until the Directorate confirms its own.",
+  "school": "Depot Nigerian Army Nursery and Primary School",
+  "officers": [
+    {"login": "eco.naec@army.example", "name": "Education Corps officer (verification)", "roles": [["AEO", "ROOT"]]},
+    {"login": "deputy.dcss@army.example", "name": "Deputy Director, Command Schools Services", "roles": [["STA", "DCSS"]]},
+    {"login": "registrar.nacoe@army.example", "name": "Registrar, Nigerian Army College of Education", "roles": [["REG", "NACOE"]]}
+  ],
+  "recorded_by": "registrar.depot@army.example",
+  "verified_by": "eco.naec@army.example",
+  "proposed_by": "director.dcss@army.example",
+  "approved_by": "deputy.dcss@army.example",
+  "personnel": [
+    {"army_number": "DEMO/NA/0001", "rank_code": "CAPT", "name": "Tunde Demo-Adeyemi", "unit": "Depot Nigerian Army, Osogbo", "formation": "2 Division", "service_status": "serving", "parent_of": "parent1.depot@example.com"},
+    {"army_number": "DEMO/NA/0002", "rank_code": "SGT", "name": "Musa Demo-Ibrahim", "unit": "Depot Nigerian Army, Osogbo", "formation": "2 Division", "service_status": "serving"},
+    {"army_number": "DEMO/NA/0003", "rank_code": "WO", "name": "Grace Demo-Okon", "unit": "Depot Nigerian Army, Osogbo", "formation": "2 Division", "service_status": "retired"},
+    {"army_number": "DEMO/NA/0004", "rank_code": "CPL", "name": "Emeka Demo-Nwosu", "unit": "Depot Nigerian Army, Osogbo", "formation": "2 Division", "service_status": "deceased", "killed_in_service": true},
+    {"army_number": "DEMO/NA/0005", "rank_code": "LCPL", "name": "Aisha Demo-Bello", "unit": "Depot Nigerian Army, Osogbo", "formation": "2 Division", "service_status": "serving"},
+    {"army_number": "DEMO/NA/0006", "rank_code": "LT", "name": "Chidi Demo-Eze", "unit": "Nigerian Army School of Education", "formation": "TRADOC", "service_status": "serving"},
+    {"army_number": "DEMO/NA/0007", "rank_code": "PTE", "name": "Bola Demo-Ajayi", "unit": "Depot Nigerian Army, Osogbo", "formation": "2 Division", "service_status": "serving"}
+  ],
+  "wards": [
+    {"sponsor": "DEMO/NA/0001", "learner": "parent1.depot@example.com", "verify": true},
+    {"sponsor": "DEMO/NA/0002", "learner": 2, "verify": true},
+    {"sponsor": "DEMO/NA/0003", "learner": 3, "verify": true},
+    {"sponsor": "DEMO/NA/0004", "learner": 4, "verify": true},
+    {"sponsor": "DEMO/NA/0005", "learner": 5, "verify": false}
+  ],
+  "rules": [
+    {"name": "Children of personnel killed in service: no fees", "basis": "killed_in_service", "percent_bp": 10000, "verification": "to_confirm"},
+    {"name": "Wards of deceased personnel: half fees", "basis": "deceased", "percent_bp": 5000, "verification": "to_confirm"},
+    {"name": "Wards of serving personnel: tuition concession", "basis": "serving", "percent_bp": 2500, "charges": ["TUITION"], "verification": "to_confirm"},
+    {"name": "Wards of retired personnel: tuition concession", "basis": "retired", "percent_bp": 1500, "charges": ["TUITION"], "verification": "to_confirm"}
+  ],
+  "concessions": [
+    {"sponsor": "DEMO/NA/0001", "rule": "Wards of serving personnel: tuition concession", "approve": true},
+    {"sponsor": "DEMO/NA/0003", "rule": "Wards of retired personnel: tuition concession", "approve": true},
+    {"sponsor": "DEMO/NA/0004", "rule": "Children of personnel killed in service: no fees", "approve": true},
+    {"sponsor": "DEMO/NA/0002", "rule": "Wards of serving personnel: tuition concession", "approve": false}
+  ],
+  "concessions_from": "2026-09-14",
+  "posting": {
+    "sponsor": "DEMO/NA/0001",
+    "order_ref": "DEMO/MS/2026/014",
+    "to_formation": "2 Division",
+    "to_unit": "Mokola Barracks, Ibadan",
+    "to_state": "Oyo",
+    "effective_on": "2027-01-04",
+    "reason": "Posted to 2 Division Headquarters, Mokola Barracks, Ibadan, as staff officer (demonstration)",
+    "to_school": "Command Children School, Mokola Barracks, Ibadan"
+  },
+  "sittings": [
+    {"course": "SLC", "institution": "Nigerian Army Institute of Science, Education and Technology", "name": "2026/2", "starts_on": "2026-07-06", "ends_on": "2026-12-11", "capacity": 30, "students": [["DEMO/NA/0007", 62], ["DEMO/NA/0002", 38]], "close": true},
+    {"course": "AE-YOC", "institution": "Nigerian Army Institute of Science, Education and Technology", "name": "2027/1", "starts_on": "2027-01-11", "ends_on": "2027-04-02", "capacity": 24, "students": [["DEMO/NA/0006", null]], "close": false}
+  ],
+  "nacoe": {
+    "session": "2026/2027",
+    "semesters": [["2026-10-05", "2027-02-26"], ["2027-03-15", "2027-07-30"]],
+    "intakes": [
+      {"programme": "NCE-ENG-SOS", "quota": 120, "students": 3, "service": "DEMO/NA/0007"},
+      {"programme": "BSCED-MTH", "quota": 40, "students": 2}
+    ]
+  }
+}

@@ -95,7 +95,7 @@ forbidden_modules = ["syntegra.web", "fastapi"]
 [[tool.importlinter.contracts]]
 name = "Domain layer is framework-free (ports and adapters, §10.1)"
 type = "forbidden"
-source_modules = ["syntegra.governance.domain", "syntegra.iam.domain", "syntegra.mdm.domain", "syntegra.institutions.domain", "syntegra.workflow.domain", "syntegra.hr.domain", "syntegra.records.domain", "syntegra.academic.domain", "syntegra.assessment.domain", "syntegra.billing.domain", "syntegra.notifications.domain", "syntegra.certificates.credential", "syntegra.certificates.pdf", "syntegra.core"]
+source_modules = ["syntegra.governance.domain", "syntegra.iam.domain", "syntegra.mdm.domain", "syntegra.institutions.domain", "syntegra.workflow.domain", "syntegra.hr.domain", "syntegra.records.domain", "syntegra.academic.domain", "syntegra.assessment.domain", "syntegra.billing.domain", "syntegra.notifications.domain", "syntegra.certificates.credential", "syntegra.certificates.pdf", "syntegra.defence.domain", "syntegra.defence.rules", "syntegra.core"]
 forbidden_modules = ["sqlalchemy", "fastapi"]
 allow_indirect_imports = true
 

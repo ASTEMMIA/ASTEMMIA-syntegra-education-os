@@ -100,7 +100,8 @@ try {
   // 7. The Army performance dashboard: every school from attendance and lectures to examinations.
   await p.getByRole("link", { name: "Army dashboard" }).click();
   await p.getByRole("heading", { name: "Army performance dashboard" }).waitFor();
-  await p.getByText("5 of 143", { exact: true }).waitFor();
+  // Five schools, and the Army College of Education with its students (ADR-051).
+  await p.getByText("6 of 143", { exact: true }).waitFor();
   const every = p.getByRole("region", { name: "Every school" });
   for (const name of ["Command Secondary School, Kaduna", "Depot Nigerian Army Nursery and Primary School"])
     await every.getByRole("link", { name }).waitFor();
@@ -112,7 +113,7 @@ try {
 
   // 8. The schools not yet reporting, and one school's results to date.
   await every.getByLabel("Show").selectOption("quiet");
-  await every.getByText("(138 shown)").waitFor();
+  await every.getByText("(137 shown)").waitFor();
   await shot(p, "army-performance-not-yet-reporting");
 } catch (e) {
   await p.screenshot({ path: `${SHOTS}/FAILED.png`, fullPage: true }).catch(() => {});
