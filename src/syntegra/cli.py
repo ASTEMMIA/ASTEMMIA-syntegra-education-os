@@ -388,7 +388,7 @@ async def records_worker(once: bool, sweep_every: int = 3600) -> None:
         build_ocr(settings),
         build_search_index(settings),
     )
-    last_sweep = 0.0
+    last_sweep: float | None = None  # the first round sweeps
     loop = asyncio.get_running_loop()
     while True:
         counts: dict[str, object] = {}
@@ -398,7 +398,7 @@ async def records_worker(once: bool, sweep_every: int = 3600) -> None:
             )
         if index is not None:
             counts["indexed"] = await records_search.push_due(sm, index)
-        if loop.time() - last_sweep >= sweep_every:
+        if sweep_every > 0 and (last_sweep is None or loop.time() - last_sweep >= sweep_every):
             counts["integrity"] = await integrity.sweep(sm, store)
             last_sweep = loop.time()
         print(json.dumps(counts))
@@ -720,7 +720,9 @@ def main() -> None:
     cr.add_argument("--on", help="the day to measure, YYYY-MM-DD (default: today)")
     rw = sub.add_parser("records-worker", help="OCR, search indexing and integrity sweeps")
     rw.add_argument("--once", action="store_true")
-    rw.add_argument("--sweep-every", type=int, default=3600, help="seconds between sweeps")
+    rw.add_argument(
+        "--sweep-every", type=int, default=3600, help="seconds between integrity sweeps (0: none)"
+    )
     ri = sub.add_parser("records-reindex", help="rebuild a tenant's search index")
     ri.add_argument("--tenant-code", required=True)
     et = sub.add_parser("email-test", help="send one test message through the configured sender")

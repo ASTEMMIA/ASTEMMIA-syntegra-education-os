@@ -1186,5 +1186,5 @@ async def test_cli(monkeypatch, sm, engine, world, capsys):
     monkeypatch.setattr(
         "syntegra.platform.ocr.build_ocr", lambda settings: None
     )  # OCR switched off: the worker only indexes and sweeps
-    await cli.records_worker(True, sweep_every=10**9)
+    await cli.records_worker(True, sweep_every=0)
     assert '"indexed": 0' in capsys.readouterr().out
