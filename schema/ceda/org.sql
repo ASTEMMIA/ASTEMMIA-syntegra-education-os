@@ -374,6 +374,7 @@ CREATE TABLE org.registration_application (
 	stage_due_at DATETIME(6), 
 	info_request VARCHAR(1000), 
 	info_requested_at DATETIME(6), 
+	fee_minor INTEGER, 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 

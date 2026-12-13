@@ -135,6 +135,7 @@ def _view(v: registration.ApplicationView) -> dict[str, Any]:
             else None
         ),
         "documents": v.documents or [],
+        "fee": {"amount_minor": v.fee_minor, "paid": v.fee_paid} if v.fee_minor else None,
     }
 
 

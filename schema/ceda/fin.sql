@@ -111,6 +111,32 @@ CREATE INDEX ix_ledger_entry_tenant_id_journal_id ON fin.ledger_entry (tenant_id
 
 CREATE INDEX ix_ledger_entry_tenant_id_scope_node_id_account ON fin.ledger_entry (tenant_id, scope_node_id, account);
 
+CREATE TABLE fin.payment_account (
+	gateway VARCHAR(12) NOT NULL, 
+	secret_enc VARBINARY(512), 
+	secret_hint VARCHAR(8), 
+	webhook_key VARCHAR(40) NOT NULL, 
+	channels JSON NOT NULL, 
+	bank_name VARCHAR(80), 
+	account_name VARCHAR(120), 
+	account_number VARCHAR(10), 
+	instructions VARCHAR(500), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_payment_account PRIMARY KEY (id), 
+	CONSTRAINT uq_payment_account_tenant_id_scope_node_id UNIQUE (tenant_id, scope_node_id), 
+	CONSTRAINT uq_payment_account_webhook_key UNIQUE (webhook_key), 
+	CONSTRAINT ck_payment_account_gateway CHECK (gateway IN ('paystack'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE fin.remittance (
 	period_name VARCHAR(60) NOT NULL, 
 	snapshot JSON NOT NULL, 
@@ -407,6 +433,49 @@ CREATE TABLE fin.allocation (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_allocation_tenant_id_invoice_id ON fin.allocation (tenant_id, invoice_id);
+
+CREATE TABLE fin.deposit_claim (
+	institution_id BINARY(16) NOT NULL, 
+	invoice_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	channel VARCHAR(14) NOT NULL, 
+	amount_minor BIGINT NOT NULL, 
+	currency VARCHAR(3) NOT NULL, 
+	reference VARCHAR(64) NOT NULL, 
+	paid_on DATE NOT NULL, 
+	payer_name VARCHAR(120), 
+	proof_key VARCHAR(200), 
+	proof_mime VARCHAR(32), 
+	proof_scan VARCHAR(8), 
+	status VARCHAR(10) NOT NULL, 
+	recorded_by BINARY(16), 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	reason VARCHAR(300), 
+	payment_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_deposit_claim PRIMARY KEY (id), 
+	CONSTRAINT uq_deposit_claim_tenant_id_reference UNIQUE (tenant_id, reference), 
+	CONSTRAINT ck_deposit_claim_channel CHECK (channel IN ('bank_transfer','cash_deposit')), 
+	CONSTRAINT ck_deposit_claim_status CHECK (status IN ('pending','authorised','rejected')), 
+	CONSTRAINT ck_deposit_claim_amount CHECK (amount_minor > 0), 
+	CONSTRAINT ck_deposit_claim_proof_scan CHECK (proof_scan IN ('clean','pending')), 
+	CONSTRAINT fk_deposit_claim_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_deposit_claim_invoice_id_invoice FOREIGN KEY(invoice_id) REFERENCES fin.invoice (id), 
+	CONSTRAINT fk_deposit_claim_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id), 
+	CONSTRAINT fk_deposit_claim_payment_id_payment FOREIGN KEY(payment_id) REFERENCES fin.payment (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_deposit_claim_tenant_id_institution_id_status ON fin.deposit_claim (tenant_id, institution_id, status);
 
 CREATE TABLE fin.refund (
 	payment_id BINARY(16) NOT NULL, 

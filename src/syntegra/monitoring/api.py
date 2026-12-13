@@ -88,6 +88,10 @@ class InstitutionStat:
     compliance_status: str | None = None
     topic_coverage: float | None = None
     ownership: str = "public"  # government (public) or private (ADR-054)
+    # Fees as totals only (ADR-055): nothing about a family or a payment.
+    fees_invoiced_minor: int = 0
+    fees_collected_minor: int = 0
+    fees_outstanding_minor: int = 0
 
 
 @dataclass
@@ -142,6 +146,9 @@ class Overview:
     ownership: str = "all"
     institutions_by_ownership: dict[str, int] = field(default_factory=dict)
     learners_by_ownership: dict[str, int] = field(default_factory=dict)
+    fees_invoiced_minor: int = 0
+    fees_collected_minor: int = 0
+    fees_outstanding_minor: int = 0
 
 
 def _ratio(learners: int, teachers: int) -> float | None:
@@ -285,10 +292,22 @@ async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
     perf = await assessment.performance(session, ids)
     marks_by = _fold(rates.by_institution, key)
     perf_by = _fold(perf.by_institution, key)
+    from syntegra.billing import channels as fees
+
+    fee_by = _fold(
+        {
+            i: (t.invoiced_minor, t.collected_minor, t.outstanding_minor)
+            for i, t in (await fees.totals(session, ids)).items()
+        },
+        key,
+    )
     for s in stats.values():
         s.pupil_teacher_ratio = _ratio(s.learners, s.teachers)
         marks, present = marks_by.get(s.id, (0, 0))
         s.attendance_rate = round(present / marks, 3) if marks else None
+        s.fees_invoiced_minor, s.fees_collected_minor, s.fees_outstanding_minor = fee_by.get(
+            s.id, (0, 0, 0)
+        )
         n, ok, pts = perf_by.get(s.id, (0, 0, Decimal(0)))
         s.results = n
         s.average_score = str(round2(pts / n)) if n else None
@@ -412,4 +431,7 @@ async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
         ownership=ownership if ownership in OWNERSHIP else "all",
         institutions_by_ownership=by_owner,
         learners_by_ownership=learners_owner,
+        fees_invoiced_minor=sum(s.fees_invoiced_minor for s in schools),
+        fees_collected_minor=sum(s.fees_collected_minor for s in schools),
+        fees_outstanding_minor=sum(s.fees_outstanding_minor for s in schools),
     )

@@ -15,10 +15,12 @@ from pydantic import EmailStr, Field
 
 from syntegra.assessment import api as assessment
 from syntegra.billing import api as bil
+from syntegra.billing import channels as ch
 from syntegra.billing import domain as dom
 from syntegra.core.context import RequestContext, use_context
-from syntegra.core.errors import Forbidden, NotFound, ValidationFailed
+from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.iam import api as iam
+from syntegra.platform.payments import PaymentGateway, PaystackGateway
 from syntegra.web.deps import UowDep, remember, replay
 from syntegra.web.routers.common import dump, is_parent_only, may_view_learner, require_any
 from syntegra.web.schemas import Model
@@ -347,6 +349,27 @@ class PayBody(Model):
     email: EmailStr | None = None  # the gateway sends its receipt here
 
 
+async def gateway_for_invoice(
+    request: Request, uow: UowDep, invoice_id: uuid.UUID
+) -> PaymentGateway:
+    """The school's own gateway account (ADR-055). A government school without one pays through
+    the State's gateway (ADR-033); a private school's money never goes to a platform account."""
+    account, private = await ch.account_for_invoice(uow.session, invoice_id)
+    settings = request.app.state.settings
+    if account is not None and "card" in account.channels:
+        if settings.payment_gateway == "dev":
+            return request.app.state.payment_gateway  # type: ignore[no-any-return]
+        secret = ch.gateway_secret(request.app.state.field_crypto.cipher, account)
+        assert secret is not None  # card needs a secret (set_account)
+        return PaystackGateway(secret, settings.paystack_base_url)
+    if private:
+        raise Conflict(
+            "this school takes card payments only into its own account, which is not set up",
+            next_action="Pay by transfer or deposit if the school offers it, or ask the school.",
+        )
+    return request.app.state.payment_gateway  # type: ignore[no-any-return]
+
+
 @router.post("/invoices/{invoice_id}/pay", summary="Pay an invoice online (hosted gateway page)")
 async def pay(invoice_id: uuid.UUID, body: PayBody, request: Request, uow: UowDep) -> JSONResponse:
     ctx = await _invoice_ctx(uow, invoice_id)
@@ -355,7 +378,7 @@ async def pay(invoice_id: uuid.UUID, body: PayBody, request: Request, uow: UowDe
     )
     if replayed:
         return replayed
-    gateway = request.app.state.payment_gateway
+    gateway = await gateway_for_invoice(request, uow, invoice_id)
     with use_context(ctx):
         payment, ref = await bil.start_online_payment(
             uow.session, invoice_id, gateway.channel, body.amount_minor
@@ -610,7 +633,8 @@ async def _apply_gateway(
     try:
         async with request.app.state.sessionmaker() as session, session.begin():
             where = await bil.gateway_payment_scope(session, reference)
-            if where is None:
+            if where is None or await ch.has_own_account(session, *where):
+                # A school with its own account is told only through its own webhook (ADR-055).
                 return JSONResponse({"status": "unknown reference"})
             tenant, scope = where
             with use_context(RequestContext(tenant, scope, None, system=True)):

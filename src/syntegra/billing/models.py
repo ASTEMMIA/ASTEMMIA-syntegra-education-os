@@ -8,7 +8,17 @@ import uuid
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from syntegra.core.clock import utcnow
@@ -16,6 +26,10 @@ from syntegra.core.ids import uuid7
 from syntegra.platform.db import Base, BigInt, Evidential, TenantScoped
 
 S = "fin"
+
+
+def _varbinary(n: int) -> Any:
+    return LargeBinary(n).with_variant(mysql.VARBINARY(n), "mysql")
 
 
 class FeeRule(Base, TenantScoped):
@@ -357,3 +371,72 @@ class Remittance(Base, TenantScoped):
     remitted_minor: Mapped[int] = mapped_column(BigInt, nullable=False, default=0)
     remittance_ref: Mapped[str | None] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="reconciled")
+
+
+class PaymentAccount(Base, TenantScoped):
+    """Where a school's (or a regulator's) money goes (ADR-055): its own gateway credentials,
+    its own bank account for transfers and deposits, and the channels its payers may use.
+
+    One per scope node: a school's root, or a regulator's office. The gateway secret is
+    field-encrypted and never returned or audited in clear; ``webhook_key`` names the account in
+    its own webhook address, so a notification is checked with this account's secret and can only
+    reach this account's payments."""
+
+    __tablename__ = "payment_account"
+    __audit_entity__ = "payment_account"
+    __audit_exclude__ = frozenset({"secret_enc"})
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "scope_node_id"),
+        UniqueConstraint("webhook_key"),
+        CheckConstraint("gateway IN ('paystack')", name="gateway"),
+        {"schema": S},
+    )
+
+    gateway: Mapped[str] = mapped_column(String(12), nullable=False, default="paystack")
+    secret_enc: Mapped[bytes | None] = mapped_column(_varbinary(512))
+    secret_hint: Mapped[str | None] = mapped_column(String(8))  # the last four characters
+    webhook_key: Mapped[str] = mapped_column(String(40), nullable=False)
+    channels: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    bank_name: Mapped[str | None] = mapped_column(String(80))
+    account_name: Mapped[str | None] = mapped_column(String(120))
+    account_number: Mapped[str | None] = mapped_column(String(10))  # NUBAN
+    instructions: Mapped[str | None] = mapped_column(String(500))
+
+
+class DepositClaim(Base, TenantScoped):
+    """A transfer or teller deposit into the school's own bank account that no gateway confirmed
+    (ADR-055). Pending until a finance officer who did not record it authorises it; only then is
+    it a payment with a receipt. The proof, if any, is scanned before anyone can open it."""
+
+    __tablename__ = "deposit_claim"
+    __audit_entity__ = "deposit_claim"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "reference"),
+        Index(None, "tenant_id", "institution_id", "status"),
+        CheckConstraint("channel IN ('bank_transfer','cash_deposit')", name="channel"),
+        CheckConstraint("status IN ('pending','authorised','rejected')", name="status"),
+        CheckConstraint("amount_minor > 0", name="amount"),
+        CheckConstraint("proof_scan IN ('clean','pending')", name="proof_scan"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    invoice_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("fin.invoice.id"), nullable=False)
+    learner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.learner.id"), nullable=False)
+    channel: Mapped[str] = mapped_column(String(14), nullable=False)
+    amount_minor: Mapped[int] = mapped_column(BigInt, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="NGN")
+    reference: Mapped[str] = mapped_column(String(64), nullable=False)  # teller or transfer
+    paid_on: Mapped[date] = mapped_column(nullable=False)
+    payer_name: Mapped[str | None] = mapped_column(String(120))
+    proof_key: Mapped[str | None] = mapped_column(String(200))
+    proof_mime: Mapped[str | None] = mapped_column(String(32))
+    proof_scan: Mapped[str | None] = mapped_column(String(8))
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
+    recorded_by: Mapped[uuid.UUID | None]
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    reason: Mapped[str | None] = mapped_column(String(300))
+    payment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("fin.payment.id"))

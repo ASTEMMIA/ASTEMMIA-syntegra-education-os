@@ -77,4 +77,11 @@ async def run_once(sessionmaker: async_sessionmaker[AsyncSession], deps: Deps) -
     out["scanned_registration"] = await providers.scan_pending_documents(
         sessionmaker, deps.store, deps.scanner
     )
+    # Proofs of deposits held while the scanner was down (ADR-055).
+    from syntegra.billing import channels
+
+    async with sessionmaker() as session, session.begin():
+        out["scanned_deposits"] = await channels.scan_pending_proofs(
+            session, deps.store, deps.scanner
+        )
     return out

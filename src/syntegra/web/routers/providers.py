@@ -398,3 +398,74 @@ async def workspace(
         user_agent=ua,
     )
     return _no_store(_token_body(pair))
+
+
+@portal.get("/billing", summary="Fees, collections and arrears across your schools")
+async def billing(p: PortalDep) -> JSONResponse:
+    from syntegra.billing import channels as ch
+
+    ops = await providers.operational_ids(p.uow.session, p.provider)
+    figures = await ch.totals(p.uow.session, list(ops.values()))
+    rows: list[dict[str, Any]] = []
+    for s in await providers.schools(p.uow.session, p.provider):
+        t = figures.get(ops[s.institution_id], ch.Totals())
+        rows.append(
+            {
+                "institution_id": str(s.institution_id),
+                "name": s.name,
+                "invoices": t.invoices,
+                "invoiced_minor": t.invoiced_minor,
+                "collected_minor": t.collected_minor,
+                "outstanding_minor": t.outstanding_minor,
+                "overdue_minor": t.overdue_minor,
+            }
+        )
+    keys = ("invoiced_minor", "collected_minor", "outstanding_minor", "overdue_minor")
+    total = {k: sum(int(r[k]) for r in rows) for k in keys}
+    return _no_store({"items": rows, "total": total})
+
+
+@portal.post(
+    "/applications/{reference}/fee",
+    status_code=201,
+    summary="Pay the regulator's registration fee online (into the regulator's account)",
+)
+async def pay_fee(reference: Reference, request: Request, p: PortalDep) -> JSONResponse:
+    from syntegra.billing import api as bil
+    from syntegra.billing import channels as ch
+    from syntegra.core.errors import Conflict
+    from syntegra.institutions import registration
+    from syntegra.platform.payments import PaystackGateway
+
+    app = await providers.own_application(p.uow.session, p.provider, reference)
+    if not app.fee_minor:
+        raise Conflict("the regulator charges no registration fee")
+    if await registration.fee_paid(p.uow.session, app):
+        raise Conflict("the registration fee is already paid")
+    settings = request.app.state.settings
+    account = await ch.account(p.uow.session, app.scope_node_id)
+    if settings.payment_gateway == "dev":
+        gateway = request.app.state.payment_gateway
+    else:
+        row = await ch._account_at(p.uow.session, app.scope_node_id)
+        secret = ch.gateway_secret(request.app.state.field_crypto.cipher, row) if row else None
+        if account is None or secret is None or "card" not in account.channels:
+            raise Conflict(
+                "the regulator has not set up its payment account yet",
+                next_action="Try again later, or contact the regulator's office.",
+            )
+        gateway = PaystackGateway(secret, settings.paystack_base_url)
+    payment, ref = await bil.start_fee_payment(
+        p.uow.session, app.scope_node_id, app.reference, app.fee_minor, "NGN"
+    )
+    checkout = await gateway.checkout(
+        reference=ref,
+        amount_minor=payment.amount_minor,
+        currency="NGN",
+        email=p.provider.email,
+        callback_url=f"{settings.public_base_url.rstrip('/')}/app/providers/portal/applications/"
+        f"{app.reference}",
+    )
+    return _no_store(
+        {"payment_reference": ref, "authorization_url": checkout.authorization_url}, 201
+    )

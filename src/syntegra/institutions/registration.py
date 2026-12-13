@@ -22,7 +22,7 @@ from decimal import Decimal
 from typing import Any
 
 import phonenumbers
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.core.clock import utcnow
@@ -108,6 +108,8 @@ class ApplicationView:
     email_verified: bool
     email_delivery: str | None  # of the latest verification email (ADR-018)
     provider_id: uuid.UUID | None = None
+    fee_minor: int | None = None
+    fee_paid: bool = False
     stage_due_at: Any = None
     info_request: str | None = None
     info_requested_at: Any = None
@@ -317,6 +319,7 @@ async def submit_application(
             ],
             provider_id=provider.id if provider is not None else None,
             email_verified_at=utcnow() if provider is not None else None,
+            fee_minor=await registration_fee(session, regulator_scope),
         )
         session.add(app)
         await session.flush()
@@ -438,6 +441,8 @@ async def _view(session: AsyncSession, app: RegistrationApplication) -> Applicat
         email_verified=app.email_verified_at is not None,
         email_delivery=await _delivery(session, app.reference),
         provider_id=app.provider_id,
+        fee_minor=app.fee_minor,
+        fee_paid=bool(app.fee_minor) and await fee_paid(session, app),
         stage_due_at=app.stage_due_at,
         info_request=app.info_request,
         info_requested_at=app.info_requested_at,
@@ -497,6 +502,11 @@ async def advance(
         raise ValidationFailed(
             "the application is waiting for information you asked the proprietor for",
             next_action="Wait for the answer, or reject the application with a reason.",
+        )
+    if to_state == "approved" and app.fee_minor and not await fee_paid(session, app):
+        raise ValidationFailed(
+            "the registration fee has not been paid",
+            next_action="The proprietor pays it online from the providers portal.",
         )
     if to_state == "approved":
         app.institution_id = await _approve(session, app)
@@ -866,3 +876,32 @@ def _event(
             payload=payload,
         ),
     )
+
+
+FEE_SETTING = "private.registration_fee"
+
+
+async def registration_fee(session: AsyncSession, regulator_scope: uuid.UUID) -> int | None:
+    """The regulator's registration fee in kobo (ADR-055), from configuration; none unless the
+    State has set an amount."""
+    value = await governance.resolve_config(session, regulator_scope, FEE_SETTING)
+    amount = value.get("amount_minor") if isinstance(value, dict) else None
+    return int(amount) if isinstance(amount, int) and amount > 0 else None
+
+
+async def fee_paid(session: AsyncSession, app: RegistrationApplication) -> bool:
+    """Whether the regulator has confirmed money for this application's fee: payments that quote
+    its reference, in the regulator's own tenant and office."""
+    from syntegra.billing.models import Payment
+
+    paid = (
+        await session.execute(
+            select(func.coalesce(func.sum(Payment.amount_minor), 0)).where(
+                Payment.tenant_id == app.tenant_id,
+                Payment.scope_node_id == app.scope_node_id,
+                Payment.reference == app.reference,
+                Payment.status == "confirmed",
+            )
+        )
+    ).scalar_one()
+    return bool(app.fee_minor) and int(paid) >= int(app.fee_minor or 0)

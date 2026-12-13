@@ -419,6 +419,21 @@ async def schools(session: AsyncSession, provider: PrivateProvider) -> list[Scho
     ]
 
 
+async def operational_ids(
+    session: AsyncSession, provider: PrivateProvider
+) -> dict[uuid.UUID, uuid.UUID]:
+    """Each of the provider's approved schools (register entry) → its working record."""
+    out: dict[uuid.UUID, uuid.UUID] = {}
+    for school in await schools(session, provider):
+        inst = (
+            await session.execute(
+                select(Institution).where(Institution.id == school.institution_id)
+            )
+        ).scalar_one()
+        out[inst.id] = await registration.ensure_operational(session, inst)
+    return out
+
+
 async def workspace_account(
     session: AsyncSession, provider: PrivateProvider, institution_id: uuid.UUID
 ) -> uuid.UUID:

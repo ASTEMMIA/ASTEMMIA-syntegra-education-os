@@ -73,6 +73,7 @@ from syntegra.web.routers import (
     messaging,
     monitoring,
     notifications,
+    payments,
     persons,
     portal,
     private_schools,
@@ -209,6 +210,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(compliance.router)
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
+    app.include_router(payments.router)  # channels, accounts, deposits (ADR-055)
+    app.include_router(payments.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():
         app.include_router(spa.build_router(Path(settings.web_dir), settings.captcha_script_url))
     app.include_router(private_schools.public)

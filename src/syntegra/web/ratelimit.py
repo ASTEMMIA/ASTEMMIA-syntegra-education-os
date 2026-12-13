@@ -62,10 +62,23 @@ def limit(request: Request, bucket: str, *, per_minute: int, email: str | None =
         limiter.hit(bucket + ":email", key, limit=max(per_minute // 2, 3), window=60)
 
 
-# Uploads to the providers portal: the multipart body is parsed before an endpoint can check the
-# file, so the declared size is checked first and anything without one is refused (ADR-054).
+# Uploads: the multipart body is parsed before an endpoint can check the file, so the declared
+# size is checked first and anything without one is refused (ADR-054, ADR-055).
 UPLOAD_PREFIX = "/v1/provider/applications/"
 MAX_UPLOAD_BODY = 10 * 1024 * 1024 + 64 * 1024  # one 10 MB file and the form around it
+LIMITS: tuple[tuple[str, str, int], ...] = (
+    (UPLOAD_PREFIX, "/documents", MAX_UPLOAD_BODY),
+    ("/v1/invoices/", "/deposits", 5 * 1024 * 1024 + 64 * 1024),  # a 5 MB proof
+)
+
+
+def upload_limit(method: str, path: str) -> int | None:
+    if method != "POST":
+        return None
+    for prefix, suffix, most in LIMITS:
+        if path.startswith(prefix) and path.endswith(suffix):
+            return most
+    return None
 
 
 class UploadSizeLimit:
@@ -73,21 +86,17 @@ class UploadSizeLimit:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if (
-            scope["type"] == "http"
-            and scope["method"] == "POST"
-            and scope["path"].startswith(UPLOAD_PREFIX)
-            and scope["path"].endswith("/documents")
-        ):
+        most = upload_limit(scope["method"], scope["path"]) if scope["type"] == "http" else None
+        if most is not None:
             headers = dict(scope["headers"])
             length = headers.get(b"content-length")
-            if length is None or not length.isdigit() or int(length) > MAX_UPLOAD_BODY:
+            if length is None or not length.isdigit() or int(length) > most:
                 response = JSONResponse(
                     {
                         "type": "https://errors.syntegra.education/payload-too-large",
                         "title": "The file is too large",
                         "status": 413,
-                        "detail": "send a file of at most 10 MB",
+                        "detail": "the file is too large",
                     },
                     status_code=413,
                     media_type="application/problem+json",

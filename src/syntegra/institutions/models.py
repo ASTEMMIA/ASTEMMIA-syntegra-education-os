@@ -150,6 +150,9 @@ class RegistrationApplication(Base, TenantScoped):
     stage_due_at: Mapped[datetime | None]
     info_request: Mapped[str | None] = mapped_column(String(1000))
     info_requested_at: Mapped[datetime | None]  # set while a request is open (clock paused)
+    # ADR-055: the regulator's registration fee, when the regulator charges one (configuration,
+    # private.registration_fee); paid online into the regulator's own account before approval.
+    fee_minor: Mapped[int | None] = mapped_column(Integer)
 
 
 class PrivateProvider(Base, TenantScoped):

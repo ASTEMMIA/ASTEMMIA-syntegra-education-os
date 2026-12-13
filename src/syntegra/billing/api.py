@@ -57,6 +57,7 @@ from syntegra.core.events import EventEnvelope
 from syntegra.core.ids import uuid7
 from syntegra.governance import api as governance
 from syntegra.hr.models import Staff, StaffPost
+from syntegra.iam import api as iam
 from syntegra.institutions.models import Institution
 from syntegra.learners.models import Enrolment, Learner, LearnerGuardian
 from syntegra.mdm.models import Person
@@ -1415,6 +1416,14 @@ async def _confirm(session: AsyncSession, p: Payment) -> None:
             body=f"{naira(p.amount_minor)} received. Thank you.",
             link="/app/fees", source=("payment", p.id),
         )  # fmt: skip
+    # The school's bursary is told at once too (ADR-055), whatever the channel.
+    staff = await iam.users_with(session, "payment:record", p.scope_node_id)
+    await notifications.notify(
+        session, staff - ({p.recorded_by} if p.recorded_by else set()), category="fees",
+        title=f"Payment confirmed: receipt {p.receipt_number}",
+        body=f"{naira(p.amount_minor)} by {p.channel.replace('_', ' ')}.",
+        link="/app/fees", source=("payment", p.id),
+    )  # fmt: skip
 
 
 async def record_payment(
@@ -1510,6 +1519,31 @@ async def start_online_payment(
         invoice_id=i.id,
         amount_minor=amount,
         currency=i.currency,
+        status="pending",
+        recorded_by=ctx.user_id,
+    )
+    session.add(p)
+    await session.flush()
+    return await _pview(session, p), ref
+
+
+async def start_fee_payment(
+    session: AsyncSession, scope_id: uuid.UUID, reference: str, amount_minor: int, currency: str
+) -> tuple[PaymentView, str]:
+    """A pending payment of a regulator's fee (ADR-055), quoting the application's reference;
+    confirmed only by the regulator's own gateway webhook."""
+    ctx = current_context()
+    if amount_minor <= 0:
+        raise ValidationFailed("there is no fee to pay")
+    ref = f"SYN-{uuid7().hex[:20].upper()}"
+    p = Payment(
+        tenant_id=ctx.tenant_id,
+        scope_node_id=scope_id,
+        channel="paystack",
+        gateway_ref=ref,
+        reference=reference,
+        amount_minor=amount_minor,
+        currency=currency,
         status="pending",
         recorded_by=ctx.user_id,
     )
