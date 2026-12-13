@@ -25,6 +25,9 @@ from syntegra.platform.models import IdempotencyRecord
 from syntegra.platform.settings import Settings
 from syntegra.web.auth import Principal, authenticate
 
+PORTAL_ONLY_ROLES = iam_auth.PROVIDER_ROLES
+PORTAL_PREFIX = "/v1/provider/"
+
 
 def get_settings(request: Request) -> Settings:
     return request.app.state.settings  # type: ignore[no-any-return]
@@ -57,6 +60,15 @@ async def unit_of_work(request: Request) -> AsyncIterator[Uow]:
         if not grants:
             raise Forbidden(
                 "you have no roles yet", next_action="Ask your administrator for access."
+            )
+        if all(
+            g.role_code in PORTAL_ONLY_ROLES for g in grants
+        ) and not request.url.path.startswith(PORTAL_PREFIX):
+            # Provider administrators (ADR-054) hold a grant at the state's root for the portal
+            # alone: every other endpoint is refused, whatever it would check itself.
+            raise Forbidden(
+                "this account can use only the private education providers portal",
+                next_action="Open the providers portal.",
             )
         scope_id = principal.requested_scope_id or _default_scope(grants, tenant_root)
         if not await governance.is_within(session, tenant_root, scope_id):

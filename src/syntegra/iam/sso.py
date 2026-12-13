@@ -15,6 +15,7 @@ the user first, and single sign-on only proves who they are. Every route ends in
 
 from __future__ import annotations
 
+import secrets
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -306,6 +307,39 @@ async def _credential(session: AsyncSession, user_id: uuid.UUID) -> MfaCredentia
     ).scalar_one_or_none()
 
 
+# A sign-in attempt that began with an emailed code, not an identity provider (ADR-054:
+# private provider administrators). It ends with the same authenticator-app check.
+EMAIL_FLOW = "email-code"
+
+
+def _first(flow: OidcFlow) -> str:
+    """The first factor's ``amr`` value and how the session was opened."""
+    return "email" if flow.idp_key == EMAIL_FLOW else "fed"
+
+
+def _method(flow: OidcFlow) -> str:
+    return "email_code_mfa" if flow.idp_key == EMAIL_FLOW else "oidc"
+
+
+async def provider_challenge(
+    session: AsyncSession, policy: TokenPolicy, user: AppUser
+) -> MfaChallenge:
+    """After a provider administrator's emailed code: always ask for the authenticator app (or
+    for setting one up). Recorded as a sign-in attempt so the challenge can be completed once."""
+    flow = OidcFlow(
+        tenant_id=user.tenant_id,
+        idp_key=EMAIL_FLOW,
+        state_hash=oidc.hash_state(secrets.token_urlsafe(32)),
+        nonce=secrets.token_urlsafe(16),
+        verifier_enc=b"-",  # no identity provider, so no PKCE verifier
+        expires_at=utcnow() + FLOW_TTL,
+        used_at=utcnow(),
+    )
+    session.add(flow)
+    await session.flush()
+    return await _challenge(session, policy, user, flow)
+
+
 async def _challenge(
     session: AsyncSession, policy: TokenPolicy, user: AppUser, flow: OidcFlow
 ) -> MfaChallenge:
@@ -316,7 +350,7 @@ async def _challenge(
         user_id=user.id,
         tenant_id=user.tenant_id,
         flow_id=flow.id,
-        amr=["fed"],
+        amr=[_first(flow)],
         ttl_seconds=CHALLENGE_TTL_SECONDS,
     )
     return MfaChallenge(token, exp, enrolment_required=cred is None or cred.confirmed_at is None)
@@ -391,7 +425,7 @@ async def verify_mfa(
             matched = mfa.verify_totp(_secret(sso, cred), code, last_step=cred.last_step)
             if matched is not None:
                 cred.last_step = matched
-                amr = ["fed", "otp", "mfa"]
+                amr = [_first(flow), "otp", "mfa"]
         else:
             rc = (
                 await session.execute(
@@ -406,7 +440,7 @@ async def verify_mfa(
             ).scalar_one_or_none()
             if rc is not None:
                 rc.used_at = utcnow()
-                amr = ["fed", "rec", "mfa"]
+                amr = [_first(flow), "rec", "mfa"]
         if amr is None:
             out = _failed(cred)
             await session.flush()
@@ -416,7 +450,7 @@ async def verify_mfa(
         flow.completed_at = utcnow()
         await session.flush()
     return await _open_session(
-        session, policy, user, method="oidc", amr=amr, ip=ip, user_agent=user_agent
+        session, policy, user, method=_method(flow), amr=amr, ip=ip, user_agent=user_agent
     )
 
 
@@ -492,8 +526,8 @@ async def confirm_enrolment(
         session,
         policy,
         user,
-        method="oidc",
-        amr=["fed", "otp", "mfa"],
+        method=_method(flow),
+        amr=[_first(flow), "otp", "mfa"],
         ip=ip,
         user_agent=user_agent,
     )

@@ -78,6 +78,9 @@ class Institution(Base, TenantScoped):
     # regulator's registration record of them, in the state tenant.
     own_tenant_id: Mapped[uuid.UUID | None]
     proprietor_name: Mapped[str | None] = mapped_column(String(200))
+    # ADR-054: the school's working copy of this record in its own tenant, where its classes,
+    # learners and registers point. The authority reaches it only for aggregate figures.
+    operational_institution_id: Mapped[uuid.UUID | None]
 
 
 class InstitutionLevel(Base, TenantScoped):
@@ -139,6 +142,73 @@ class RegistrationApplication(Base, TenantScoped):
     last_verification_sent_at: Mapped[datetime | None]
     decision_note: Mapped[str | None] = mapped_column(String(1000))
     institution_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("org.institution.id"))
+    # ADR-054: the provider account that owns this application (null for an account-less one
+    # until the proprietor opens a provider account with the same, verified email).
+    provider_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("org.private_provider.id"))
+    # The stage's deadline (working days from the workflow), pushed back while the regulator
+    # waits for information it asked for: the clock stops while the request is open.
+    stage_due_at: Mapped[datetime | None]
+    info_request: Mapped[str | None] = mapped_column(String(1000))
+    info_requested_at: Mapped[datetime | None]  # set while a request is open (clock paused)
+
+
+class PrivateProvider(Base, TenantScoped):
+    """A private education provider (ADR-054): a proprietor, an organisation (with its CAC
+    number) or an individual, which may own several schools. Held in the state tenant at its
+    root; one administrator account signs in for all its schools."""
+
+    __tablename__ = "private_provider"
+    __audit_entity__ = "private_provider"
+    __audit_exclude__ = frozenset({"email_token_hash"})
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "reference"),
+        UniqueConstraint("tenant_id", "email"),
+        UniqueConstraint("email_token_hash"),
+        CheckConstraint("kind IN ('proprietor','organisation','individual')", name="kind"),
+        CheckConstraint("status IN ('pending','active','suspended')", name="status"),
+        {"schema": "org"},
+    )
+
+    reference: Mapped[str] = mapped_column(String(20), nullable=False)  # PPR-2026-000001
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    cac_number: Mapped[str | None] = mapped_column(String(20))
+    contact_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)  # the sign-in
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="pending")
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("iam.app_user.id"))
+    email_token_hash: Mapped[bytes | None] = mapped_column(Hash32())
+    email_token_expires_at: Mapped[datetime | None]
+    verification_sends: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_verification_sent_at: Mapped[datetime | None]
+    verified_at: Mapped[datetime | None]
+
+
+class ApplicationDocument(Base, TenantScoped):
+    """A supporting document for a registration application (ADR-054): CAC certificate,
+    premises, safety. Stored encrypted under a server-made key, released only once scanned
+    clean (ADR-034)."""
+
+    __tablename__ = "application_document"
+    __audit_entity__ = "application_document"
+    __table_args__ = (
+        Index(None, "tenant_id", "application_id"),
+        CheckConstraint("kind IN ('cac_certificate','premises','safety','other')", name="kind"),
+        CheckConstraint("scan_status IN ('clean','pending','infected')", name="scan_status"),
+        {"schema": "org"},
+    )
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.registration_application.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    filename: Mapped[str] = mapped_column(String(120), nullable=False)
+    mime: Mapped[str] = mapped_column(String(64), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    blob_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    scan_status: Mapped[str] = mapped_column(String(8), nullable=False)
 
 
 class EducationBody(Base, Audited):

@@ -26,7 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.core.clock import utcnow
-from syntegra.core.context import current_context, use_context
+from syntegra.core.context import RequestContext, current_context, use_context
 from syntegra.core.errors import Conflict, NotFound, ValidationFailed
 from syntegra.core.events import EventEnvelope
 from syntegra.core.ids import institution_id
@@ -45,13 +45,19 @@ from syntegra.institutions.domain import (
     parse_levels,
     validate_row,
 )
-from syntegra.institutions.models import Institution, InstitutionLevel, RegistrationApplication
+from syntegra.institutions.models import (
+    ApplicationDocument,
+    Institution,
+    InstitutionLevel,
+    PrivateProvider,
+    RegistrationApplication,
+)
 from syntegra.platform.email import is_suppressed, queue_email
 from syntegra.platform.email_feedback import UNDELIVERABLE
 from syntegra.platform.models import OutboundEmail
 from syntegra.platform.outbox import publish
 from syntegra.platform.sequence import next_value
-from syntegra.workflow.domain import CATALOGUE, validate_transition
+from syntegra.workflow.domain import CATALOGUE, sla_window, validate_transition
 
 WORKFLOW = CATALOGUE["institution_registration"]
 TOKEN_TTL = timedelta(hours=48)
@@ -101,6 +107,11 @@ class ApplicationView:
     allowed_next: list[str]
     email_verified: bool
     email_delivery: str | None  # of the latest verification email (ADR-018)
+    provider_id: uuid.UUID | None = None
+    stage_due_at: Any = None
+    info_request: str | None = None
+    info_requested_at: Any = None
+    documents: list[dict[str, Any]] | None = None
 
 
 def _proprietor(form: dict[str, str]) -> tuple[dict[str, str | None], list[str]]:
@@ -215,16 +226,35 @@ def _issue_code(session: AsyncSession, app: RegistrationApplication, public_base
 
 
 async def submit_application(
-    session: AsyncSession, form: dict[str, str], *, public_base_url: str
+    session: AsyncSession,
+    form: dict[str, str],
+    *,
+    public_base_url: str,
+    provider: PrivateProvider | None = None,
 ) -> str:
-    """Public: a proprietor's application. Returns the tracking reference."""
+    """A proprietor's application. Returns the tracking reference.
+
+    Public and account-less (ADR-014), or from a signed-in provider (ADR-054): the proprietor
+    is then the provider, whose email was verified when the account was opened, so the
+    application goes straight to the regulator's queue."""
     ctx = current_context()
     levels, err = parse_levels(form.get("levels") or "")
     if err:
         raise ValidationFailed(err)
     regulator_code, regulator_scope, allowed = await _regulator_for(session, levels)
+    if provider is not None:
+        form = form | {
+            "proprietor_name": provider.contact_name,
+            "proprietor_email": provider.email,
+            "proprietor_phone": provider.phone,
+            "cac_number": provider.cac_number or "",
+        }
     proprietor, errors = _proprietor(form)
-    if proprietor["email"] and await is_suppressed(session, proprietor["email"]):
+    if (
+        provider is None
+        and proprietor["email"]
+        and await is_suppressed(session, proprietor["email"])
+    ):
         # Say what to do, not why: whether it bounced or someone complained is not public.
         errors.append(NO_MAIL)
     with use_context(replace(ctx, scope_node_id=regulator_scope)):
@@ -278,11 +308,20 @@ async def submit_application(
             proprietor_email=proprietor["email"],
             proprietor_phone=proprietor["phone"],
             cac_number=proprietor["cac"],
-            history=[{"status": "submitted", "at": utcnow().isoformat(), "by": "applicant"}],
+            history=[
+                {
+                    "status": "submitted",
+                    "at": utcnow().isoformat(),
+                    "by": "applicant" if provider is None else "provider",
+                }
+            ],
+            provider_id=provider.id if provider is not None else None,
+            email_verified_at=utcnow() if provider is not None else None,
         )
         session.add(app)
         await session.flush()
-        _issue_code(session, app, public_base_url)
+        if provider is None:
+            _issue_code(session, app, public_base_url)
         publish(
             session,
             EventEnvelope(
@@ -291,9 +330,9 @@ async def submit_application(
                 scope_node_id=regulator_scope,
                 aggregate_type="registration_application",
                 aggregate_id=app.id,
-                actor_id=None,
+                actor_id=ctx.user_id,
                 correlation_id=ctx.correlation_id,
-                payload={"reference": reference},
+                payload={"reference": reference, "provider": provider is not None},
             ),
         )
         await session.flush()
@@ -329,11 +368,40 @@ async def application_status(session: AsyncSession, reference: str, email: str) 
                 "Our email to you could not be delivered. Apply again with an email address "
                 "that receives mail."
             )
+    if app.info_requested_at is not None:
+        out["information_requested"] = True
+        out["next_action"] = (
+            "The regulator has asked for more information. Sign in to the providers portal "
+            "with this email (or open a provider account with it) to answer."
+        )
     if app.status == "rejected":
         out["reason"] = app.decision_note
     if app.status == "approved":
         out["next_action"] = "Sign in with your email to set up your school on the system."
     return out
+
+
+async def _documents(session: AsyncSession, app_id: uuid.UUID) -> list[dict[str, Any]]:
+    rows = (
+        await session.execute(
+            select(ApplicationDocument)
+            .where(ApplicationDocument.application_id == app_id)
+            .order_by(ApplicationDocument.created_at, ApplicationDocument.id)
+        )
+    ).scalars()
+    return [
+        {
+            "id": str(d.id),
+            "kind": d.kind,
+            "filename": d.filename,
+            "mime": d.mime,
+            "size": d.size,
+            "sha256": d.sha256,
+            "scan_status": d.scan_status,
+            "uploaded_at": d.created_at.isoformat(),
+        }
+        for d in rows
+    ]
 
 
 async def _view(session: AsyncSession, app: RegistrationApplication) -> ApplicationView:
@@ -369,6 +437,11 @@ async def _view(session: AsyncSession, app: RegistrationApplication) -> Applicat
         allowed_next=sorted(WORKFLOW.allowed(app.status)),
         email_verified=app.email_verified_at is not None,
         email_delivery=await _delivery(session, app.reference),
+        provider_id=app.provider_id,
+        stage_due_at=app.stage_due_at,
+        info_request=app.info_request,
+        info_requested_at=app.info_requested_at,
+        documents=await _documents(session, app.id),
     )
 
 
@@ -420,8 +493,17 @@ async def advance(
         raise ValidationFailed(
             "give the reason for rejecting", next_action="The proprietor will see this reason."
         )
+    if app.info_requested_at is not None and to_state != "rejected":
+        raise ValidationFailed(
+            "the application is waiting for information you asked the proprietor for",
+            next_action="Wait for the answer, or reject the application with a reason.",
+        )
     if to_state == "approved":
         app.institution_id = await _approve(session, app)
+    step = WORKFLOW.step(to_state)
+    app.stage_due_at = sla_window(step.sla, utcnow()).due_at if step.sla else None
+    if to_state == "rejected":
+        app.info_request = app.info_requested_at = None
     app.status = to_state
     app.decision_note = note.strip() if note and note.strip() else app.decision_note
     app.history = [
@@ -537,7 +619,68 @@ async def _approve(session: AsyncSession, app: RegistrationApplication) -> uuid.
         await iam.grant_role(
             session, user_id=user.id, role_code="IADM", scope_node_id=school.root_scope_node_id
         )
+    await ensure_operational(session, inst)
     return inst.id
+
+
+async def ensure_operational(session: AsyncSession, inst: Institution) -> uuid.UUID:
+    """The private school's working record in its own tenant (ADR-054): its classes, learners
+    and registers point here. Made at approval, or when first needed for a school approved before
+    this existed. The state register row keeps the link; nothing else crosses the boundary."""
+    if inst.operational_institution_id is not None:
+        return inst.operational_institution_id
+    assert inst.own_tenant_id is not None
+    ctx = current_context()
+    school = await governance.get_tenant(session, inst.own_tenant_id)
+    levels = [
+        lv
+        for lv in (
+            await session.execute(
+                select(InstitutionLevel.level).where(InstitutionLevel.institution_id == inst.id)
+            )
+        ).scalars()
+    ]
+    own_ctx = RequestContext(
+        school.id, school.root_scope_node_id, ctx.user_id, system=True, purpose="private-school"
+    )
+    with use_context(own_ctx):
+        op = Institution(
+            tenant_id=school.id,
+            scope_node_id=school.root_scope_node_id,
+            institution_code=inst.institution_code,
+            name=inst.name,
+            name_key=inst.name_key,
+            parent_scope_id=inst.parent_scope_id,
+            location=inst.location,
+            location_key=inst.location_key,
+            institution_type=inst.institution_type,
+            ownership="private",
+            managing_body=inst.managing_body,
+            proprietor_name=inst.proprietor_name,
+            address_line1=inst.address_line1,
+            address_line2=inst.address_line2,
+            town=inst.town,
+            postcode=inst.postcode,
+            phone=inst.phone,
+            email=inst.email,
+            latitude=inst.latitude,
+            longitude=inst.longitude,
+        )
+        session.add(op)
+        await session.flush()
+        for lv in levels:
+            session.add(
+                InstitutionLevel(
+                    tenant_id=school.id,
+                    scope_node_id=school.root_scope_node_id,
+                    institution_id=op.id,
+                    level=lv,
+                )
+            )
+        await session.flush()
+    inst.operational_institution_id = op.id
+    await session.flush()
+    return op.id
 
 
 async def _public_get(session: AsyncSession, reference: str) -> RegistrationApplication:
@@ -554,23 +697,38 @@ async def _public_get(session: AsyncSession, reference: str) -> RegistrationAppl
 
 
 async def verify_email(session: AsyncSession, reference: str, code: str) -> dict[str, Any]:
-    """Public: confirm the proprietor's email with the emailed one-time code."""
-    app = await _public_get(session, reference)
-    if app.email_verified_at is not None:
-        return {"reference": app.reference, "email_verified": True}
-    valid = (
-        app.email_token_hash is not None
-        and app.email_token_expires_at is not None
-        and app.email_token_expires_at > utcnow()
+    """Public: confirm the proprietor's email with the emailed one-time code. An unknown
+    reference and a wrong code get the same answer, so references cannot be probed."""
+    app = (
+        await session.execute(
+            select(RegistrationApplication).where(
+                RegistrationApplication.reference == reference.strip().upper()
+            )
+        )
+    ).scalar_one_or_none()
+    matches = (
+        app is not None
+        and app.email_token_hash is not None
         and hmac.compare_digest(app.email_token_hash, _hash(code.strip()))
     )
-    if not valid:
+    if matches and app is not None and app.email_verified_at is not None:
+        # A repeat click on the same link: only whoever holds the code learns this.
+        return {"reference": app.reference, "email_verified": True}
+    if not (
+        matches
+        and app is not None
+        and app.email_token_expires_at is not None
+        and app.email_token_expires_at > utcnow()
+    ):
         raise ValidationFailed(
             "this code is not valid or has expired",
             next_action="Ask for a new email from the application status page.",
         )
+    assert app is not None
     app.email_verified_at = utcnow()
-    app.email_token_hash = app.email_token_expires_at = None
+    # The code's hash stays (a hash of 192 random bits) so a repeat click still answers; it
+    # can verify nothing more. The expiry is cleared.
+    app.email_token_expires_at = None
     app.history = [
         *app.history,
         {"event": "email_verified", "at": utcnow().isoformat(), "by": "applicant"},
@@ -612,3 +770,99 @@ async def resend_verification(
         )
     _issue_code(session, app, public_base_url)
     await session.flush()
+
+
+INFO_PURPOSE = "private-school-information-request"
+
+
+async def request_information(
+    session: AsyncSession, reference: str, message: str, *, public_base_url: str
+) -> ApplicationView:
+    """Regulator: ask the proprietor for more information. The stage's clock stops until they
+    answer (ADR-054); the proprietor is told by email to sign in to the providers portal."""
+    ctx = current_context()
+    app = await _get(session, reference)
+    text = message.strip()
+    if not 10 <= len(text) <= 1000:
+        raise ValidationFailed("say what you need, in 10 to 1,000 characters")
+    if app.status not in ("under_review", "site_inspection"):
+        raise ValidationFailed(
+            "information can be asked for only while the application is under review or "
+            "waiting for its site inspection"
+        )
+    if app.info_requested_at is not None:
+        raise Conflict(
+            "a request for information is already open",
+            next_action="Wait for the proprietor's answer.",
+        )
+    now = utcnow()
+    app.info_request, app.info_requested_at = text, now
+    app.history = [
+        *app.history,
+        {
+            "event": "information_requested",
+            "at": now.isoformat(),
+            "by": str(ctx.user_id),
+            "note": text,
+        },
+    ]
+    queue_email(
+        session,
+        tenant_id=app.tenant_id,
+        purpose=INFO_PURPOSE,
+        ref=app.reference,
+        to=app.proprietor_email,
+        subject=f"More information needed for {app.details['name']} ({app.reference})",
+        body=(
+            f"Dear {app.proprietor_name},\n\n"
+            f"The regulator needs more information about your application {app.reference}.\n"
+            "Sign in to the private education providers portal with this email address to read "
+            "the request and answer it:\n"
+            f"{public_base_url.rstrip('/')}/app/providers\n\n"
+            "The review is paused until you answer.\n"
+        ),
+    )
+    _event(session, app, events.REGISTRATION_INFO_REQUESTED, {"reference": app.reference})
+    await session.flush()
+    return await _view(session, app)
+
+
+async def provide_information(
+    session: AsyncSession, app: RegistrationApplication, answer: str
+) -> None:
+    """Provider: answer the regulator's request. The clock restarts where it stopped: the
+    stage's deadline moves back by the time the request was open."""
+    text = answer.strip()
+    if not 2 <= len(text) <= 2000:
+        raise ValidationFailed("write your answer, in 2 to 2,000 characters")
+    if app.info_requested_at is None:
+        raise Conflict("the regulator has not asked for anything on this application")
+    now = utcnow()
+    if app.stage_due_at is not None:
+        app.stage_due_at = app.stage_due_at + (now - app.info_requested_at)
+    app.info_request = app.info_requested_at = None
+    app.history = [
+        *app.history,
+        {"event": "information_provided", "at": now.isoformat(), "by": "provider", "note": text},
+    ]
+    _event(session, app, events.REGISTRATION_INFO_PROVIDED, {"reference": app.reference})
+    await session.flush()
+
+
+def _event(
+    session: AsyncSession, app: RegistrationApplication, kind: str, payload: dict[str, Any]
+) -> None:
+    ctx = current_context()
+    publish(
+        session,
+        EventEnvelope(
+            event_type=kind,
+            tenant_id=app.tenant_id,
+            scope_node_id=app.scope_node_id,
+            aggregate_type="registration_application",
+            aggregate_id=app.id,
+            actor_id=ctx.user_id,
+            correlation_id=ctx.correlation_id,
+            payload=payload,
+        ),
+    )

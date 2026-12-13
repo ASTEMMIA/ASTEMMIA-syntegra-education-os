@@ -39,6 +39,9 @@ ROLES: dict[str, str] = {
     "SSEN": "State SEND officer",
     # Army education (ADR-051): verifies wards of serving personnel, runs the Corps' courses.
     "AEO": "Army Education Corps officer",
+    # Private education providers (ADR-054): a provider's administrator, confined to the
+    # providers portal; sees and manages only its own applications and schools.
+    "PPA": "Private education provider administrator",
 }
 
 MATRIX_COLUMNS = (
@@ -306,6 +309,12 @@ PERMISSIONS: dict[str, PermissionDef] = {
         ),
         PermissionDef(
             "nacoe:manage", "NACOE — programmes, intakes and student records", T.CONFIDENTIAL
+        ),
+        # Private education providers (ADR-054)
+        PermissionDef(
+            "provider:manage",
+            "Providers portal — the provider's own applications, documents and schools",
+            T.INTERNAL,
         ),
     ]
 }
@@ -610,6 +619,8 @@ def _parse() -> dict[str, dict[str, Cell]]:
     for role in ("STA", "AEO", "HEAD", "IADM", "REG"):
         roles[role]["nacoe:manage"] = Cell.YES
     roles["AEO"]["monitoring:view"] = Cell.YES
+    # Private education providers (ADR-054): one permission, nothing else.
+    roles["PPA"]["provider:manage"] = Cell.YES
     return roles
 
 

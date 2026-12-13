@@ -91,6 +91,7 @@ CREATE TABLE org.institution (
 	head_person_id BINARY(16), 
 	own_tenant_id BINARY(16), 
 	proprietor_name VARCHAR(200), 
+	operational_institution_id BINARY(16), 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 
@@ -117,6 +118,40 @@ CREATE INDEX ix_institution_tenant_id_location_key ON org.institution (tenant_id
 CREATE INDEX ix_institution_tenant_id_parent_scope_id ON org.institution (tenant_id, parent_scope_id);
 
 CREATE INDEX ix_institution_tenant_id_postcode ON org.institution (tenant_id, postcode);
+
+CREATE TABLE org.private_provider (
+	reference VARCHAR(20) NOT NULL, 
+	kind VARCHAR(16) NOT NULL, 
+	name VARCHAR(200) NOT NULL, 
+	cac_number VARCHAR(20), 
+	contact_name VARCHAR(200) NOT NULL, 
+	email VARCHAR(254) NOT NULL, 
+	phone VARCHAR(20) NOT NULL, 
+	status VARCHAR(12) NOT NULL, 
+	user_id BINARY(16), 
+	email_token_hash BINARY(32), 
+	email_token_expires_at DATETIME(6), 
+	verification_sends INTEGER NOT NULL, 
+	last_verification_sent_at DATETIME(6), 
+	verified_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_private_provider PRIMARY KEY (id), 
+	CONSTRAINT uq_private_provider_tenant_id_reference UNIQUE (tenant_id, reference), 
+	CONSTRAINT uq_private_provider_tenant_id_email UNIQUE (tenant_id, email), 
+	CONSTRAINT uq_private_provider_email_token_hash UNIQUE (email_token_hash), 
+	CONSTRAINT ck_private_provider_kind CHECK (kind IN ('proprietor','organisation','individual')), 
+	CONSTRAINT ck_private_provider_status CHECK (status IN ('pending','active','suspended')), 
+	CONSTRAINT fk_private_provider_user_id_app_user FOREIGN KEY(user_id) REFERENCES iam.app_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE org.service_person (
 	army_number VARCHAR(20) NOT NULL, 
@@ -335,6 +370,10 @@ CREATE TABLE org.registration_application (
 	last_verification_sent_at DATETIME(6), 
 	decision_note VARCHAR(1000), 
 	institution_id BINARY(16), 
+	provider_id BINARY(16), 
+	stage_due_at DATETIME(6), 
+	info_request VARCHAR(1000), 
+	info_requested_at DATETIME(6), 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 
@@ -348,12 +387,40 @@ CREATE TABLE org.registration_application (
 	CONSTRAINT pk_registration_application PRIMARY KEY (id), 
 	CONSTRAINT uq_registration_application_tenant_id_reference UNIQUE (tenant_id, reference), 
 	CONSTRAINT ck_registration_application_status CHECK (status IN ('submitted','under_review','site_inspection','approved','rejected')), 
-	CONSTRAINT fk_registration_application_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+	CONSTRAINT fk_registration_application_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_registration_application_provider_id_private_provider FOREIGN KEY(provider_id) REFERENCES org.private_provider (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_registration_application_tenant_id_location_key_name_key ON org.registration_application (tenant_id, location_key, name_key);
 
 CREATE INDEX ix_registration_application_tenant_id_status ON org.registration_application (tenant_id, status);
+
+CREATE TABLE org.application_document (
+	application_id BINARY(16) NOT NULL, 
+	kind VARCHAR(16) NOT NULL, 
+	filename VARCHAR(120) NOT NULL, 
+	mime VARCHAR(64) NOT NULL, 
+	size INTEGER NOT NULL, 
+	sha256 VARCHAR(64) NOT NULL, 
+	blob_key VARCHAR(200) NOT NULL, 
+	scan_status VARCHAR(8) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_application_document PRIMARY KEY (id), 
+	CONSTRAINT ck_application_document_kind CHECK (kind IN ('cac_certificate','premises','safety','other')), 
+	CONSTRAINT ck_application_document_scan_status CHECK (scan_status IN ('clean','pending','infected')), 
+	CONSTRAINT fk_application_document_application_id_registration_application FOREIGN KEY(application_id) REFERENCES org.registration_application (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_application_document_tenant_id_application_id ON org.application_document (tenant_id, application_id);
 
 CREATE TABLE org.nacoe_intake (
 	programme_id BINARY(16) NOT NULL, 

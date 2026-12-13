@@ -11,22 +11,27 @@ still sit in front in production.
 
 from __future__ import annotations
 
+import uuid
 from typing import Annotated, Any, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import Field
 
 from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import NotFound, ValidationFailed
 from syntegra.governance import api as governance
 from syntegra.institutions import api as register
-from syntegra.institutions import registration
+from syntegra.institutions import providers, registration
 from syntegra.web.deps import UowDep
+from syntegra.web.ratelimit import limit
 from syntegra.web.schemas import Model
 
 public = APIRouter(prefix="/v1/public", tags=["private schools: public"])
 router = APIRouter(prefix="/v1/private-school-applications", tags=["private schools: regulator"])
+provider_register = APIRouter(prefix="/v1/private-providers", tags=["private schools: regulator"])
+PUBLIC_PER_MINUTE = 30
 
 
 class ApplicationForm(Model):
@@ -59,6 +64,10 @@ class VerifyEmail(Model):
 class Resend(Model):
     email: str = Field(min_length=5, max_length=254)
     captcha_token: str | None = Field(default=None, max_length=4096)
+
+
+class InformationRequest(Model):
+    message: str = Field(min_length=10, max_length=1000)
 
 
 class Transition(Model):
@@ -118,6 +127,14 @@ def _view(v: registration.ApplicationView) -> dict[str, Any]:
         "decision_note": v.decision_note,
         "institution_id": str(v.institution_id) if v.institution_id else None,
         "allowed_next": v.allowed_next,
+        "provider_id": str(v.provider_id) if v.provider_id else None,
+        "stage_due_at": v.stage_due_at.isoformat() if v.stage_due_at else None,
+        "information_request": (
+            {"message": v.info_request, "asked_at": v.info_requested_at.isoformat()}
+            if v.info_requested_at
+            else None
+        ),
+        "documents": v.documents or [],
     }
 
 
@@ -143,6 +160,7 @@ async def form_config(jurisdiction: str, request: Request) -> dict[str, Any]:
     summary="Apply to register a private school (no account needed)",
 )
 async def apply(jurisdiction: str, body: ApplicationForm, request: Request) -> JSONResponse:
+    limit(request, "psr-apply", per_minute=PUBLIC_PER_MINUTE)
     await _human(request, body.captcha_token)
     form = {
         k: "" if v is None else str(v)
@@ -172,6 +190,7 @@ async def apply(jurisdiction: str, body: ApplicationForm, request: Request) -> J
 async def verify_email(
     jurisdiction: str, reference: str, body: VerifyEmail, request: Request
 ) -> JSONResponse:
+    limit(request, "psr-verify", per_minute=PUBLIC_PER_MINUTE)
     async with request.app.state.sessionmaker() as session, session.begin():
         with use_context(await _public_context(request, session, jurisdiction)):
             out = await registration.verify_email(session, reference, body.code)
@@ -184,6 +203,7 @@ async def verify_email(
     summary="Send a new verification email",
 )
 async def resend(jurisdiction: str, reference: str, body: Resend, request: Request) -> JSONResponse:
+    limit(request, "psr-resend", per_minute=PUBLIC_PER_MINUTE)
     await _human(request, body.captcha_token)
     async with request.app.state.sessionmaker() as session, session.begin():
         with use_context(await _public_context(request, session, jurisdiction)):
@@ -205,6 +225,7 @@ async def status(
     request: Request,
     email: Annotated[str, Query(min_length=5, max_length=254)],
 ) -> JSONResponse:
+    limit(request, "psr-status", per_minute=PUBLIC_PER_MINUTE)
     async with request.app.state.sessionmaker() as session:
         with use_context(await _public_context(request, session, jurisdiction)):
             out = await registration.application_status(session, reference, email)
@@ -235,3 +256,68 @@ async def get_one(reference: str, uow: UowDep) -> dict[str, Any]:
 async def transition(reference: str, body: Transition, uow: UowDep) -> dict[str, Any]:
     await uow.require("institution:edit")
     return _view(await registration.advance(uow.session, reference, body.to, body.note))
+
+
+@router.post(
+    "/{reference}/information-request",
+    summary="Ask the proprietor for more information (stops the stage's clock)",
+)
+async def information_request(
+    reference: str, body: InformationRequest, request: Request, uow: UowDep
+) -> dict[str, Any]:
+    await uow.require("institution:edit")
+    return _view(
+        await registration.request_information(
+            uow.session, reference, body.message, public_base_url=_base_url(request)
+        )
+    )
+
+
+@router.get("/{reference}/documents/{document_id}", summary="Download a supporting document")
+async def document(
+    reference: str, document_id: uuid.UUID, request: Request, uow: UowDep
+) -> Response:
+    await uow.require("institution:edit")
+    app = await registration._get(uow.session, reference)  # only within the caller's scope
+    name, mime, data = await providers.document_file(
+        uow.session, request.app.state.document_store, app, document_id
+    )
+    return Response(
+        data,
+        media_type=mime,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def _entry(e: providers.RegisterEntry) -> dict[str, Any]:
+    p = e.provider
+    return {
+        "id": str(p.id),
+        "reference": p.reference,
+        "kind": p.kind,
+        "name": p.name,
+        "cac_number": p.cac_number,
+        "contact_name": p.contact_name,
+        "email": p.email,
+        "phone": p.phone,
+        "status": p.status,
+        "schools": sum(1 for a in e.applications if a["status"] == "approved"),
+        "applications": e.applications,
+    }
+
+
+@provider_register.get("", summary="Register of providers with applications in your scope")
+async def providers_register(uow: UowDep) -> dict[str, Any]:
+    await uow.require("institution:edit")
+    return {"items": [_entry(e) for e in await providers.register(uow.session)]}
+
+
+@provider_register.get("/{provider_id}", summary="One provider, its schools and applications")
+async def provider_entry(provider_id: uuid.UUID, uow: UowDep) -> dict[str, Any]:
+    await uow.require("institution:edit")
+    return _entry((await providers.register(uow.session, provider_id))[0])

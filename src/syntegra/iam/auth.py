@@ -506,3 +506,132 @@ async def _check_code(
     return await _open_session(
         session, policy, user, method=f"{channel}_code", amr=["otp"], ip=ip, user_agent=user_agent
     )
+
+
+# --------------------------------------------------------------------------- private providers
+
+# Who signs in to the providers portal (ADR-054). The emailed code is only the first factor:
+# an authenticator app is always the second (``sso.provider_challenge``).
+PROVIDER_ROLES = frozenset({"PPA"})
+PROVIDER_CODE_CHANNEL = "prov"
+PROVIDER_CODE_SENT = "If that address belongs to a provider account, a sign-in code is on its way."
+
+
+async def _provider_user(session: AsyncSession, tenant_code: str, email: str) -> AppUser | None:
+    from syntegra.iam.models import AccessGrant, Role
+
+    tenant = await governance.tenant_by_code(session, tenant_code.strip().upper())
+    if tenant is None:
+        return None
+    user = (
+        await session.execute(
+            select(AppUser).where(
+                AppUser.tenant_id == tenant.id, AppUser.login == email.strip().lower()
+            )
+        )
+    ).scalar_one_or_none()
+    if user is None or user.status != "active":
+        return None
+    roles = set(
+        (
+            await session.execute(
+                select(Role.code)
+                .join(AccessGrant, AccessGrant.role_id == Role.id)
+                .where(AccessGrant.user_id == user.id, AccessGrant.revoked_at.is_(None))
+            )
+        ).scalars()
+    )
+    return user if roles and roles <= PROVIDER_ROLES else None
+
+
+async def request_provider_code(
+    session: AsyncSession, *, tenant_code: str, email: str, ip: str | None = None
+) -> None:
+    """Email a provider administrator a 6-digit code. The same answer whether or not the account
+    exists; at most a few codes an hour."""
+    from syntegra.platform.email import queue_email
+
+    user = await _provider_user(session, tenant_code, email)
+    if user is None:
+        return
+    code = await _new_code(session, user, PROVIDER_CODE_CHANNEL, ip)
+    if code is None:
+        return
+    queue_email(
+        session,
+        tenant_id=user.tenant_id,
+        purpose="sign-in-code",
+        to=user.login,
+        subject="Your providers portal sign-in code",
+        body=(
+            f"Dear {user.display_name},\n\nYour code to sign in to the private education "
+            f"providers portal is {code}.\nIt works once, for {EMAIL_CODE_MINUTES} minutes. "
+            "You will also need your authenticator app.\n\n"
+            "If you did not ask for it, ignore this email."
+        ),
+    )
+
+
+async def check_provider_code(
+    session: AsyncSession, *, tenant_code: str, email: str, code: str
+) -> AppUser | CodeRejected:
+    """The first factor. Returns the account (for the MFA challenge), never a session."""
+    from syntegra.iam.models import EmailSignInCode
+
+    user = await _provider_user(session, tenant_code, email)
+    if user is None:
+        return CodeRejected("that code is not right")
+    row = (
+        await session.execute(
+            select(EmailSignInCode)
+            .where(
+                EmailSignInCode.user_id == user.id,
+                EmailSignInCode.channel == PROVIDER_CODE_CHANNEL,
+                EmailSignInCode.used_at.is_(None),
+                EmailSignInCode.expires_at > utcnow(),
+            )
+            .order_by(EmailSignInCode.created_at.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        return CodeRejected("that code is not right")
+    if row.attempts >= EMAIL_CODE_ATTEMPTS:
+        return CodeRejected("too many wrong codes")
+    if not hmac.compare_digest(row.code_hash, _code_hash(row.id, code)):
+        row.attempts += 1
+        await session.flush()
+        return CodeRejected("that code is not right")
+    row.used_at = utcnow()
+    await session.flush()
+    return user
+
+
+async def open_linked_session(
+    session: AsyncSession,
+    policy: TokenPolicy,
+    *,
+    user_id: uuid.UUID,
+    amr: list[str],
+    ip: str | None = None,
+    user_agent: str | None = None,
+) -> TokenPair:
+    """A session for one account opened from another, already-signed-in session that passed
+    MFA (ADR-054: a provider opening one of its schools' workspaces). The caller checks the
+    link; this refuses anything that did not pass a second factor."""
+    if "mfa" not in amr:
+        raise Unauthenticated(
+            "this needs a sign-in that used your second factor", next_action="Sign in again."
+        )
+    user = await session.get(AppUser, user_id)
+    if user is None or user.status != "active":
+        raise Unauthenticated(SIGN_IN_FAILED, next_action="Contact the school's administrator.")
+    return await _open_session(
+        session,
+        policy,
+        user,
+        method="linked",
+        amr=[a for a in amr if a in ("email", "otp", "rec", "mfa", "fed")],
+        ip=ip,
+        user_agent=user_agent,
+    )

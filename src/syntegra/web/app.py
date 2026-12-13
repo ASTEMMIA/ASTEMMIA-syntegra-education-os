@@ -43,6 +43,7 @@ from syntegra.platform.sms import build_sms_sender
 from syntegra.records.separators import build_detector
 from syntegra.web import problems
 from syntegra.web.auth import build_keys, token_policy
+from syntegra.web.ratelimit import RateLimiter
 from syntegra.web.routers import (
     academic,
     addresses,
@@ -75,6 +76,7 @@ from syntegra.web.routers import (
     persons,
     portal,
     private_schools,
+    providers,
     records,
     records_capture,
     safeguarding,
@@ -137,6 +139,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         env=settings.env,
         kek_b64=settings.send_kek_b64.get_secret_value() if settings.send_kek_b64 else None,
     )
+    app.state.rate_limiter = RateLimiter()  # public endpoints, per instance (ADR-054)
     app.state.captcha = build_captcha(settings)  # refuses the dev stand-in outside dev/test
     app.state.email_sender = build_sender(settings)
     app.state.document_store = build_blob_store(settings)  # refuses local outside dev/test
@@ -209,6 +212,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(spa.build_router(Path(settings.web_dir)))
     app.include_router(private_schools.public)
     app.include_router(private_schools.router)
+    app.include_router(private_schools.provider_register)
+    # The private education providers portal (ADR-054).
+    app.include_router(providers.public)
+    app.include_router(providers.sign_in)
+    app.include_router(providers.portal)
     return app
 
 
