@@ -578,6 +578,12 @@ async def test_a_private_school_uses_the_whole_platform_billing_included(client,
     # The school's root sits under its LGEA (the regulatory link), but its account lives in the
     # school's own tenant: the State's officer finds nothing there.
     assert officer.status_code == 200 and officer.json()["account"] is None
+    meddle = await client.put(
+        "/v1/payment-account",
+        json={"channels": ["card"], "secret_key": SECRET_B},
+        headers=rh | {"X-Scope-Node-Id": me["active_scope_id"]},
+    )
+    assert meddle.status_code == 403  # nor set where the school's money goes
     async with sm() as s:
         acct = (await s.execute(raw(select(PaymentAccount)))).scalars().all()
         assert [x.tenant_id for x in acct] == [inst_tenant(me)]

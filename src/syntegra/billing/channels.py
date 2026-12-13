@@ -36,6 +36,7 @@ from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
 from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.core.ids import uuid7
+from syntegra.governance import api as governance
 from syntegra.iam import api as iam
 from syntegra.institutions.models import Institution
 from syntegra.notifications import api as notifications
@@ -119,6 +120,11 @@ async def set_account(
     """Set where this school's money goes. The secret is stored encrypted and never shown
     again; only its last four characters are kept in clear, to recognise it."""
     ctx = current_context()
+    node = await governance.get_scope_node(session, scope_id)
+    if node.tenant_id != ctx.tenant_id:
+        # A private school's root sits under its LGEA, but its money is the school's own
+        # business: only the school (its tenant) sets where it goes.
+        raise Forbidden("only the school itself sets where its money goes")
     chosen = list(dict.fromkeys(data.channels))
     if not chosen or any(c not in CHANNELS for c in chosen):
         raise ValidationFailed("choose card, bank transfer or cash deposit (one or more)")

@@ -122,7 +122,9 @@ the regulator's ledger. An annual licence fee would use the same path; it is not
 
 ## Security, with tests (`tests/integration/test_payment_channels.py`)
 * **Tenant and school isolation:** another school's bursar sees and decides nothing; the State's
-  officers cannot see a private school's account; a parent reaches only their child's invoices.
+  officers cannot see or set a private school's account (found in the review pass: a private
+  school's root sits under its LGEA, so an officer could point at it; setting an account now needs
+  a scope in the caller's own tenant); a parent reaches only their child's invoices.
 * **Webhook forgery:** a bad signature is refused (403); an unknown account answers 404; a
   notification signed for one account cannot credit another's payment or invoice; the State's
   webhook cannot confirm a school's own-account payment.
