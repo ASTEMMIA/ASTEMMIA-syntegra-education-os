@@ -68,6 +68,17 @@ export interface Application {
   stage_due_at: string | null;
   information_request: { message: string; asked_at: string } | null;
   documents: Doc[];
+  fee?: { amount_minor: number; paid: boolean } | null;
+}
+
+export interface BillingRow {
+  institution_id: string;
+  name: string;
+  invoices: number;
+  invoiced_minor: number;
+  collected_minor: number;
+  outstanding_minor: number;
+  overdue_minor: number;
 }
 
 export interface School {
@@ -264,6 +275,9 @@ export const portal = {
   },
   answer: (ref: string, answer: string) => api<Application>(`/v1/provider/applications/${encodeURIComponent(ref)}/answer`, { json: { answer } }),
   schools: () => api<{ items: School[] }>("/v1/provider/schools"),
+  billing: () => api<{ items: BillingRow[]; total: Record<string, number> }>("/v1/provider/billing"),
+  payFee: (ref: string) =>
+    api<{ payment_reference: string; authorization_url: string }>(`/v1/provider/applications/${encodeURIComponent(ref)}/fee`, { method: "POST" }),
   workspace: (institutionId: string) =>
     api<{ access_token: string; refresh_token: string; expires_in: number; user_id: string; tenant_id: string }>(
       `/v1/provider/schools/${encodeURIComponent(institutionId)}/workspace`,

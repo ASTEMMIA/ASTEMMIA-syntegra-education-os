@@ -648,3 +648,188 @@ async def test_totals_and_domain_edges(sm, world, app):
     assert ch.sniff(PNG) == "image/png" and ch.sniff(b"MZ") is None
     assert re.match(ch.REFERENCE, "TLR-1234") and not re.match(ch.REFERENCE, "a b")
     _ = (DepositClaim, PLATFORM_BYPASS, date)
+
+
+async def test_channel_edges(client, sm, world, app, monkeypatch):
+    from syntegra.core.errors import ValidationFailed
+    from syntegra.platform.payments import Checkout, PaystackGateway
+
+    a = await _billed(client, sm, world)
+    await client.put(
+        "/v1/payment-account",
+        json={
+            "channels": ["card", "bank_transfer", "cash_deposit"],
+            "secret_key": SECRET_A,
+            **BANK,
+        },
+        headers=a.h["fino"],
+    )
+    inv = a.invoices[a.kids[0]]
+    # Proofs: empty, the wrong type, and held while the scanner is down.
+    for proof, why in ((b"", "PDF, JPEG or PNG"), (b"MZ...", "PDF, JPEG or PNG")):
+        r = await client.post(
+            f"/v1/invoices/{inv.id}/deposits",
+            data={
+                "channel": "bank_transfer",
+                "amount_minor": "100",
+                "reference": f"P-{len(proof)}-X",
+                "paid_on": today().isoformat(),
+            },
+            files={"proof": ("p.png", proof, "image/png")},
+            headers=a.h["mum"] | _key(),
+        )
+        assert r.status_code == 422 and why in r.json()["detail"]
+    app.state.scanner.down = True
+    key = _key()
+    form = {
+        "channel": "bank_transfer",
+        "amount_minor": "100",
+        "reference": "HELD-0001",
+        "paid_on": today().isoformat(),
+    }
+    held = await client.post(
+        f"/v1/invoices/{inv.id}/deposits",
+        data=form,
+        files={"proof": ("p.png", PNG, "image/png")},
+        headers=a.h["mum"] | key,
+    )
+    assert held.json()["proof_scan"] == "pending"
+    again = await client.post(
+        f"/v1/invoices/{inv.id}/deposits",
+        data=form,
+        files={"proof": ("p.png", PNG, "image/png")},
+        headers=a.h["mum"] | key,
+    )
+    assert again.headers["idempotent-replayed"] == "true"
+    claim = held.json()["id"]
+    assert (await client.get(f"/v1/deposits/{claim}/proof", headers=a.h["fino"])).status_code == 409
+    async with sm() as s, s.begin():
+        assert await ch.scan_pending_proofs(s, app.state.document_store, app.state.scanner) == 0
+    app.state.scanner.down = False
+    async with sm() as s, s.begin():
+        assert await ch.scan_pending_proofs(s, app.state.document_store, app.state.scanner) == 1
+    assert (await client.get(f"/v1/deposits/{claim}/proof", headers=a.h["fino"])).status_code == 200
+    bare = await client.post(
+        f"/v1/invoices/{inv.id}/deposits",
+        data=form | {"reference": "BARE-0001"},
+        headers=a.h["mum"] | _key(),
+    )
+    assert (
+        await client.get(f"/v1/deposits/{bare.json()['id']}/proof", headers=a.h["fino"])
+    ).status_code == 404
+    # A proof found infected by a later scan is dropped, never opened.
+    app.state.scanner.down = True
+    bad = await client.post(
+        f"/v1/invoices/{inv.id}/deposits",
+        data=form | {"reference": "LATE-0001"},
+        files={"proof": ("p.pdf", b"%PDF-1.4 " + EICAR, "application/pdf")},
+        headers=a.h["mum"] | _key(),
+    )
+    app.state.scanner.down = False
+    async with sm() as s, s.begin():
+        assert await ch.scan_pending_proofs(s, app.state.document_store, app.state.scanner) == 1
+    assert (
+        await client.get(f"/v1/deposits/{bad.json()['id']}/proof", headers=a.h["fino"])
+    ).status_code == 404
+    key = _key()
+    one = await client.post(
+        f"/v1/deposits/{claim}/decide", json={"approve": True}, headers=a.h["fino"] | key
+    )
+    two = await client.post(
+        f"/v1/deposits/{claim}/decide", json={"approve": True}, headers=a.h["fino"] | key
+    )
+    assert one.status_code == 200 and two.headers["idempotent-replayed"] == "true"
+    # The domain's own checks, whatever the web layer let through.
+    async with sm() as s, s.begin(), as_(a, a.fino, a.school):
+        for data, why in (
+            (ch.ClaimIn("bank_transfer", 0, "REF-0009", today()), "more than zero"),
+            (ch.ClaimIn("bank_transfer", 10, "a b", today()), "reference"),
+        ):
+            with pytest.raises(ValidationFailed, match=why):
+                await ch.record_claim(
+                    s, app.state.document_store, app.state.scanner, inv.id, data, None
+                )
+        row = (await s.execute(select(PaymentAccount))).scalar_one()
+        # An account and an invoice number the account does not hold: nothing credited. A transfer
+        # notified twice is credited once.
+        assert (
+            await ch.automatic_transfer(s, row, "R-1", "INV-1999-000009", 100, "NGN", None) is None
+        )
+        first = await ch.automatic_transfer(s, row, "R-2", inv.number, 100, "NGN", None)
+        second = await ch.automatic_transfer(s, row, "R-2", inv.number, 100, "NGN", None)
+        assert first.id == second.id
+        row.secret_enc = None
+        assert ch.gateway_secret(app.state.field_crypto.cipher, row) is None
+        await s.rollback()
+
+    # Reconciliation flags; fee totals with real invoices.
+    pay = await client.post(
+        f"/v1/invoices/{a.invoices[a.kids[2]].id}/pay", json={}, headers=a.h["fino"] | _key()
+    )
+    assert pay.status_code == 201
+    rec = (
+        await client.get(f"/v1/institutions/{a.aba.id}/reconciliation", headers=a.h["fino"])
+    ).json()
+    assert any("wait for authorisation" in f for f in rec["flags"])
+    assert any("not confirmed" in f for f in rec["flags"])
+    async with sm() as s:
+        with use_context(RequestContext(a.tenant.id, a.school, None, system=True)):
+            t = (await ch.totals(s, [a.aba.id]))[a.aba.id]
+    assert t.invoices == 3 and t.invoiced_minor > t.collected_minor > 0 and t.outstanding_minor > 0
+
+    # Notices for an unknown reference are answered and ignored.
+    hook = (await client.get("/v1/payment-account", headers=a.h["fino"])).json()["account"][
+        "webhook_path"
+    ]
+    body, headers = signed(
+        SECRET_A, {"event": "charge.success", "data": {"reference": "NOPE-1", "amount": 1}}
+    )
+    assert (await client.post(hook, content=body, headers=headers)).json() == {
+        "status": "unknown reference"
+    }
+
+    # In production, a card payment goes through the school's own Paystack account (no network
+    # here: the gateway's checkout is replaced).
+    seen = {}
+
+    async def checkout(self, **kw):
+        seen["secret"] = self._secret
+        return Checkout("https://checkout.paystack.com/x", kw["reference"])
+
+    monkeypatch.setattr(PaystackGateway, "checkout", checkout)
+    monkeypatch.setattr(app.state.settings, "payment_gateway", "paystack")
+    r = await client.post(
+        f"/v1/invoices/{a.invoices[a.kids[1]].id}/pay", json={}, headers=a.h["mum"] | _key()
+    )
+    assert r.status_code == 201 and seen["secret"] == SECRET_A
+    assert r.json()["authorization_url"].startswith("https://checkout.paystack.com/")
+
+
+async def test_registration_fee_edges(client, sm, world, app, monkeypatch):
+    tenant, bodies = await _billed_state(sm, world)
+    await open_account(client, sm)
+    h = await portal_headers(client, sm)
+    ref = (await client.post("/v1/provider/applications", json=SCHOOL, headers=h | _key())).json()[
+        "reference"
+    ]
+    none = await client.post(f"/v1/provider/applications/{ref}/fee", headers=h | _key())
+    assert none.status_code == 409 and "no registration fee" in none.json()["detail"]
+    asubeb = bodies["ASUBEB"]
+    async with sm() as s, s.begin():
+        with use_context(RequestContext(tenant.id, asubeb, None, system=True)):
+            await governance.set_config(
+                s,
+                scope_node_id=asubeb,
+                key="private.registration_fee",
+                value={"amount_minor": 100_000},
+            )
+    ref2 = (
+        await client.post(
+            "/v1/provider/applications",
+            json=SCHOOL | {"name": "TEST Fee School"},
+            headers=h | _key(),
+        )
+    ).json()["reference"]
+    monkeypatch.setattr(app.state.settings, "payment_gateway", "paystack")
+    r = await client.post(f"/v1/provider/applications/{ref2}/fee", headers=h | _key())
+    assert r.status_code == 409 and "payment account" in r.json()["detail"]

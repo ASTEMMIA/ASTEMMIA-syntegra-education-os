@@ -142,6 +142,11 @@ export function RegistrationPage() {
         </p>
       )}
       {!app.information_request && dueText(app) && <p className="small">This step: {dueText(app)}</p>}
+      {app.fee && (
+        <p className={app.fee.paid ? "note-info" : "note-error"} role="status">
+          Registration fee: {app.fee.paid ? "paid" : "not paid yet; approval waits for it"}.
+        </p>
+      )}
       <Decide app={app} done={a.reload} />
       <RegulatorDocuments app={app} />
       <section className="panel stack" aria-label="History">

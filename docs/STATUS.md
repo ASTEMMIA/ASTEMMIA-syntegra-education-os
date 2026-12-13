@@ -13,6 +13,7 @@ where it has screens, a browser walk-through.
 | Phase 2 A to F | Built | Safeguarding, behaviour and wellbeing, SEND and inclusion, entrance examinations, Learner 360, Certificate 360, the LMS and lectures, curriculum compliance (ADR-041 to ADR-048, ADR-050, ADR-052) |
 | Army education | Built | The Nigerian Army tenant, its bodies and schools, the Command Schools curriculum, the Depot school, the Army dashboard, Army C (ADR-049, ADR-051) |
 | Private education providers | Built (branch `feat/private-providers-portal`) | Provider accounts owning several schools, sign-in with an authenticator app, documents scanned before release, the regulator's queue, requests for information and register of providers, school workspaces, and private schools beside government schools on the monitoring dashboard (ADR-054, migration 0043) |
+| Billing for every school | Built (same branch) | Each school's own payment account and webhook, card, transfer and teller-deposit channels, deposits authorised by a second officer, automatic matching of virtual-account transfers, reconciliation, provider and authority fee totals, the regulator's registration fee (ADR-055, migration 0044) |
 
 ## Open for the deployment
 * The Army's crest image and records to confirm; Army C reference data (ADR-049, ADR-051).
@@ -22,6 +23,8 @@ where it has screens, a browser walk-through.
   counting private schools' admissions, safeguarding, behaviour, SEND and compliance across the
   regulatory link; a HawkScan run against a deployment (ADR-054). HawkScan could not run in the
   build environment: no API key was available there.
+* Paystack accounts, secret keys and Dedicated Virtual Accounts for each school and the regulator;
+  the registration fee amount; Flutterwave, Remita and Monnify (ADR-055).
 
 ## Quality gate
 CI (`.github/workflows/ci.yml`): ruff, mypy strict on the domain packages, import-linter, generated

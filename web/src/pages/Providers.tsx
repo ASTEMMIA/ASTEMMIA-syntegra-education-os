@@ -39,6 +39,7 @@ import {
   type SignUpForm,
 } from "../providers";
 import { useLoad } from "../session";
+import { naira } from "./PaymentChannels";
 
 const STATE = "NG-AB";
 const LEVELS = ["Nursery", "Primary", "JSS", "SSS"];
@@ -565,6 +566,7 @@ function Dashboard({ counts, reference }: { counts: { applications: number; open
           </div>
         )}
       </section>
+      <Billing />
       <section className="panel stack" aria-label="Applications">
         <h2>Applications</h2>
         {apps.loading && !apps.data && <Loading />}
@@ -672,6 +674,7 @@ function ApplicationPage() {
           ...(app.status === "rejected" ? ([["Reason", app.decision_note]] as [string, ReactNode][]) : []),
         ]}
       />
+      {app.fee && <Fee app={app} />}
       {app.information_request && <Answer app={app} done={a.reload} />}
       <Documents app={app} done={a.reload} />
       <section className="panel stack" aria-label="History">
@@ -793,6 +796,65 @@ function Documents({ app, done }: { app: Application; done: () => void }) {
             Upload
           </Button>
         </form>
+      )}
+    </section>
+  );
+}
+
+/** Fees, collections and arrears across the provider's own schools (ADR-055): totals only. */
+function Billing() {
+  const b = useLoad(() => portal.billing(), []);
+  if (!b.data || b.data.items.length === 0) return null;
+  return (
+    <section className="panel stack" aria-label="Fees across your schools">
+      <h2>Fees across your schools</h2>
+      <div className="table-wrap">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>School</th>
+              <th className="num">Invoiced</th>
+              <th className="num">Collected</th>
+              <th className="num">Outstanding</th>
+              <th className="num">Overdue</th>
+            </tr>
+          </thead>
+          <tbody>
+            {b.data.items.map((r) => (
+              <tr key={r.institution_id}>
+                <td>{r.name}</td>
+                <td className="num">{naira(r.invoiced_minor)}</td>
+                <td className="num">{naira(r.collected_minor)}</td>
+                <td className="num">{naira(r.outstanding_minor)}</td>
+                <td className="num">{naira(r.overdue_minor)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">Each school runs its own fees and receives payments into its own account from its workspace.</p>
+    </section>
+  );
+}
+
+/** The regulator's registration fee, paid online into the regulator's account. */
+function Fee({ app }: { app: Application }) {
+  const pay = useAction(async () => {
+    const r = await portal.payFee(app.reference);
+    window.location.assign(r.authorization_url); // the gateway's own page
+  });
+  const fee = app.fee!;
+  return (
+    <section className="panel stack" aria-label="Registration fee">
+      <h2>Registration fee</h2>
+      <Dl rows={[["Amount", naira(fee.amount_minor)], ["Status", fee.paid ? "Paid" : "Not paid yet: needed before approval"]]} />
+      {!fee.paid && isOpen(app.status) && (
+        <>
+          <Button busy={pay.busy} onClick={() => void pay.run()}>
+            Pay {naira(fee.amount_minor)}
+          </Button>
+          <ErrorNote error={pay.error} />
+        </>
       )}
     </section>
   );

@@ -1,7 +1,7 @@
 # ADR-054: The private education providers portal
 
 **Status:** Accepted 2026-12-13. Extends ADR-014 (private school registration) and ADR-015
-(CAPTCHA and email verification). Built:
+(CAPTCHA and email verification); billing for the providers' schools is ADR-055. Built:
 * `syntegra.institutions.providers`: provider accounts, the provider's own applications,
   documents, answers to the regulator, schools and workspace accounts, and the regulator's
   register of providers. `syntegra.institutions.registration` gains provider-owned applications,

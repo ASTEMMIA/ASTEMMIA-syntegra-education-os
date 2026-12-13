@@ -158,6 +158,8 @@ await op.getByText("Approved", { exact: true }).first().waitFor();
 await op.goto(`${BASE}/app/registrations/providers`);
 await op.getByRole("link", { name: "E2E Sunrise Schools Ltd" }).waitFor();
 await pp.goto(`${BASE}/app/providers/portal`);
+// Fees across the provider's schools (ADR-055): totals only, none billed yet.
+await pp.getByRole("region", { name: "Fees across your schools" }).getByRole("cell", { name: "E2E Sunrise Academy" }).waitFor();
 await pp.getByRole("button", { name: "Open the workspace of E2E Sunrise Academy" }).click();
 await pp.waitForURL(`${BASE}/app/`);
 await pp.locator(".inst-bar strong", { hasText: "E2E Sunrise Academy" }).waitFor();

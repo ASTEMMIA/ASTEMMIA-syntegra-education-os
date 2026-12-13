@@ -3,6 +3,7 @@
  * another), payments and receipts, refunds and fee rules. Families: what is owed for each child
  * and paying online on the gateway's own page. Nothing here ever blocks a child's education.
  */
+import { AccountTab, DepositsTab, FamilyPayOptions, ReconciliationTab } from "./PaymentChannels";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { api } from "../api";
@@ -178,7 +179,7 @@ export function FamilyFeesPage() {
                     </tr>
                   </tbody>
                 </table>
-                {i.status === "open" && i.balance_minor > 0 && <PayButton invoice={i} />}
+                {i.status === "open" && <FamilyPayOptions invoiceId={i.id} balance={i.balance_minor} onCard={() => <PayButton invoice={i} />} />}
               </div>
             ))}
             {st.payments.length > 0 && (
@@ -224,7 +225,7 @@ export function DevPayPage() {
 
 // --------------------------------------------------------------------------- the bursary
 
-type Tab = "invoices" | "runs" | "payments" | "rules";
+type Tab = "invoices" | "runs" | "payments" | "deposits" | "reconciliation" | "account" | "rules";
 
 export function FeesPage() {
   const s = useSession();
@@ -237,6 +238,9 @@ export function FeesPage() {
     ["invoices", "Invoices", true],
     ["runs", "Billing runs", s.can("payment:record", "fee_rules:publish")],
     ["payments", "Payments", s.can("payment:record")],
+    ["deposits", "Deposits to authorise", s.can("payment:record")],
+    ["reconciliation", "Reconciliation", s.can("payment:record")],
+    ["account", "Payment account", s.can("payment:record", "fee_rules:publish")],
     ["rules", "Fee rules", s.can("fee_rules:publish", "payment:record")],
   ];
   return (
@@ -255,6 +259,9 @@ export function FeesPage() {
       {tab === "invoices" && <Invoices institutionId={inst.id} />}
       {tab === "runs" && <Runs institutionId={inst.id} />}
       {tab === "payments" && <Payments institutionId={inst.id} />}
+      {tab === "deposits" && <DepositsTab institutionId={inst.id} />}
+      {tab === "reconciliation" && <ReconciliationTab institutionId={inst.id} />}
+      {tab === "account" && <AccountTab />}
       {tab === "rules" && <Rules />}
     </div>
   );

@@ -2,7 +2,9 @@
 
 **Status:** Accepted 2026-12-04. Built: package `syntegra.billing`, the payment gateway port in
 `syntegra.platform.payments`, migration 0021 (schema `fin`), and the Fees screens for the bursary
-and for families.
+and for families. Extended by [ADR-055](ADR-055-payment-channels-and-school-accounts.md): each
+school's own payment account and webhook, transfer and deposit channels with four-eyes
+authorisation, automatic matching of virtual-account transfers, and reconciliation.
 
 **Open:**
 * each school's fee amounts and the State's levies;

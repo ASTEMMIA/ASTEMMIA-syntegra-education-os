@@ -88,18 +88,57 @@ await as("bursar@central.example", async (p) => {
   await shot(p, "bursar-receipt");
 });
 
-// 4. Uchenna's parent pays the balance online and sees the receipts.
+// 3b. The bursar sets where the school's money goes (ADR-055): its own accounts and channels.
+await as("bursar@central.example", async (p) => {
+  await p.getByRole("link", { name: "Fees", exact: true }).click();
+  await p.getByRole("tab", { name: "Payment account" }).click();
+  for (const c of ["Card or bank app", "Bank transfer", "Cash or teller deposit"]) await p.getByLabel(c).check();
+  await p.getByLabel("Paystack secret key").fill("sk_test_" + "e2e".repeat(10));
+  await p.getByLabel("Bank", { exact: true }).fill("First Bank");
+  await p.getByLabel("Account name").fill("Central School Aba");
+  await p.getByLabel("Account number (NUBAN)").fill("0123456789");
+  await p.getByRole("button", { name: "Save" }).click();
+  await p.getByText(/Stored \(ends /).waitFor();
+  assert.equal(await p.getByText("sk_test_").count(), 0, "the secret is never shown again");
+  await shot(p, "bursar-payment-account");
+});
+
+// 4. Uchenna's parent tells the school about a teller deposit; it is pending, not paid.
 await as("parent.ibe@example.com", async (p) => {
   await p.getByRole("link", { name: "Fees", exact: true }).click();
   await p.getByRole("heading", { name: /Ibe/ }).waitFor();
   await p.getByText("₦15,000.00").first().waitFor(); // ₦25,000 tuition less ₦10,000 paid
   await shot(p, "parent-fees");
-  await p.getByRole("button", { name: "Pay ₦15,000.00" }).click();
+  await p.getByRole("button", { name: "I have paid by cash or teller deposit" }).click();
+  await p.getByLabel("Amount paid (₦)").fill("5,000");
+  await p.getByLabel("Teller number").fill("TLR-445566");
+  await p.getByRole("button", { name: "Send to the school" }).click();
+  await p.getByText(/waiting for the school to confirm/).waitFor();
+  await p.getByText("₦15,000.00").first().waitFor(); // still owed until authorised
+  await shot(p, "parent-deposit-pending");
+});
+
+// 5. The bursar checks it against the statement and authorises it: a receipt at once.
+await as("bursar@central.example", async (p) => {
+  await p.getByRole("link", { name: "Fees", exact: true }).click();
+  await p.getByRole("tab", { name: "Deposits to authorise" }).click();
+  await p.getByRole("button", { name: "Authorise TLR-445566" }).click();
+  await p.getByText("Nothing here").waitFor();
+  await p.getByRole("tab", { name: "Reconciliation" }).click();
+  await p.getByRole("cell", { name: "Cash" }).waitFor();
+  await shot(p, "bursar-reconciliation");
+});
+
+// 6. The parent pays the rest by card and sees the receipts.
+await as("parent.ibe@example.com", async (p) => {
+  await p.getByRole("link", { name: "Fees", exact: true }).click();
+  await p.getByRole("heading", { name: /Ibe/ }).waitFor();
+  await p.getByRole("button", { name: "Pay ₦10,000.00" }).click();
   await p.getByRole("heading", { name: "Development payment page" }).waitFor();
   await p.getByRole("button", { name: "Complete test payment" }).click();
   await p.getByText(/Thank you/).waitFor();
   await p.locator(".status", { hasText: /^paid$/i }).waitFor();
-  assert.equal(await p.getByText(/^RCT-/).count(), 2, "two receipts");
+  assert.equal(await p.getByText(/^RCT-/).count(), 3, "three receipts: transfer, deposit, card");
   await shot(p, "parent-paid");
 });
 
