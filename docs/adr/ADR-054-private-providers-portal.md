@@ -157,6 +157,20 @@ seed and as `syntegra demo-providers`; refused in production.
   * the multipart body of an upload was parsed whatever its size; uploads now declare a length
     of at most one 10 MB file, or are refused with 413 before the body is read;
   * a provider's view of an application no longer shows which staff account took each step.
+* **Fixed after an independent review** (tested in `test_second_review_fixes_hold` and the
+  sign-in and sign-up tests):
+  * every refusal of a provider sign-in code reads the same, so "too many wrong codes" no longer
+    tells an existing account from a missing one; and the per-minute limit for an address is kept
+    per caller, never one bucket per address that anyone could fill to lock its owner out;
+  * a pending sign-up's details can no longer be rewritten by a later form while its code is
+    live, and the confirmation email repeats nothing the sender typed (no phishing text);
+  * a workspace session never outlives the portal session it was opened from;
+  * at most 20 open applications per provider;
+  * idempotent answers and their replays carry `Cache-Control: no-store`;
+  * a file found infected by a later scan is recorded like one refused at upload.
+* **Residual:** an attacker who knows a provider's address can use up its five codes an hour or
+  its current code's five tries (both needed against guessing); the WAF limits and the
+  authenticator app remain the protection. Limits are per API worker process.
 * **HawkScan was not run:** no HawkScan API key is available in this environment. It should be run
   against a deployment before production.
 

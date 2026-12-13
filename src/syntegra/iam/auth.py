@@ -597,7 +597,7 @@ async def check_provider_code(
     if row is None:
         return CodeRejected("that code is not right")
     if row.attempts >= EMAIL_CODE_ATTEMPTS:
-        return CodeRejected("too many wrong codes")
+        return CodeRejected("that code is not right")  # the same as any other refusal
     if not hmac.compare_digest(row.code_hash, _code_hash(row.id, code)):
         row.attempts += 1
         await session.flush()
@@ -613,6 +613,7 @@ async def open_linked_session(
     *,
     user_id: uuid.UUID,
     amr: list[str],
+    parent_session_id: uuid.UUID | None = None,
     ip: str | None = None,
     user_agent: str | None = None,
 ) -> TokenPair:
@@ -626,7 +627,7 @@ async def open_linked_session(
     user = await session.get(AppUser, user_id)
     if user is None or user.status != "active":
         raise Unauthenticated(SIGN_IN_FAILED, next_action="Contact the school's administrator.")
-    return await _open_session(
+    pair = await _open_session(
         session,
         policy,
         user,
@@ -635,3 +636,11 @@ async def open_linked_session(
         ip=ip,
         user_agent=user_agent,
     )
+    parent = await session.get(AuthSession, parent_session_id) if parent_session_id else None
+    if parent is not None:
+        # Never longer than the session it was opened from.
+        linked = await session.get(AuthSession, pair.session_id)
+        assert linked is not None
+        linked.absolute_expires_at = min(linked.absolute_expires_at, parent.absolute_expires_at)
+        await session.flush()
+    return pair

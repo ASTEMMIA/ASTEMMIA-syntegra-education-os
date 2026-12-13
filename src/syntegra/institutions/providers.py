@@ -64,6 +64,7 @@ DOC_TYPES: dict[str, tuple[bytes, ...]] = {
 }
 MAX_DOC_BYTES = 10 * 1024 * 1024
 MAX_DOCS = 20
+MAX_OPEN = 20  # open applications per provider
 OPEN_STATES = ("submitted", "under_review", "site_inspection")
 _NAME_OK = re.compile(r"[^\w .()\-]+")
 
@@ -213,8 +214,9 @@ async def sign_up(session: AsyncSession, form: dict[str, str], *, public_base_ur
             existing.verification_sends = 0  # the last code has lapsed: a fresh start
         if recently or existing.verification_sends >= MAX_SENDS:
             return
-        for k, v in data.items():  # the latest details win until the address is confirmed
-            setattr(existing, k, v)
+        if existing.email_token_expires_at is not None and existing.email_token_expires_at <= now:
+            for k, v in data.items():  # the first details stand until their code lapses
+                setattr(existing, k, v)
     token = secrets.token_urlsafe(24)
     existing.email_token_hash, existing.email_token_expires_at = _hash(token), now + TOKEN_TTL
     existing.verification_sends += 1
@@ -227,9 +229,11 @@ async def sign_up(session: AsyncSession, form: dict[str, str], *, public_base_ur
         to=email,
         subject="Confirm your email for the private education providers portal",
         body=(
-            f"Dear {existing.contact_name},\n\n"
-            f"To open the providers portal account for {existing.name}, confirm your email "
-            f"within 48 hours:\n{_link(public_base_url, token)}\n\n"
+            # Nothing the form's sender typed appears here: anyone can send the form.
+            "Hello,\n\n"
+            "To open a private education providers portal account (reference "
+            f"{existing.reference}) with this address, confirm it within 48 hours:\n"
+            f"{_link(public_base_url, token)}\n\n"
             f"If the link does not open, enter this code on the confirmation page:\n{token}\n\n"
             "If you did not ask for this, ignore this email.\n"
         ),
@@ -363,7 +367,23 @@ async def application_view(
 async def add_school(
     session: AsyncSession, provider: PrivateProvider, form: dict[str, str], *, public_base_url: str
 ) -> str:
-    """Apply for a further school: the ADR-014 application, owned by the provider."""
+    """Apply for a further school: the ADR-014 application, owned by the provider. At most
+    MAX_OPEN applications at a time, so one account cannot flood the regulator's queue."""
+    open_now = len(
+        (
+            await session.execute(
+                select(RegistrationApplication.id).where(
+                    RegistrationApplication.provider_id == provider.id,
+                    RegistrationApplication.status.in_(OPEN_STATES),
+                )
+            )
+        ).all()
+    )
+    if open_now >= MAX_OPEN:
+        raise Conflict(
+            f"you have {MAX_OPEN} applications open",
+            next_action="Wait for some to be decided, or contact the regulator's office.",
+        )
     return await registration.submit_application(
         session, form, public_base_url=public_base_url, provider=provider
     )
@@ -628,6 +648,20 @@ async def scan_pending_documents(
                 return done
             with use_context(RequestContext(d.tenant_id, d.scope_node_id, None, system=True)):
                 d.scan_status = "clean" if result.clean else "infected"
+                if not result.clean:  # never served; the refusal is recorded as at upload
+                    app = (
+                        await session.execute(
+                            select(RegistrationApplication)
+                            .where(RegistrationApplication.id == d.application_id)
+                            .execution_options(**{PLATFORM_BYPASS: True})
+                        )
+                    ).scalar_one()
+                    _doc_event(
+                        session,
+                        app,
+                        events.DOCUMENT_REFUSED,
+                        {"document_id": str(d.id), "kind": d.kind, "sha256": d.sha256},
+                    )
                 await session.flush()
             done += 1
     return done

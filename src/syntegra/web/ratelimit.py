@@ -51,12 +51,15 @@ def email_key(email: str) -> str:
 
 
 def limit(request: Request, bucket: str, *, per_minute: int, email: str | None = None) -> None:
-    """Refuse once the caller has used up the bucket for the last minute (and, with an email,
-    once that address has, from wherever the requests come)."""
+    """Refuse once the caller has used up the bucket for the last minute. With an email, the
+    caller's own allowance for that address is counted too: never a bucket per address alone,
+    which anyone could fill to lock its owner out."""
     limiter: RateLimiter = request.app.state.rate_limiter
-    limiter.hit(bucket, client_key(request), limit=per_minute, window=60)
+    who = client_key(request)
+    limiter.hit(bucket, who, limit=per_minute, window=60)
     if email:
-        limiter.hit(bucket + ":email", email_key(email), limit=per_minute, window=60)
+        key = f"{who}|{email_key(email)}"
+        limiter.hit(bucket + ":email", key, limit=max(per_minute // 2, 3), window=60)
 
 
 # Uploads to the providers portal: the multipart body is parsed before an endpoint can check the

@@ -393,6 +393,7 @@ async def workspace(
         policy,
         user_id=user_id,
         amr=list(p.uow.principal.claims.amr),
+        parent_session_id=p.uow.principal.session_id,
         ip=ip,
         user_agent=ua,
     )

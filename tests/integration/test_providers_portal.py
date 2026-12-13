@@ -606,7 +606,8 @@ async def test_resending_and_details_before_confirmation(client, sm, world):
     assert again.status_code == 200  # a repeat click, by the holder of the code
     async with sm() as s:
         row = (await s.execute(raw(select(PrivateProvider)))).scalar_one()
-        assert row.name == "TEST Renamed Ltd" and row.status == "active"
+        # The first details stand while their code is live: a later form cannot rewrite them.
+        assert row.name == "TEST Bright Future Schools Ltd" and row.status == "active"
         row_sends = row.verification_sends
     assert row_sends == 2
     # At most five emails for a pending sign-up.
@@ -901,8 +902,9 @@ async def test_provider_sign_in_codes_have_limits(client, sm, world, app):
         json={"tenant_code": "NG-AB", "email": SIGN_UP["email"], "code": "123456"},
     )
     assert never.status_code == 401  # no code was asked for
-    await _sign_in_code(client, sm, SIGN_UP["email"])
-    app.state.rate_limiter = type(app.state.rate_limiter)()  # a fresh minute
+    good = await _sign_in_code(client, sm, SIGN_UP["email"])
+    fresh = type(app.state.rate_limiter)
+    app.state.rate_limiter = fresh()  # a fresh minute
     replies = [
         (
             await client.post(
@@ -910,10 +912,18 @@ async def test_provider_sign_in_codes_have_limits(client, sm, world, app):
                 json={"tenant_code": "NG-AB", "email": SIGN_UP["email"], "code": "000000"},
             )
         ).json()["detail"]
-        for _ in range(6)
+        for _ in range(5)
     ]
-    assert replies[-1] == "too many wrong codes"
+    app.state.rate_limiter = fresh()
+    late = await client.post(
+        "/v1/auth/provider/email-code/verify",
+        json={"tenant_code": "NG-AB", "email": SIGN_UP["email"], "code": good},
+    )
+    # After five wrong tries even the right code is refused, with the same words as any other
+    # refusal, so the answers never tell an existing account from a missing one.
+    assert late.status_code == 401 and set(replies) == {late.json()["detail"]}
     for _ in range(6):  # at most five codes an hour reach the mailbox
+        app.state.rate_limiter = fresh()
         await client.post(
             "/v1/auth/provider/email-code",
             json={"tenant_code": "NG-AB", "email": SIGN_UP["email"]},
@@ -977,9 +987,12 @@ async def test_review_fixes_hold(client, sm, world, app):
                 await s.flush()
 
     email = "locked@example.ng"
+    fresh = type(app.state.rate_limiter)
     for _ in range(providers.MAX_SENDS):
+        app.state.rate_limiter = fresh()  # the database limits, not the per-minute one
         await client.post("/v1/public/NG-AB/providers", json=SIGN_UP | {"email": email})
         await age(email)
+    app.state.rate_limiter = fresh()
     # Five used up and the last code has lapsed: the owner can still get a new one.
     code = await sign_up(client, sm, SIGN_UP | {"email": email})
     assert len(await _emails(sm, email, providers.PURPOSE)) == providers.MAX_SENDS + 1
@@ -996,6 +1009,7 @@ async def test_review_fixes_hold(client, sm, world, app):
                 s, user_id=u.id, role_code="STA", scope_node_id=tenant.root_scope_node_id
             )
     for _ in range(6):
+        app.state.rate_limiter = fresh()
         await client.post(
             "/v1/public/NG-AB/providers", json=SIGN_UP | {"email": "busy@abia.example"}
         )
@@ -1046,3 +1060,69 @@ async def test_review_fixes_hold(client, sm, world, app):
         {"type": "http", "method": "GET", "path": "/healthz", "headers": []}, None, send
     )
     assert passed == ["/healthz"]
+
+
+async def test_second_review_fixes_hold(client, sm, world, app, monkeypatch):
+    """Found by the independent review: open applications are capped; a workspace session never
+    outlives the portal session; a file found infected later is recorded; idempotent answers
+    are never cached."""
+    from syntegra.iam.models import AuthSession
+    from syntegra.platform.models import OutboxEvent
+
+    tenant, bodies = await _abia(sm, world)
+    await open_account(client, sm)
+    h = await portal_headers(client, sm)
+    monkeypatch.setattr(providers, "MAX_OPEN", 1)
+    first = await client.post("/v1/provider/applications", json=SCHOOL, headers=h | _key())
+    assert first.headers["cache-control"] == "no-store"
+    ref = first.json()["reference"]
+    capped = await client.post(
+        "/v1/provider/applications", json=SCHOOL | {"name": "TEST Second"}, headers=h | _key()
+    )
+    assert capped.status_code == 409 and "applications open" in capped.json()["detail"]
+
+    app.state.scanner.down = True
+    doc = (
+        await client.post(
+            f"/v1/provider/applications/{ref}/documents",
+            data={"kind": "safety"},
+            files={"file": ("s.pdf", PDF + EICAR, "application/pdf")},
+            headers=h | _key(),
+        )
+    ).json()["document_id"]
+    app.state.scanner.down = False
+    assert (
+        await providers.scan_pending_documents(sm, app.state.document_store, app.state.scanner) == 1
+    )
+    async with sm() as s:
+        refused = (
+            (
+                await s.execute(
+                    select(OutboxEvent).where(
+                        OutboxEvent.event_type == "INS.APPLICATION_DOCUMENT_REFUSED"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert len(refused) == 1 and doc in str(refused[0].payload)
+
+    rh = await regulator(client, sm, tenant, bodies["ASUBEB"])
+    for step in ("under_review", "site_inspection", "approved"):
+        await client.post(
+            f"/v1/private-school-applications/{ref}/transition", json={"to": step}, headers=rh
+        )
+    school = (await client.get("/v1/provider/schools", headers=h)).json()["items"][0]
+    w = (
+        await client.post(f"/v1/provider/schools/{school['institution_id']}/workspace", headers=h)
+    ).json()
+    async with sm() as s:
+        linked = await s.get(AuthSession, uuid.UUID(w["session_id"]))
+        portal_sessions = (
+            (await s.execute(select(AuthSession).where(AuthSession.method == "email_code_mfa")))
+            .scalars()
+            .all()
+        )
+        assert linked.method == "linked"
+        assert linked.absolute_expires_at <= max(p.absolute_expires_at for p in portal_sessions)

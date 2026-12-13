@@ -138,7 +138,7 @@ async def replay(uow: Uow, request: Request, body: Any) -> tuple[str, bytes, JSO
         JSONResponse(
             orjson.loads(existing.response_body),
             status_code=existing.status_code,
-            headers={"Idempotent-Replayed": "true"},
+            headers={"Idempotent-Replayed": "true", "Cache-Control": "no-store"},
         ),
     )
 
@@ -155,7 +155,9 @@ def remember(uow: Uow, key: str, digest: bytes, status: int, body: Any) -> JSONR
             response_body=raw,
         )
     )
-    return JSONResponse(orjson.loads(raw), status_code=status)
+    return JSONResponse(
+        orjson.loads(raw), status_code=status, headers={"Cache-Control": "no-store"}
+    )
 
 
 # --------------------------------------------------------------------------- pagination
