@@ -23,5 +23,6 @@ deploy/terraform/**/*.tfvars
 # The free-tier test server (deploy/aws-free-tier): its source bundle and real variables.
 deploy/aws-free-tier/.build/
 deploy/aws-free-tier/*.tfvars
+deploy/aws-free-tier/*.tfvars.bak
 !deploy/aws-free-tier/example.tfvars
 deploy/aws-free-tier/backend.hcl

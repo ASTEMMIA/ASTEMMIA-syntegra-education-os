@@ -244,7 +244,7 @@ This deletes the server, its disk and data, the address, the bucket, the budget 
 
 | Symptom | Look at |
 |---|---|
-| The page never loads | Is your address in `allowed_cidrs`? Does `dig app.engageducation.com +short` give `site_address`? |
+| The page never loads | Is your address in `allowed_cidrs`? Your address changes on mobile data and most home broadband: run `./allow-my-ip.sh` (adds today's address and applies only the firewall rules; `--only` drops the old ones). Does `dig app.engageducation.com +short` give `site_address`? |
 | Certificate warning | DNS not yet pointing at `site_address`; Caddy retries: `sudo docker compose -p syntegra logs caddy` |
 | Setup stopped | `/var/log/syntegra-setup.log`; run `sudo /usr/local/sbin/syntegra-update` to try again |
 | `429 Too Many Requests` pulling images | Docker Hub's limit for anonymous pulls; wait an hour and run `syntegra-update` again |
