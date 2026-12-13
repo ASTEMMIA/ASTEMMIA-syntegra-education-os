@@ -149,6 +149,7 @@ async def form_config(jurisdiction: str, request: Request) -> dict[str, Any]:
     return {
         "captcha_provider": settings.captcha_provider,
         "captcha_site_key": settings.captcha_site_key,
+        "captcha_script_url": settings.captcha_script_url,
         "required_address_fields": sorted(rules.required),
         "postcode": {"label": rules.postcode_label, "example": rules.postcode_example},
     }

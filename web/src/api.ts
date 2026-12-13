@@ -206,7 +206,8 @@ export async function api<T = unknown>(path: string, o: Options = {}): Promise<T
 export async function download(path: string, query?: Query): Promise<{ blob: Blob; name: string; sha?: string }> {
   const r = await api<Response>(path, { query, raw: true });
   const cd = r.headers.get("Content-Disposition") ?? "";
-  const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "download";
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+  const name = (star ? decodeURIComponent(star) : /filename="([^"]+)"/.exec(cd)?.[1]) ?? "download";
   return { blob: await r.blob(), name, sha: r.headers.get("X-Content-SHA256") ?? undefined };
 }
 

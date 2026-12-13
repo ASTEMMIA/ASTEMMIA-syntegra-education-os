@@ -26,9 +26,22 @@ HEADERS = {
 }
 
 
-def build_router(root: Path) -> APIRouter:
+def csp_for(captcha_script_url: str | None) -> str:
+    """The policy, plus the CAPTCHA provider's origin for its script and frame (ADR-054)."""
+    if not captcha_script_url:
+        return CSP
+    origin = "/".join(captcha_script_url.split("/")[:3])
+    return (
+        CSP.replace("script-src 'self'", f"script-src 'self' {origin}")
+        .replace("frame-src blob:", f"frame-src blob: {origin}")
+        .replace("connect-src 'self'", f"connect-src 'self' {origin}")
+    )
+
+
+def build_router(root: Path, captcha_script_url: str | None = None) -> APIRouter:
     router = APIRouter(include_in_schema=False)
     root = root.resolve()
+    headers = HEADERS | {"Content-Security-Policy": csp_for(captcha_script_url)}
 
     @router.get("/app")
     async def app_root() -> RedirectResponse:
@@ -40,9 +53,9 @@ def build_router(root: Path) -> APIRouter:
         if path and target.is_file() and target.is_relative_to(root):
             immutable = target.parent.name == "assets"  # hashed names from the build
             cache = "public, max-age=31536000, immutable" if immutable else "no-cache"
-            return FileResponse(target, headers=HEADERS | {"Cache-Control": cache})
+            return FileResponse(target, headers=headers | {"Cache-Control": cache})
         if path.startswith("assets/"):
             raise HTTPException(status_code=404)
-        return FileResponse(root / "index.html", headers=HEADERS | {"Cache-Control": "no-cache"})
+        return FileResponse(root / "index.html", headers=headers | {"Cache-Control": "no-cache"})
 
     return router

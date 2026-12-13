@@ -61,6 +61,9 @@ export function SignIn() {
           </div>
         )}
         <ParentSignIn tenant={tenant} />
+        <a className="btn btn-quiet" href="/app/providers">
+          Private school providers: register or sign in
+        </a>
         <span className="divider">staff</span>
         <form
           className="stack"
@@ -217,7 +220,7 @@ export function SsoCallback() {
   );
 }
 
-function MfaStep({ challenge, done }: { challenge: MfaChallenge; done: (t: Tokens) => Promise<void> }) {
+export function MfaStep({ challenge, done }: { challenge: MfaChallenge; done: (t: Tokens) => Promise<void> }) {
   const [code, setCode] = useState("");
   const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [recovery, setRecovery] = useState<string[] | null>(null);

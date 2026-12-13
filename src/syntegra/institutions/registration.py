@@ -204,7 +204,7 @@ def _issue_code(session: AsyncSession, app: RegistrationApplication, public_base
     app.verification_sends += 1
     app.last_verification_sent_at = now
     link = (
-        f"{public_base_url.rstrip('/')}/private-schools/verify"
+        f"{public_base_url.rstrip('/')}/app/providers/applications/verify"
         f"?reference={app.reference}&code={token}"
     )
     queue_email(

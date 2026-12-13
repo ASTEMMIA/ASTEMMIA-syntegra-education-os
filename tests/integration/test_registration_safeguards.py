@@ -90,7 +90,7 @@ async def test_verification_email_is_queued_with_the_application_and_wiped_once_
     async with sm() as s:
         (mail,) = (await s.execute(select(OutboundEmail))).scalars().all()
     assert mail.to_address == "ada.okeke@example.ng" and ref in mail.subject
-    assert f"{BASE}/private-schools/verify?reference={ref}&code=" in mail.body
+    assert f"{BASE}/app/providers/applications/verify?reference={ref}&code=" in mail.body
     sender = DevEmailSender()
     assert await dispatch_once(sm, sender, from_address="no-reply@example") == 1
     assert sender.sent[0].to == "ada.okeke@example.ng" and "code=" in sender.sent[0].body

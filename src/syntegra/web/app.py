@@ -209,7 +209,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(billing.router)
     app.include_router(billing.webhooks)
     if (Path(settings.web_dir) / "index.html").is_file():
-        app.include_router(spa.build_router(Path(settings.web_dir)))
+        app.include_router(spa.build_router(Path(settings.web_dir), settings.captcha_script_url))
     app.include_router(private_schools.public)
     app.include_router(private_schools.router)
     app.include_router(private_schools.provider_register)

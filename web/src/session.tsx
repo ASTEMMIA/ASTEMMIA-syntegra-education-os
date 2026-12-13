@@ -28,8 +28,13 @@ function remembered(): string | null {
   }
 }
 
+/** The providers portal (ADR-054) keeps its own session: its account may open nothing else. */
+export function inPortal(path = window.location.pathname): boolean {
+  return /^\/app\/providers(\/|$)/.test(path);
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<Session["status"]>(hasSession() ? "loading" : "signedout");
+  const [status, setStatus] = useState<Session["status"]>(hasSession() && !inPortal() ? "loading" : "signedout");
   const [me, setMe] = useState<Me | null>(null);
   const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [instId, setInstId] = useState<string | null>(remembered());
@@ -65,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setStatus("signedout");
       setMe(null);
     });
-    if (hasSession()) void load();
+    if (hasSession() && !inPortal()) void load();
   }, [load]);
 
   useEffect(() => {

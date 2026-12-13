@@ -24,7 +24,8 @@ for (const [width, name] of [[1360, "desktop"], [390, "phone"]]) {
   await p.getByRole("link", { name: "Monitoring" }).click();
   await p.getByRole("heading", { name: "Government Monitoring Dashboard" }).waitFor();
   await p.getByText("Includes demonstration data.").waitFor();
-  await p.getByText(/60 of [0-9,]+ learners/).waitFor();
+  // 60 pilot and 45 private-school demonstration learners (ADR-054).
+  await p.getByText(/105 of [0-9,]+ learners/).waitFor();
   await p.getByRole("cell", { name: /TEST Pilot Girls Secondary School/ }).waitFor();
   // Infrastructure (ADR-040): the seed's broadband and solar at one school, no surveys yet.
   const infra = p.getByRole("region", { name: "Infrastructure" });

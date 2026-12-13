@@ -50,6 +50,8 @@ import { AwardListPage, CertificatePage, CertificatesPage, MyCertificatesPage, R
 import { MyLearningPage, TransferRecordPage, family } from "./pages/Portal";
 import { AssignmentPage, CoursePage, CoursesPage, GradebookPage, LecturePage } from "./pages/Learning";
 import { RubricsPage } from "./pages/Rubrics";
+import { ProvidersApp } from "./pages/Providers";
+import { ProviderEntryPage, ProvidersRegisterPage, RegistrationPage, RegistrationsPage } from "./pages/Registrations";
 import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
 const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight", "/ocr", "/billing", "/archives"];
@@ -154,6 +156,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             {!parentOnly && s.can("nacoe:manage") && me.tenant_code === "NG-ARMY" &&
               (s.institution?.level_codes.includes("nce") || s.can("naec_course:view")) && <NavLink to="/army/nacoe">NACOE</NavLink>}
             {s.can("monitoring:view") && <NavLink to="/monitoring">Monitoring</NavLink>}
+            {!parentOnly && s.cell("institution:edit") === "Y" && <NavLink to="/registrations">Private schools</NavLink>}
             {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure">Infrastructure</NavLink>}
             {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">Inspections</NavLink>}
             {s.can("message:moderate") && <NavLink to="/moderation">Reports</NavLink>}
@@ -249,6 +252,12 @@ export function App() {
   if (loc.pathname.startsWith("/sso/callback")) return <SsoCallback />;
   if (loc.pathname === "/cbt") return <CbtKiosk />;
   if (loc.pathname === "/verify") return <VerifyPage />;
+  if (loc.pathname === "/providers" || loc.pathname.startsWith("/providers/"))
+    return (
+      <Routes>
+        <Route path="/providers/*" element={<ProvidersApp />} />
+      </Routes>
+    );
   if (s.status === "loading") return <Loading what="Signing you in" />;
   if (s.status === "signedout") return <SignIn />;
   const home = s.me ? family(s.me.grants) : null;
@@ -263,6 +272,10 @@ export function App() {
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/broadcasts" element={<BroadcastsPage />} />
         <Route path="/monitoring" element={<MonitoringPage />} />
+        <Route path="/registrations" element={<RegistrationsPage />} />
+        <Route path="/registrations/providers" element={<ProvidersRegisterPage />} />
+        <Route path="/registrations/providers/:id" element={<ProviderEntryPage />} />
+        <Route path="/registrations/:ref" element={<RegistrationPage />} />
         <Route path="/army" element={<ArmyPage />} />
         <Route path="/army/performance" element={<ArmyPerformancePage />} />
         <Route path="/army/schools/:id" element={<ArmySchoolPage />} />

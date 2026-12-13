@@ -4,7 +4,7 @@
  * Infrastructure and inspection figures (ADR-040) say "not recorded" where nothing has been
  * recorded, never an invented figure.
  */
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
 import { useLoad } from "../session";
@@ -37,6 +37,7 @@ interface SchoolStat {
   compliance_score: number | null;
   compliance_status: Status | null;
   topic_coverage: number | null;
+  ownership?: "public" | "private";
 }
 
 interface AreaStat {
@@ -49,6 +50,9 @@ interface AreaStat {
 export interface Overview {
   as_of: string;
   scope_name: string;
+  ownership?: "all" | "government" | "private";
+  institutions_by_ownership?: Record<string, number>;
+  learners_by_ownership?: Record<string, number>;
   institutions: number;
   institutions_by_type: Record<string, number>;
   learners: number;
@@ -236,8 +240,23 @@ function Places({ schools }: { schools: SchoolStat[] }) {
   );
 }
 
+type Owners = "all" | "government" | "private";
+
+function readOwners(): Owners {
+  const v = new URLSearchParams(window.location.search).get("ownership");
+  return v === "government" || v === "private" ? v : "all";
+}
+
+/** "3 government · 2 private" for the headline tile (ADR-054). */
+export function ownershipNote(by: Record<string, number> | undefined): string | undefined {
+  if (!by) return undefined;
+  const parts = (["government", "private"] as const).filter((k) => by[k]).map((k) => `${by[k]!.toLocaleString()} ${k}`);
+  return parts.length ? parts.join(" · ") : undefined;
+}
+
 export function MonitoringPage() {
-  const o = useLoad(() => api<Overview>("/v1/monitoring/overview"), []);
+  const [owners, setOwners] = useState<Owners>(readOwners());
+  const o = useLoad(() => api<Overview>("/v1/monitoring/overview", { query: { ownership: owners } }), [owners]);
   useEffect(() => {
     const t = setInterval(() => document.visibilityState === "visible" && o.reload(), 60_000);
     return () => clearInterval(t);
@@ -250,6 +269,22 @@ export function MonitoringPage() {
   return (
     <div className="page">
       <PageHead eyebrow={d.scope_name} title="Government Monitoring Dashboard">
+        <label className="row small">
+          Schools
+          <select
+            aria-label="Ownership"
+            value={owners}
+            onChange={(e) => {
+              const v = e.target.value as Owners;
+              setOwners(v);
+              window.history.replaceState(null, "", v === "all" ? window.location.pathname : `?ownership=${v}`);
+            }}
+          >
+            <option value="all">Government and private</option>
+            <option value="government">Government only</option>
+            <option value="private">Private only</option>
+          </select>
+        </label>
         <span className="small muted" role="status">
           As of {new Date(d.as_of + "Z").toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })} · updates every minute
         </span>
@@ -264,9 +299,14 @@ export function MonitoringPage() {
         <Tile
           label="Institutions onboarded"
           value={n(d.institutions)}
-          note={Object.entries(d.institutions_by_type)
-            .map(([k, v]) => kind(k, v))
-            .join(" · ")}
+          note={[
+            ownershipNote(d.institutions_by_ownership),
+            Object.entries(d.institutions_by_type)
+              .map(([k, v]) => kind(k, v))
+              .join(" · "),
+          ]
+            .filter(Boolean)
+            .join(" — ")}
         />
         <Tile label="Learners enrolled" value={n(d.learners)} note={`${n(d.girls)} girls · ${n(d.boys)} boys`} />
         <Tile label="Teachers in post" value={n(d.teachers)} note="Teaching staff posted to these institutions" />
@@ -355,6 +395,7 @@ export function MonitoringPage() {
                   <td>
                     {s.name}
                     {s.demo_learners > 0 && <span className="badge demo-badge">Demonstration data</span>}
+                    {s.ownership === "private" && <span className="badge">Private</span>}
                     <div className="small muted mono">{s.code}</div>
                   </td>
                   <td>{s.lga}</td>

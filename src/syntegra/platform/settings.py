@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     )
     captcha_secret: SecretStr | None = None
     captcha_site_key: str | None = None  # public; handed to the web form
+    # The provider's widget script (ADR-054), e.g. https://challenges.cloudflare.com/turnstile/v0/
+    # api.js or https://js.hcaptcha.com/1/api.js. Its origin, and only that, is added to the web
+    # app's Content-Security-Policy so the widget can load.
+    captcha_script_url: str | None = Field(
+        default=None, pattern=r"^https://[a-z0-9.-]+/[^\s\"';]*$"
+    )
     email_sender: Literal["dev", "ses"] = "dev"
     email_from: str = "no-reply@syntegra.education"
     # Amazon SES (ADR-017). The From address (or its domain) must be a verified SES identity in
