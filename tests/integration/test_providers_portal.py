@@ -822,9 +822,11 @@ async def test_edges_of_every_rule(client, sm, world, app, monkeypatch):
         f"/v1/private-school-applications/{ref}/transition", json={"to": "under_review"}, headers=rh
     )
     async with sm() as s, s.begin():
-        with use_context(RequestContext(tenant.id, bodies["ASUBEB"], None, system=True)):
-            with pytest.raises(ValidationFailed, match="10 to 1,000"):
-                await reg.request_information(s, ref, "short", public_base_url="https://x")
+        with (
+            use_context(RequestContext(tenant.id, bodies["ASUBEB"], None, system=True)),
+            pytest.raises(ValidationFailed, match="10 to 1,000"),
+        ):
+            await reg.request_information(s, ref, "short", public_base_url="https://x")
     await client.post(
         f"/v1/private-school-applications/{ref}/information-request",
         json={"message": "Please send the safety certificate."},
