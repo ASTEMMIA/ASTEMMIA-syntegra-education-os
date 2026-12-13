@@ -86,6 +86,7 @@ class InstitutionStat:
     compliance_score: int | None = None  # latest curriculum compliance snapshot (ADR-052)
     compliance_status: str | None = None
     topic_coverage: float | None = None
+    ownership: str = "public"  # government (public) or private (ADR-054)
 
 
 @dataclass
@@ -136,27 +137,44 @@ class Overview:
     send: inclusion.Summary | None = None
     # Curriculum compliance: the office's latest snapshot (ADR-052).
     compliance: compliance.NodeLine | None = None
+    # Government and private schools side by side (ADR-054): which were counted, and how many.
+    ownership: str = "all"
+    institutions_by_ownership: dict[str, int] = field(default_factory=dict)
+    learners_by_ownership: dict[str, int] = field(default_factory=dict)
 
 
 def _ratio(learners: int, teachers: int) -> float | None:
     return round(learners / teachers, 1) if teachers else None
 
 
-async def overview(session: AsyncSession) -> Overview:
+OWNERSHIP = {"government": "public", "private": "private"}
+
+
+async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
     """Everything beneath the caller's active scope (an office sees its institutions; a head
-    sees their own)."""
+    sees their own), government schools, private schools or both.
+
+    A private school keeps its operational data in its own tenant (ADR-014). Its register
+    entry, in the state's tenant, links to its working record there (ADR-054); the figures below
+    are counted across that link as numbers per school. No learner, teacher or message from a
+    private school's tenant is read out, only counted."""
     ctx = current_context()
     node = await governance.get_scope_node(session, ctx.scope_node_id)
-    insts = list(
-        (
-            await session.execute(
-                select(Institution)
-                .where(Institution.status == "active")
-                .order_by(Institution.location, Institution.name)
-            )
-        ).scalars()
+    stmt = (
+        select(Institution)
+        .where(Institution.status == "active")
+        .order_by(Institution.location, Institution.name)
     )
-    ids = [i.id for i in insts] or [uuid.UUID(int=0)]
+    if ownership in OWNERSHIP:
+        stmt = stmt.where(Institution.ownership == OWNERSHIP[ownership])
+    insts = list((await session.execute(stmt)).scalars())
+    # A private school's working record (its own tenant) → its register entry here.
+    back = {i.operational_institution_id: i.id for i in insts if i.operational_institution_id}
+
+    def key(inst_id: uuid.UUID) -> uuid.UUID:
+        return back.get(inst_id, inst_id)
+
+    ids = [i.id for i in insts] + list(back) or [uuid.UUID(int=0)]
     stats = {
         i.id: InstitutionStat(
             i.id,
@@ -167,6 +185,7 @@ async def overview(session: AsyncSession) -> Overview:
             [],
             float(i.latitude) if i.latitude is not None else None,
             float(i.longitude) if i.longitude is not None else None,
+            ownership=i.ownership,
         )
         for i in insts
     }
@@ -175,7 +194,8 @@ async def overview(session: AsyncSession) -> Overview:
         .where(InstitutionLevel.institution_id.in_(ids))
         .execution_options(**BYPASS)
     ):
-        stats[inst_id].levels.append(level)
+        if level not in stats[key(inst_id)].levels:
+            stats[key(inst_id)].levels.append(level)
 
     by_level: dict[str, int] = {}
     learner_rows = await session.execute(
@@ -198,7 +218,7 @@ async def overview(session: AsyncSession) -> Overview:
         .execution_options(**BYPASS)
     )
     for inst_id, year_code, sex, source, n in learner_rows:
-        s = stats[inst_id]
+        s = stats[key(inst_id)]
         s.learners += n
         s.girls += n if sex == "F" else 0
         s.boys += n if sex == "M" else 0
@@ -223,9 +243,11 @@ async def overview(session: AsyncSession) -> Overview:
         .execution_options(**BYPASS)
     )
     for post_inst, source, n in teacher_rows:
-        if post_inst in stats:
-            stats[post_inst].teachers += n
-            stats[post_inst].demo_teachers += n if mdm.is_demo(source) else 0
+        at = key(post_inst) if post_inst is not None else None
+        if at in stats:
+            assert at is not None
+            stats[at].teachers += n
+            stats[at].demo_teachers += n if mdm.is_demo(source) else 0
 
     for inst_id, n, places in await session.execute(
         select(ClassGroup.institution_id, func.count(ClassGroup.id), func.sum(ClassGroup.capacity))
@@ -233,21 +255,30 @@ async def overview(session: AsyncSession) -> Overview:
         .group_by(ClassGroup.institution_id)
         .execution_options(**BYPASS)
     ):
-        stats[inst_id].classes, stats[inst_id].places = n, int(places or 0)
+        stats[key(inst_id)].classes += n
+        stats[key(inst_id)].places += int(places or 0)
 
     from syntegra.assessment import api as assessment
     from syntegra.attendance import api as attendance
 
     local_today = attendance.local_now().date()
     rates = await attendance.rates(
-        session, list(stats), local_today - timedelta(days=ATTENDANCE_DAYS), local_today
+        session, ids, local_today - timedelta(days=ATTENDANCE_DAYS), local_today
     )
-    perf = await assessment.performance(session, list(stats))
+    perf = await assessment.performance(session, ids)
+    marks_by: dict[uuid.UUID, tuple[int, int]] = {}
+    for inst_id, (m, p) in rates.by_institution.items():
+        m0, p0 = marks_by.get(key(inst_id), (0, 0))
+        marks_by[key(inst_id)] = (m0 + m, p0 + p)
+    perf_by: dict[uuid.UUID, tuple[int, int, Decimal]] = {}
+    for inst_id, (n, ok, pts) in perf.by_institution.items():
+        n0, ok0, pts0 = perf_by.get(key(inst_id), (0, 0, Decimal(0)))
+        perf_by[key(inst_id)] = (n0 + n, ok0 + ok, pts0 + pts)
     for s in stats.values():
         s.pupil_teacher_ratio = _ratio(s.learners, s.teachers)
-        marks, present = rates.by_institution.get(s.id, (0, 0))
+        marks, present = marks_by.get(s.id, (0, 0))
         s.attendance_rate = round(present / marks, 3) if marks else None
-        n, ok, pts = perf.by_institution.get(s.id, (0, 0, Decimal(0)))
+        n, ok, pts = perf_by.get(s.id, (0, 0, Decimal(0)))
         s.results = n
         s.average_score = str(round2(pts / n)) if n else None
         s.pass_rate = round(ok / n, 3) if n else None
@@ -320,6 +351,12 @@ async def overview(session: AsyncSession) -> Overview:
         a.teachers += s.teachers
         by_type[s.institution_type] = by_type.get(s.institution_type, 0) + 1
     schools = list(stats.values())
+    by_owner: dict[str, int] = {}
+    learners_owner: dict[str, int] = {}
+    for s in schools:
+        label = "private" if s.ownership == "private" else "government"
+        by_owner[label] = by_owner.get(label, 0) + 1
+        learners_owner[label] = learners_owner.get(label, 0) + s.learners
     learners = sum(s.learners for s in schools)
     teachers = sum(s.teachers for s in schools)
     return Overview(
@@ -361,4 +398,7 @@ async def overview(session: AsyncSession) -> Overview:
         behaviour=await wellbeing.summary(session, [s.id for s in schools]),
         send=await inclusion.summary(session, [s.id for s in schools]),
         compliance=await compliance.summary(session, ctx.scope_node_id),
+        ownership=ownership if ownership in OWNERSHIP else "all",
+        institutions_by_ownership=by_owner,
+        learners_by_ownership=learners_owner,
     )

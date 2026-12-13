@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import dataclasses
 import json
 from datetime import date
 from typing import Any
@@ -173,7 +174,6 @@ async def seed_army(
     then its schools and institutions from the estate file, with their classes; with
     ``operations``, the Depot school's demonstration staff, learners and activity. Safe to run
     again."""
-    import dataclasses
     import uuid
 
     from syntegra.defence import api as defence
@@ -277,6 +277,32 @@ async def pilot(
                 f"{act.scores} test scores"
             )
     await engine.dispose()
+    return 0
+
+
+async def demo_providers(tenant_code: str, learners: int, days: int | None) -> int:
+    """Demonstration private providers and their schools (ADR-054). Never in production."""
+    from syntegra.pilot import providers_demo
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    sm = make_sessionmaker(engine)
+    async with sm() as session, session.begin():
+        state = await governance.tenant_by_code(session, tenant_code)
+        if state is None:
+            raise SystemExit(f"{tenant_code} not found: run seed-structure first")
+        out = await providers_demo.load_demo_providers(
+            session,
+            _crypto(settings),
+            state.id,
+            learners_per_school=learners,
+            activity_days=days,
+            public_base_url=settings.public_base_url,
+        )
+    await engine.dispose()
+    print(json.dumps(dataclasses.asdict(out), indent=2))
     return 0
 
 
@@ -707,6 +733,13 @@ def main() -> None:
     pa.add_argument("csv_path")
     pa.add_argument("--tenant-code", default="NG-AB")
     pa.add_argument("--days", type=int, default=10)
+    dp = sub.add_parser(
+        "demo-providers",
+        help="demonstration private providers and schools, labelled DEMO (ADR-054)",
+    )
+    dp.add_argument("--tenant-code", default="NG-AB")
+    dp.add_argument("--learners", type=int, default=30, help="per school")
+    dp.add_argument("--days", type=int, default=None, help="days of registers and tests")
     em = sub.add_parser("send-email", help="deliver queued email (dev: printed)")
     em.add_argument("--once", action="store_true")
     nt = sub.add_parser("notify", help="send broadcasts, notifications and texts; scan uploads")
@@ -801,6 +834,8 @@ def main() -> None:
             raise SystemExit(
                 f"{exc}\n" + "\n".join((getattr(exc, "next_action", "") or "").split(" | "))
             ) from None
+    elif args.cmd == "demo-providers":
+        raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
     elif args.cmd == "send-email":
         asyncio.run(send_email(args.once))
     elif args.cmd == "notify":

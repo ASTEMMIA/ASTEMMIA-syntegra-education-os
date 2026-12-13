@@ -613,6 +613,11 @@ async def test_seed_for_browser_run(sm, world, engine):
     async with sm() as s, s.begin():
         pilots = await pilot.load_institutions(s, a.tenant.id, PILOT)
         await pilot.load_demo(s, CRYPTO, a.tenant.id, pilots, learners_total=60)
+        # Demonstration private providers and schools (ADR-054), for the providers portal and
+        # the dashboard's government / private view.
+        from syntegra.pilot import providers_demo
+
+        await providers_demo.load_demo_providers(s, CRYPTO, a.tenant.id, learners_per_school=15)
     # The Nigerian Army as a service tenant, for the Army education walk-through (ADR-049).
     from syntegra.defence import api as defence
     from syntegra.defence import operations as ops

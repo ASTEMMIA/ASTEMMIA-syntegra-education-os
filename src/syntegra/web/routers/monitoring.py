@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
@@ -13,6 +15,8 @@ router = APIRouter(prefix="/v1/monitoring", tags=["monitoring"])
 
 
 @router.get("/overview", summary="Institutions, learners and teachers beneath the active scope")
-async def overview(uow: UowDep) -> JSONResponse:
+async def overview(
+    uow: UowDep, ownership: Literal["government", "private", "all"] = "all"
+) -> JSONResponse:
     await uow.require("monitoring:view")
-    return JSONResponse(dump(await mon.overview(uow.session)))
+    return JSONResponse(dump(await mon.overview(uow.session, ownership)))

@@ -15,7 +15,6 @@
 from __future__ import annotations
 
 import hashlib
-import hmac
 import re
 import secrets
 import unicodedata
@@ -230,11 +229,7 @@ async def verify(session: AsyncSession, code: str) -> dict[str, Any]:
             select(PrivateProvider).where(PrivateProvider.email_token_hash == digest)
         )
     ).scalar_one_or_none()
-    if (
-        p is None
-        or p.email_token_hash is None
-        or not hmac.compare_digest(p.email_token_hash, digest)
-    ):
+    if p is None:  # looked up by the code's hash: a wrong code finds nothing
         raise invalid
     if p.status != "pending":
         return {"verified": True, "next_action": "Sign in to the providers portal."}
@@ -242,6 +237,17 @@ async def verify(session: AsyncSession, code: str) -> dict[str, Any]:
         raise invalid
     if await iam.user_by_login(session, ctx.tenant_id, p.email) is not None:
         raise invalid  # the address was taken by another account meanwhile
+    await activate(session, p)
+    return {
+        "verified": True,
+        "next_action": "Sign in to the providers portal. You will set up an authenticator app.",
+    }
+
+
+async def activate(session: AsyncSession, p: PrivateProvider) -> None:
+    """Open the account of a provider whose address is confirmed: its administrator account
+    (portal only), and earlier applications from the same verified address joined to it."""
+    ctx = current_context()
     root = await governance.tenant_root_scope(session, ctx.tenant_id)
     user = await iam.create_user(
         session, tenant_id=ctx.tenant_id, login=p.email, display_name=p.contact_name
@@ -281,10 +287,6 @@ async def verify(session: AsyncSession, code: str) -> dict[str, Any]:
         ),
     )
     await session.flush()
-    return {
-        "verified": True,
-        "next_action": "Sign in to the providers portal. You will set up an authenticator app.",
-    }
 
 
 # --------------------------------------------------------------------------- signed-in provider

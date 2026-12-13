@@ -71,4 +71,10 @@ async def run_once(sessionmaker: async_sessionmaker[AsyncSession], deps: Deps) -
     out["sms"] = await dispatch_sms_once(sessionmaker, deps.sms) if deps.sms else 0
     out["scanned"] = await msg.scan_pending(sessionmaker, deps.store, deps.scanner)
     out["scanned_lms"] = await lms.scan_pending(sessionmaker, deps.store, deps.scanner)
+    # Registration documents held while the scanner was down (ADR-054).
+    from syntegra.institutions import providers
+
+    out["scanned_registration"] = await providers.scan_pending_documents(
+        sessionmaker, deps.store, deps.scanner
+    )
     return out
