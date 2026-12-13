@@ -839,3 +839,40 @@ async def test_registration_fee_edges(client, sm, world, app, monkeypatch):
     monkeypatch.setattr(app.state.settings, "payment_gateway", "paystack")
     r = await client.post(f"/v1/provider/applications/{ref2}/fee", headers=h | _key())
     assert r.status_code == 409 and "payment account" in r.json()["detail"]
+
+
+async def test_registration_fee_goes_to_the_regulators_own_account(
+    client, sm, world, app, monkeypatch
+):
+    from syntegra.platform.payments import Checkout, PaystackGateway
+
+    tenant, bodies = await _billed_state(sm, world)
+    asubeb = bodies["ASUBEB"]
+    async with sm() as s, s.begin():
+        with use_context(RequestContext(tenant.id, asubeb, None, system=True)):
+            await governance.set_config(
+                s,
+                scope_node_id=asubeb,
+                key="private.registration_fee",
+                value={"amount_minor": 100_000},
+            )
+    rh = await regulator(client, sm, tenant, asubeb)
+    r = await client.put(
+        "/v1/payment-account", json={"channels": ["card"], "secret_key": SECRET_B}, headers=rh
+    )
+    assert r.status_code == 200, r.text
+    await open_account(client, sm)
+    h = await portal_headers(client, sm)
+    ref = (await client.post("/v1/provider/applications", json=SCHOOL, headers=h | _key())).json()[
+        "reference"
+    ]
+    seen = {}
+
+    async def checkout(self, **kw):
+        seen["secret"] = self._secret
+        return Checkout("https://checkout.paystack.com/fee", kw["reference"])
+
+    monkeypatch.setattr(PaystackGateway, "checkout", checkout)
+    monkeypatch.setattr(app.state.settings, "payment_gateway", "paystack")
+    fee = await client.post(f"/v1/provider/applications/{ref}/fee", headers=h | _key())
+    assert fee.status_code == 201 and seen["secret"] == SECRET_B

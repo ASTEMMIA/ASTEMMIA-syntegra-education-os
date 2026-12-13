@@ -1126,3 +1126,27 @@ async def test_second_review_fixes_hold(client, sm, world, app, monkeypatch):
         )
         assert linked.method == "linked"
         assert linked.absolute_expires_at <= max(p.absolute_expires_at for p in portal_sessions)
+
+
+async def test_the_public_status_page_says_when_information_is_requested(client, sm, world):
+    tenant, bodies = await _abia(sm, world)
+    await open_account(client, sm)
+    h = await portal_headers(client, sm)
+    ref = (await client.post("/v1/provider/applications", json=SCHOOL, headers=h | _key())).json()[
+        "reference"
+    ]
+    rh = await regulator(client, sm, tenant, bodies["ASUBEB"])
+    await client.post(
+        f"/v1/private-school-applications/{ref}/transition", json={"to": "under_review"}, headers=rh
+    )
+    await client.post(
+        f"/v1/private-school-applications/{ref}/information-request",
+        json={"message": "Please send the safety certificate."},
+        headers=rh,
+    )
+    st = await client.get(
+        f"/v1/public/NG-AB/private-school-applications/{ref}",
+        params={"email": SIGN_UP["email"].lower()},
+    )
+    assert st.json()["information_requested"] is True
+    assert "providers portal" in st.json()["next_action"]
