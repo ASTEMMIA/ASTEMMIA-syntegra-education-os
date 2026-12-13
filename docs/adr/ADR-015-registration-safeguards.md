@@ -42,7 +42,7 @@ required a human-verification challenge and verification of the proprietor's ema
 ## Open
 * ~~**The Amazon SES sender adapter.**~~ Built in ADR-017.
 * **WAF rate limits** on `/v1/public/*` still belong in front of the application (infrastructure track).
-* **The web form itself:** CAPTCHA widget, verify page at `{public_base_url}/private-schools/verify`.
+* ~~**The web form itself:** CAPTCHA widget, verify page.~~ Built in [ADR-054](ADR-054-private-providers-portal.md): the verify page is `{public_base_url}/app/providers/applications/verify`.
 
 ## Schema
 Migration 0008:

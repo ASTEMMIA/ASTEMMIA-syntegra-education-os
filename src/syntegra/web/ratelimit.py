@@ -13,6 +13,8 @@ import time
 from collections import deque
 
 from fastapi import Request
+from fastapi.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from syntegra.core.errors import TooManyRequests
 
@@ -55,3 +57,38 @@ def limit(request: Request, bucket: str, *, per_minute: int, email: str | None =
     limiter.hit(bucket, client_key(request), limit=per_minute, window=60)
     if email:
         limiter.hit(bucket + ":email", email_key(email), limit=per_minute, window=60)
+
+
+# Uploads to the providers portal: the multipart body is parsed before an endpoint can check the
+# file, so the declared size is checked first and anything without one is refused (ADR-054).
+UPLOAD_PREFIX = "/v1/provider/applications/"
+MAX_UPLOAD_BODY = 10 * 1024 * 1024 + 64 * 1024  # one 10 MB file and the form around it
+
+
+class UploadSizeLimit:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] == "POST"
+            and scope["path"].startswith(UPLOAD_PREFIX)
+            and scope["path"].endswith("/documents")
+        ):
+            headers = dict(scope["headers"])
+            length = headers.get(b"content-length")
+            if length is None or not length.isdigit() or int(length) > MAX_UPLOAD_BODY:
+                response = JSONResponse(
+                    {
+                        "type": "https://errors.syntegra.education/payload-too-large",
+                        "title": "The file is too large",
+                        "status": 413,
+                        "detail": "send a file of at most 10 MB",
+                    },
+                    status_code=413,
+                    media_type="application/problem+json",
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)

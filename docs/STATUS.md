@@ -1,0 +1,30 @@
+# Development status
+
+Where the education platform stands on 13 December 2026. This mirrors CEDA §34.11 (v1.38). Every
+row marked built has its ADR, a database migration, tests on MySQL that cover its new code and,
+where it has screens, a browser walk-through.
+
+| Area | Status | What is in it |
+|------|--------|---------------|
+| Foundations | Built | Tenants and governance, sign-in with MFA, institutions, gazetteer addresses, ownership, education bodies (ADR-000 to ADR-022) |
+| Staff | Built | Staff 360, postings, appraisal, performance management and CPD (ADR-023 to ADR-026) |
+| Records | Built | Document and records management; OCR, ranked search, separator sheets, disclosure, billing, integrity sweeps, paper originals to the Abia State Archives (ADR-027, ADR-028, ADR-053) |
+| Phase 1 school operations | Built and merged | Learners and classes, messaging, the monitoring dashboard, attendance and examinations, fees, notifications, lesson registers, external examinations, curriculum delivery, the Daybook, transfers and the learner portal (ADR-029 to ADR-040) |
+| Phase 2 A to F | Built | Safeguarding, behaviour and wellbeing, SEND and inclusion, entrance examinations, Learner 360, Certificate 360, the LMS and lectures, curriculum compliance (ADR-041 to ADR-048, ADR-050, ADR-052) |
+| Army education | Built | The Nigerian Army tenant, its bodies and schools, the Command Schools curriculum, the Depot school, the Army dashboard, Army C (ADR-049, ADR-051) |
+| Private education providers | Built (branch `feat/private-providers-portal`) | Provider accounts owning several schools, sign-in with an authenticator app, documents scanned before release, the regulator's queue, requests for information and register of providers, school workspaces, and private schools beside government schools on the monitoring dashboard (ADR-054, migration 0043) |
+
+## Open for the deployment
+* The Army's crest image and records to confirm; Army C reference data (ADR-049, ADR-051).
+* The video service and recording storage; plagiarism checks; compliance thresholds (ADR-048, ADR-050, ADR-052).
+* Textract region, the records Terraform and scanning hardware (ADR-053).
+* WAF rate limits across instances on public endpoints; more than one administrator per provider;
+  counting private schools' admissions, safeguarding, behaviour, SEND and compliance across the
+  regulatory link; a HawkScan run against a deployment (ADR-054). HawkScan could not run in the
+  build environment: no API key was available there.
+
+## Quality gate
+CI (`.github/workflows/ci.yml`): ruff, mypy strict on the domain packages, import-linter, generated
+DDL current, tests on SQLite, `alembic upgrade` and `alembic check` and tests on MySQL 9.7 (Python
+3.14 and 3.15) with a coverage gate, the same tests on RHEL 10 UBI, the web app's types, unit tests,
+build and dependency audit, the browser walk-throughs, and the UBI image smoke test.

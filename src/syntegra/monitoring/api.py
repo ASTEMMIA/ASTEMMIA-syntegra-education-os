@@ -12,6 +12,7 @@ platform has no record for is shown as not recorded, never invented.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -150,6 +151,22 @@ def _ratio(learners: int, teachers: int) -> float | None:
 OWNERSHIP = {"government": "public", "private": "private"}
 
 
+def _fold[T: tuple[Any, ...]](
+    by: dict[uuid.UUID, T], key: Callable[[uuid.UUID], uuid.UUID]
+) -> dict[uuid.UUID, T]:
+    """Figures keyed by a private school's working record, added to its register entry's."""
+    out: dict[uuid.UUID, T] = {}
+    for inst_id, figures in by.items():
+        k = key(inst_id)
+        old = out.get(k)
+        out[k] = (
+            figures
+            if old is None
+            else type(figures)(a + b for a, b in zip(old, figures, strict=True))
+        )
+    return out
+
+
 async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
     """Everything beneath the caller's active scope (an office sees its institutions; a head
     sees their own), government schools, private schools or both.
@@ -266,14 +283,8 @@ async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
         session, ids, local_today - timedelta(days=ATTENDANCE_DAYS), local_today
     )
     perf = await assessment.performance(session, ids)
-    marks_by: dict[uuid.UUID, tuple[int, int]] = {}
-    for inst_id, (m, p) in rates.by_institution.items():
-        m0, p0 = marks_by.get(key(inst_id), (0, 0))
-        marks_by[key(inst_id)] = (m0 + m, p0 + p)
-    perf_by: dict[uuid.UUID, tuple[int, int, Decimal]] = {}
-    for inst_id, (n, ok, pts) in perf.by_institution.items():
-        n0, ok0, pts0 = perf_by.get(key(inst_id), (0, 0, Decimal(0)))
-        perf_by[key(inst_id)] = (n0 + n, ok0 + ok, pts0 + pts)
+    marks_by = _fold(rates.by_institution, key)
+    perf_by = _fold(perf.by_institution, key)
     for s in stats.values():
         s.pupil_teacher_ratio = _ratio(s.learners, s.teachers)
         marks, present = marks_by.get(s.id, (0, 0))

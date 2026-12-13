@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from syntegra.core.clock import utcnow
@@ -42,6 +42,7 @@ from syntegra.institutions.models import (
 )
 from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.email import is_suppressed, queue_email
+from syntegra.platform.models import OutboundEmail
 from syntegra.platform.outbox import publish
 from syntegra.platform.scanning import Scanner, ScannerUnavailable
 from syntegra.platform.sequence import next_value
@@ -126,8 +127,25 @@ def _link(base: str, token: str) -> str:
     return f"{base.rstrip('/')}/app/providers/verify?code={token}"
 
 
-def _notice(session: AsyncSession, tenant_id: uuid.UUID, to: str, subject: str, body: str) -> None:
-    queue_email(session, tenant_id=tenant_id, purpose=NOTICE, to=to, subject=subject, body=body)
+NOTICES_PER_HOUR = 3
+
+
+async def _notice(
+    session: AsyncSession, tenant_id: uuid.UUID, to: str, subject: str, body: str
+) -> None:
+    """A notice to an address that cannot sign up, at most a few an hour whatever the form is
+    sent from, so the form cannot be used to flood someone's mailbox."""
+    sent = (
+        await session.execute(
+            select(func.count(OutboundEmail.id)).where(
+                OutboundEmail.to_address == to,
+                OutboundEmail.purpose == NOTICE,
+                OutboundEmail.created_at >= utcnow() - timedelta(hours=1),
+            )
+        )
+    ).scalar_one()
+    if sent < NOTICES_PER_HOUR:
+        queue_email(session, tenant_id=tenant_id, purpose=NOTICE, to=to, subject=subject, body=body)
 
 
 async def sign_up(session: AsyncSession, form: dict[str, str], *, public_base_url: str) -> None:
@@ -149,7 +167,7 @@ async def sign_up(session: AsyncSession, form: dict[str, str], *, public_base_ur
     if existing is not None and existing.status != "pending":
         if not recently:
             existing.last_verification_sent_at = now
-            _notice(
+            await _notice(
                 session,
                 ctx.tenant_id,
                 email,
@@ -162,7 +180,7 @@ async def sign_up(session: AsyncSession, form: dict[str, str], *, public_base_ur
         return
     if existing is None and await iam.user_by_login(session, ctx.tenant_id, email) is not None:
         # Staff or a parent already use this address here; a provider account needs its own.
-        _notice(
+        await _notice(
             session,
             ctx.tenant_id,
             email,
@@ -191,6 +209,8 @@ async def sign_up(session: AsyncSession, form: dict[str, str], *, public_base_ur
             ),
         )
     else:
+        if existing.email_token_expires_at is not None and existing.email_token_expires_at <= now:
+            existing.verification_sends = 0  # the last code has lapsed: a fresh start
         if recently or existing.verification_sends >= MAX_SENDS:
             return
         for k, v in data.items():  # the latest details win until the address is confirmed
@@ -384,8 +404,9 @@ async def workspace_account(
 ) -> uuid.UUID:
     """The provider's account in one of its approved schools' own tenants, to sign in there.
 
-    Only for a school this provider owns. The school's own administrators decide about that
-    account afterwards: if they deactivate it, the provider cannot open the workspace."""
+    Only for a school this provider owns, and only the administrator account made for the
+    proprietor at approval: nothing is created here. The school's own administrators decide
+    about that account afterwards; if they switch it off, the provider cannot open it."""
     owned = (
         await session.execute(
             select(Institution)
@@ -408,33 +429,13 @@ async def workspace_account(
     await registration.ensure_operational(session, owned)
     school = await governance.get_tenant(session, owned.own_tenant_id)
     user = await iam.user_by_login(session, school.id, provider.email)
-    if user is None:
-        with use_context(
-            RequestContext(
-                school.id,
-                school.root_scope_node_id,
-                ctx.user_id,
-                system=True,
-                purpose="provider-workspace",
-            )
-        ):
-            made = await iam.create_user(
-                session,
-                tenant_id=school.id,
-                login=provider.email,
-                display_name=provider.contact_name,
-            )
-            await iam.grant_role(
-                session, user_id=made.id, role_code="IADM", scope_node_id=school.root_scope_node_id
-            )
-        return_id = made.id
-    elif user.status != "active":
+    if user is None or user.status != "active":
+        # Made at approval for the proprietor's (the provider's) email; the school's own
+        # administrators may switch it off, and then the provider cannot sign in there.
         raise Forbidden(
-            "your account in this school has been switched off by its administrators",
+            "you have no active account in this school",
             next_action="Ask the school's administrator.",
         )
-    else:
-        return_id = user.id
     publish(
         session,
         EventEnvelope(
@@ -449,7 +450,7 @@ async def workspace_account(
         ),
     )
     await session.flush()
-    return return_id
+    return user.id
 
 
 # --------------------------------------------------------------------------- documents

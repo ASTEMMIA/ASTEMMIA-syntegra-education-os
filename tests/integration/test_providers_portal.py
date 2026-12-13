@@ -742,3 +742,305 @@ def test_filenames_and_types():
     assert providers.sniff(PDF) == "application/pdf"
     assert providers.sniff(b"\xff\xd8\xff\xe0") == "image/jpeg"
     assert providers.sniff(b"<svg/>") is None
+
+
+async def test_edges_of_every_rule(client, sm, world, app, monkeypatch):
+    from syntegra.core.errors import Conflict, Forbidden, ValidationFailed
+    from syntegra.institutions import registration as reg
+
+    tenant, bodies = await _abia(sm, world)
+    sys_ctx = RequestContext(tenant.id, tenant.root_scope_node_id, None, system=True)
+    # The domain checks every field itself, whatever the web layer let through.
+    with pytest.raises(ValidationFailed) as e:
+        providers._clean({"kind": "club", "name": "x", "email": "bad", "phone": "1"})
+    assert "proprietor, an organisation" in e.value.detail and "provider's name" in e.value.detail
+    # An address taken by another account between sign-up and confirmation.
+    code = await sign_up(client, sm, SIGN_UP | {"email": "race@example.ng"})
+    async with sm() as s, s.begin():
+        with use_context(sys_ctx):
+            await iam.create_user(s, tenant_id=tenant.id, login="race@example.ng", display_name="R")
+    r = await client.post("/v1/public/NG-AB/providers/verify", json={"code": code})
+    assert r.status_code == 422
+
+    await open_account(client, sm)
+    h = await portal_headers(client, sm)
+    ref = (await client.post("/v1/provider/applications", json=SCHOOL, headers=h | _key())).json()[
+        "reference"
+    ]
+    empty = await client.post(
+        f"/v1/provider/applications/{ref}/documents",
+        data={"kind": "other"},
+        files={"file": ("e.pdf", b"", "application/pdf")},
+        headers=h | _key(),
+    )
+    assert empty.status_code == 422 and "empty" in empty.json()["detail"]
+    key = _key()
+    first = await client.post(
+        f"/v1/provider/applications/{ref}/documents",
+        data={"kind": "other"},
+        files={"file": ("a.png", PNG, "image/png")},
+        headers=h | key,
+    )
+    again = await client.post(
+        f"/v1/provider/applications/{ref}/documents",
+        data={"kind": "other"},
+        files={"file": ("a.png", PNG, "image/png")},
+        headers=h | key,
+    )
+    assert again.json() == first.json() and again.headers["idempotent-replayed"] == "true"
+    monkeypatch.setattr(providers, "MAX_DOCS", 1)
+    full = await client.post(
+        f"/v1/provider/applications/{ref}/documents",
+        data={"kind": "other"},
+        files={"file": ("b.png", PNG, "image/png")},
+        headers=h | _key(),
+    )
+    assert full.status_code == 409 and "at most 1" in full.json()["detail"]
+    async with sm() as s, s.begin():
+        a = (
+            await s.execute(
+                raw(select(RegistrationApplication).where(RegistrationApplication.reference == ref))
+            )
+        ).scalar_one()
+        with use_context(sys_ctx):
+            with pytest.raises(ValidationFailed, match="what the document is"):
+                await providers.add_document(
+                    s,
+                    app.state.document_store,
+                    app.state.scanner,
+                    a,
+                    kind="selfie",
+                    filename="x.png",
+                    data=PNG,
+                )
+            with pytest.raises(ValidationFailed, match="2 to 2,000"):
+                await reg.provide_information(s, a, " ")
+
+    # The regulator's request: its length, and replaying the provider's answer.
+    rh = await regulator(client, sm, tenant, bodies["ASUBEB"])
+    await client.post(
+        f"/v1/private-school-applications/{ref}/transition", json={"to": "under_review"}, headers=rh
+    )
+    async with sm() as s, s.begin():
+        with use_context(RequestContext(tenant.id, bodies["ASUBEB"], None, system=True)):
+            with pytest.raises(ValidationFailed, match="10 to 1,000"):
+                await reg.request_information(s, ref, "short", public_base_url="https://x")
+    await client.post(
+        f"/v1/private-school-applications/{ref}/information-request",
+        json={"message": "Please send the safety certificate."},
+        headers=rh,
+    )
+    key = _key()
+    one = await client.post(
+        f"/v1/provider/applications/{ref}/answer", json={"answer": "Sent."}, headers=h | key
+    )
+    two = await client.post(
+        f"/v1/provider/applications/{ref}/answer", json={"answer": "Sent."}, headers=h | key
+    )
+    assert one.status_code == 200 and two.headers["idempotent-replayed"] == "true"
+
+    # Workspaces: a closed school, and an account the school switched off.
+    for step in ("site_inspection", "approved"):
+        await client.post(
+            f"/v1/private-school-applications/{ref}/transition", json={"to": step}, headers=rh
+        )
+    school = (await client.get("/v1/provider/schools", headers=h)).json()["items"][0]
+    sid = uuid.UUID(school["institution_id"])
+    async with sm() as s, s.begin():
+        inst = (await s.execute(raw(select(Institution).where(Institution.id == sid)))).scalar_one()
+        with use_context(RequestContext(inst.tenant_id, inst.scope_node_id, None, system=True)):
+            inst.status = "closed"
+            await s.flush()
+    closed = await client.post(f"/v1/provider/schools/{sid}/workspace", headers=h)
+    assert closed.status_code == 403 and "closed" in closed.json()["detail"]
+    async with sm() as s, s.begin():
+        inst = (await s.execute(raw(select(Institution).where(Institution.id == sid)))).scalar_one()
+        with use_context(RequestContext(inst.tenant_id, inst.scope_node_id, None, system=True)):
+            inst.status = "active"
+            await s.flush()
+        from syntegra.iam.models import AppUser
+
+        user = (
+            await s.execute(
+                select(AppUser).where(
+                    AppUser.tenant_id == inst.own_tenant_id,
+                    AppUser.login == "ada.okeke@example.ng",
+                )
+            )
+        ).scalar_one()
+        root = (await s.execute(raw(select(Institution).where(Institution.id == sid)))).scalar_one()
+        with use_context(RequestContext(user.tenant_id, root.scope_node_id, None, system=True)):
+            user.status = "inactive"
+            await s.flush()
+    off = await client.post(f"/v1/provider/schools/{sid}/workspace", headers=h)
+    assert off.status_code == 403 and "no active account" in off.json()["detail"]
+    with pytest.raises(Forbidden):
+        async with sm() as s:
+            with use_context(sys_ctx):
+                await providers.of_user(s, uuid.uuid4())
+    # The account-less application's resend, for a reference that does not exist.
+    r = await client.post(
+        "/v1/public/NG-AB/private-school-applications/PSR-2026-999999/resend-verification",
+        json={"email": "a@b.ng", "captcha_token": "dev-ok"},
+    )
+    assert r.status_code == 404
+    _ = Conflict
+
+
+async def test_provider_sign_in_codes_have_limits(client, sm, world, app):
+    await _abia(sm, world)
+    await open_account(client, sm)
+    nowhere = await client.post(
+        "/v1/auth/provider/email-code", json={"tenant_code": "XX-NO", "email": "a@example.ng"}
+    )
+    assert nowhere.status_code == 202
+    never = await client.post(
+        "/v1/auth/provider/email-code/verify",
+        json={"tenant_code": "NG-AB", "email": SIGN_UP["email"], "code": "123456"},
+    )
+    assert never.status_code == 401  # no code was asked for
+    await _sign_in_code(client, sm, SIGN_UP["email"])
+    app.state.rate_limiter = type(app.state.rate_limiter)()  # a fresh minute
+    replies = [
+        (
+            await client.post(
+                "/v1/auth/provider/email-code/verify",
+                json={"tenant_code": "NG-AB", "email": SIGN_UP["email"], "code": "000000"},
+            )
+        ).json()["detail"]
+        for _ in range(6)
+    ]
+    assert replies[-1] == "too many wrong codes"
+    for _ in range(6):  # at most five codes an hour reach the mailbox
+        await client.post(
+            "/v1/auth/provider/email-code",
+            json={"tenant_code": "NG-AB", "email": SIGN_UP["email"]},
+        )
+    assert len(await _emails(sm, SIGN_UP["email"].lower(), "sign-in-code")) == 5
+
+
+def test_rate_limiter_window_and_memory_bound(monkeypatch):
+    from syntegra.core.errors import TooManyRequests
+    from syntegra.web import ratelimit
+
+    now = [0.0]
+    limiter = ratelimit.RateLimiter(clock=lambda: now[0])
+    for _ in range(3):
+        limiter.hit("b", "ip", limit=3, window=60)
+    with pytest.raises(TooManyRequests):
+        limiter.hit("b", "ip", limit=3, window=60)
+    now[0] = 61
+    limiter.hit("b", "ip", limit=3, window=60)  # the window moved on
+    monkeypatch.setattr(ratelimit, "MAX_KEYS", 2)
+    limiter.hit("b", "other", limit=3, window=60)
+    limiter.hit("b", "third", limit=3, window=60)  # the oldest key is forgotten
+    assert ("b", "ip") not in limiter._hits and len(limiter._hits) == 2
+
+
+def test_the_captcha_origin_is_the_only_addition_to_the_csp():
+    from syntegra.web.routers import spa
+
+    assert spa.csp_for(None) == spa.CSP
+    csp = spa.csp_for("https://challenges.cloudflare.com/turnstile/v0/api.js")
+    assert "script-src 'self' https://challenges.cloudflare.com;" in csp
+    assert "frame-src blob: https://challenges.cloudflare.com;" in csp
+    assert csp.count("challenges.cloudflare.com") == 3 and "'unsafe-inline'" not in csp
+
+
+def test_folding_a_private_schools_figures_into_its_register_entry():
+    from syntegra.monitoring.api import _fold
+
+    reg_id, op_id, gov = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    out = _fold({op_id: (3, 2), reg_id: (1, 1), gov: (5, 5)}, lambda i: reg_id if i == op_id else i)
+    assert out == {reg_id: (4, 3), gov: (5, 5)}
+
+
+async def test_review_fixes_hold(client, sm, world, app):
+    """Found in the security review: a pending sign-up could be locked for good by five
+    sign-ups from someone else; notices could flood a mailbox; uploads were parsed whatever size."""
+    tenant, _ = await _abia(sm, world)
+
+    async def age(email):
+        async with sm() as s, s.begin():
+            row = (
+                await s.execute(raw(select(PrivateProvider).where(PrivateProvider.email == email)))
+            ).scalar_one()
+            with use_context(RequestContext(row.tenant_id, row.scope_node_id, None, system=True)):
+                row.last_verification_sent_at = utcnow() - timedelta(minutes=5)
+                row.email_token_expires_at = (
+                    utcnow() - timedelta(minutes=1)
+                    if row.verification_sends >= providers.MAX_SENDS
+                    else row.email_token_expires_at
+                )
+                await s.flush()
+
+    email = "locked@example.ng"
+    for _ in range(providers.MAX_SENDS):
+        await client.post("/v1/public/NG-AB/providers", json=SIGN_UP | {"email": email})
+        await age(email)
+    # Five used up and the last code has lapsed: the owner can still get a new one.
+    code = await sign_up(client, sm, SIGN_UP | {"email": email})
+    assert len(await _emails(sm, email, providers.PURPOSE)) == providers.MAX_SENDS + 1
+    assert (
+        await client.post("/v1/public/NG-AB/providers/verify", json={"code": code})
+    ).status_code == 200
+
+    async with sm() as s, s.begin():
+        with use_context(RequestContext(tenant.id, tenant.root_scope_node_id, None, system=True)):
+            u = await iam.create_user(
+                s, tenant_id=tenant.id, login="busy@abia.example", display_name="B"
+            )
+            await iam.grant_role(
+                s, user_id=u.id, role_code="STA", scope_node_id=tenant.root_scope_node_id
+            )
+    for _ in range(6):
+        await client.post(
+            "/v1/public/NG-AB/providers", json=SIGN_UP | {"email": "busy@abia.example"}
+        )
+    assert (
+        len(await _emails(sm, "busy@abia.example", providers.NOTICE)) == providers.NOTICES_PER_HOUR
+    )
+
+    h = await portal_headers(client, sm, email)
+    ref = (await client.post("/v1/provider/applications", json=SCHOOL, headers=h | _key())).json()[
+        "reference"
+    ]
+    big = await client.post(
+        f"/v1/provider/applications/{ref}/documents",
+        data={"kind": "other"},
+        files={"file": ("big.pdf", PDF + b"0" * (11 * 1024 * 1024), "application/pdf")},
+        headers=h | _key(),
+    )
+    assert big.status_code == 413
+    # Without a declared length (chunked), the upload is refused before it is read.
+    from syntegra.web.ratelimit import UploadSizeLimit
+
+    sent = []
+
+    async def inner(scope, receive, send):  # never reached
+        raise AssertionError("the body was passed on")
+
+    async def send(message):
+        sent.append(message)
+
+    guard = UploadSizeLimit(inner)
+    await guard(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": f"/v1/provider/applications/{ref}/documents",
+            "headers": [(b"transfer-encoding", b"chunked")],
+        },
+        None,
+        send,
+    )
+    assert sent[0]["status"] == 413
+    passed = []
+
+    async def ok(scope, receive, send):
+        passed.append(scope["path"])
+
+    await UploadSizeLimit(ok)(
+        {"type": "http", "method": "GET", "path": "/healthz", "headers": []}, None, send
+    )
+    assert passed == ["/healthz"]

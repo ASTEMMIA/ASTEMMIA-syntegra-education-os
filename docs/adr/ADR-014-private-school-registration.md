@@ -1,6 +1,7 @@
 # ADR-014: Private school registration
 
 **Status:** Accepted 2026-11-22. The regulating body, ASUBEB, was confirmed by the programme owner on 2026-11-22.
+Extended by [ADR-054](ADR-054-private-providers-portal.md): provider accounts owning several schools, the web screens, documents and requests for information.
 
 ## Context
 The state government has directed that **every private school provider must register their school on the

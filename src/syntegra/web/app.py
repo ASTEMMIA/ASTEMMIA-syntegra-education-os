@@ -43,7 +43,7 @@ from syntegra.platform.sms import build_sms_sender
 from syntegra.records.separators import build_detector
 from syntegra.web import problems
 from syntegra.web.auth import build_keys, token_policy
-from syntegra.web.ratelimit import RateLimiter
+from syntegra.web.ratelimit import RateLimiter, UploadSizeLimit
 from syntegra.web.routers import (
     academic,
     addresses,
@@ -163,6 +163,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         authenticator_label=settings.authenticator_label,
     )
     problems.install(app)
+    app.add_middleware(UploadSizeLimit)  # providers portal uploads (ADR-054)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(auth.jwks_router)
