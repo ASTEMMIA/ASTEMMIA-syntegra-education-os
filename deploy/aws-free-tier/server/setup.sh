@@ -72,5 +72,27 @@ if [ ! -f "$STATE/demo-providers-loaded" ]; then
     --tenant-code NG-AB --learners 30 --days 10 || echo "demonstration providers not loaded (see above)"
   touch "$STATE/demo-providers-loaded"
 fi
+# Demonstration registers kept up to today in every tenant (NG-AB, NG-ARMY, private schools):
+# now, and every school morning at 06:40 Lagos time. Only missing days are added.
+"${compose[@]}" exec -T api python -m syntegra.cli demo-attendance --days 30 \
+  || echo "demonstration attendance not topped up (see above)"
+cat > /etc/systemd/system/syntegra-demo-attendance.service <<EOF
+[Unit]
+Description=Top up the demonstration registers (test server only)
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/docker compose -p syntegra -f $HERE/compose.yml --env-file $STATE/compose.env exec -T api python -m syntegra.cli demo-attendance --days 30
+EOF
+cat > /etc/systemd/system/syntegra-demo-attendance.timer <<'EOF'
+[Unit]
+Description=Daily demonstration registers
+[Timer]
+OnCalendar=Mon..Fri *-*-* 05:40:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+systemctl daemon-reload
+systemctl enable --now syntegra-demo-attendance.timer > /dev/null
 docker image prune -f > /dev/null
 echo "== ready: https://$SITE_HOSTNAME/app/"

@@ -17,6 +17,7 @@ from syntegra.mdm.models import Person
 from syntegra.monitoring import api as mon
 from syntegra.pilot import api as pilot
 from syntegra.pilot.names import PHONE_PREFIX, Names
+from syntegra.platform.session import PLATFORM_BYPASS
 from tests.audit_helpers import verify_all_days
 from tests.integration.test_staff import CRYPTO, _world, as_
 
@@ -179,3 +180,53 @@ async def test_demonstration_activity(sm, world, monkeypatch):
             o = await mon.overview(s)
     assert o.attendance_rate is not None and 0.8 < o.attendance_rate <= 1
     assert o.registers_today == out.classes and o.results == 0  # tests only, nothing approved
+
+
+async def test_attendance_top_up(sm, world, engine, monkeypatch):
+    """The daily top-up adds only what is missing, leaves taken registers alone, and is safe to
+    run again; the command refuses production."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from syntegra import cli
+    from syntegra.attendance import api as attendance
+    from syntegra.attendance.models import LearnerMark, Register
+
+    now = {"t": datetime(2026, 11, 18, 10, 0, tzinfo=attendance.LOCAL)}
+    monkeypatch.setattr(attendance, "local_now", lambda: now["t"])
+    a = await _world(sm, world)
+    async with sm() as s, s.begin():
+        pilots = await pilot.load_institutions(s, a.tenant.id, PILOT)
+        out = await pilot.load_demo(s, CRYPTO, a.tenant.id, pilots, learners_total=60, seed=3)
+        await pilot.load_activity(s, a.tenant.id, pilots, days=1)
+    raw = {PLATFORM_BYPASS: True}
+    async with sm() as s:
+        first = {
+            (m.learner_id, m.register_id): m.status
+            for m in (await s.execute(select(LearnerMark).execution_options(**raw))).scalars()
+        }
+    # Two school days later (a Friday), with the last three school days asked for.
+    now["t"] = datetime(2026, 11, 20, 10, 0, tzinfo=attendance.LOCAL)
+    async with sm() as s, s.begin():
+        top = await pilot.top_up_attendance(s, days=3)
+    assert top.registers == out.classes * 2 * 2 and top.tenants == 1  # Thursday and Friday
+    assert top.staff_days > 0 and top.schools >= 1
+    async with sm() as s:
+        days = (
+            await s.execute(select(Register.on_date).distinct().execution_options(**raw))
+        ).scalars()
+        assert sorted(days) == [date(2026, 11, 18), date(2026, 11, 19), date(2026, 11, 20)]
+        again = {
+            (m.learner_id, m.register_id): m.status
+            for m in (await s.execute(select(LearnerMark).execution_options(**raw))).scalars()
+        }
+    assert all(again[k] == v for k, v in first.items())  # Wednesday as it was taken
+    # Run again: nothing left to add.
+    monkeypatch.setattr(cli, "make_engine", lambda url: engine)
+    monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(database_url="x", env="dev"))
+    assert await cli.demo_attendance(3) == 0
+    async with sm() as s, s.begin():
+        assert (await pilot.top_up_attendance(s, days=3)).registers == 0
+    monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(database_url="x", env="prod"))
+    with pytest.raises(SystemExit, match="never loaded in production"):
+        await cli.demo_attendance(3)

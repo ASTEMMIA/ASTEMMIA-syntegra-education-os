@@ -32,6 +32,7 @@ from syntegra.governance import api as governance
 from syntegra.hr import api as hr
 from syntegra.institutions import api as institutions
 from syntegra.institutions.domain import TEMPLATE_COLUMNS
+from syntegra.institutions.models import Institution
 from syntegra.learners import api as learners
 from syntegra.learners.models import Learner
 from syntegra.mdm import api as mdm
@@ -420,16 +421,19 @@ async def load_activity(
     *,
     days: int = 10,
     seed: int = 2026,
+    missing_only: bool = False,
 ) -> ActivitySummary:
     """Registers for the last school days, staff sign-ins, and the term's first two tests, for
     the demonstration learners and teachers only. No examination results or report cards: the
-    term's examinations have not happened yet."""
+    term's examinations have not happened yet. With ``missing_only``, only registers and staff
+    days not yet recorded are added, and no tests: what a daily top-up needs."""
     import random
     from datetime import time as clock
     from decimal import Decimal
 
     from syntegra.assessment import api as assessment
     from syntegra.attendance import api as attendance
+    from syntegra.attendance.models import Register
 
     if not 1 <= days <= 60:
         raise ValidationFailed("give between 1 and 60 school days")
@@ -460,6 +464,21 @@ async def load_activity(
                         open_days.append(d)
                     if len(open_days) == days:
                         break
+                taken = (
+                    {
+                        (c.id, on, sess)
+                        for on, sess in (
+                            await session.execute(
+                                select(Register.on_date, Register.session).where(
+                                    Register.class_group_id == c.id,
+                                    Register.on_date.in_(open_days),
+                                )
+                            )
+                        ).all()
+                    }
+                    if missing_only
+                    else set()
+                )
                 for d in sorted(open_days):
                     members = await attendance.members_on(session, c.id, d)
                     if not members or not all(
@@ -467,6 +486,8 @@ async def load_activity(
                     ):
                         continue  # only made-up classes get made-up registers
                     for sess in ("am", "pm"):
+                        if missing_only and (c.id, d, sess) in taken:
+                            continue
                         marks = []
                         for lid, _eid, _person in members:
                             st = r.choices(statuses, weights)[0]
@@ -483,7 +504,7 @@ async def load_activity(
                 lines = await attendance.staff_day(session, p.id, d)
                 entries = []
                 for ln in lines:
-                    if not ln.demo:
+                    if not ln.demo or (missing_only and ln.status is not None):
                         continue
                     roll = r.random()
                     if roll < 0.04:
@@ -507,7 +528,7 @@ async def load_activity(
                     out.staff_days += len(entries)
             out.days = sorted(set(out.days) | taken_days)
             # The first two tests of the current term, for every core subject of each class.
-            for c in classes:
+            for c in [] if missing_only else classes:
                 term = await attendance.term_on(session, c.session_id, today_local)
                 if term is None:
                     continue
@@ -539,4 +560,59 @@ async def load_activity(
                     if entries_:
                         await assessment.enter_scores(session, o.id, term.id, entries_)
                         out.scores += len(entries_)
+    return out
+
+
+@dataclass
+class AttendanceTopUp:
+    tenants: int = 0
+    schools: int = 0
+    registers: int = 0
+    marks: int = 0
+    staff_days: int = 0
+
+
+async def top_up_attendance(session: AsyncSession, *, days: int = 30) -> AttendanceTopUp:
+    """Keep the demonstration registers current: in every tenant, for every active institution
+    with classes, add the registers and staff days missing from the last ``days`` school days.
+    Only made-up classes and staff are touched, and nothing already recorded is changed, so it
+    is safe to run every day (the test server does)."""
+    rows = (
+        await session.execute(
+            select(Institution.tenant_id, Institution.id, Institution.name, Institution.location)
+            .where(
+                Institution.status == "active",
+                Institution.id.in_(
+                    select(ClassGroup.institution_id).where(ClassGroup.status == "active")
+                ),
+            )
+            .order_by(Institution.tenant_id, Institution.name)
+            .execution_options(**BYPASS)
+        )
+    ).all()
+    out = AttendanceTopUp()
+    by_tenant: dict[uuid.UUID, list[PilotInstitution]] = {}
+    roots: dict[uuid.UUID, uuid.UUID] = {}
+    for tenant_id, inst_id, name, lga in rows:
+        if tenant_id not in roots:
+            roots[tenant_id] = (await governance.get_tenant(session, tenant_id)).root_scope_node_id
+        root = roots[tenant_id]
+        by_tenant.setdefault(tenant_id, []).append(
+            PilotInstitution(inst_id, name, "", root, root, lga, False)
+        )
+    for tenant_id, schools in by_tenant.items():
+        act = await load_activity(
+            session,
+            tenant_id,
+            schools,
+            days=days,
+            seed=date.today().toordinal(),
+            missing_only=True,
+        )
+        if act.registers or act.staff_days:
+            out.tenants += 1
+        out.schools += len(schools)
+        out.registers += act.registers
+        out.marks += act.marks
+        out.staff_days += act.staff_days
     return out

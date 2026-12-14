@@ -219,6 +219,12 @@ The `terraform apply` uploads the new bundle. The `aws ssm send-command` makes t
 it, rebuild and restart; migrations run on start. The data stays, and the demonstration data is
 not loaded twice.
 
+The demonstration registers stay current. Each update, and every weekday at 06:40 Lagos time
+(timer `syntegra-demo-attendance`), adds the registers and staff days that are missing from the
+last 30 school days. This covers every demonstration school: Abia (NG-AB), the private schools
+and the Army (NG-ARMY). Registers already taken are left alone. To run it by hand:
+`docker compose -p syntegra exec -T api python -m syntegra.cli demo-attendance`.
+
 ## Real email through Gmail
 
 In dev mode the server only notes each email's subject in its log, so nobody receives sign-up

@@ -306,6 +306,21 @@ async def demo_providers(tenant_code: str, learners: int, days: int | None) -> i
     return 0
 
 
+async def demo_attendance(days: int) -> int:
+    """Top up the demonstration registers to today, in every tenant. Never in production."""
+    from syntegra.pilot import api as pilot_api
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        out = await pilot_api.top_up_attendance(session, days=days)
+    await engine.dispose()
+    print(json.dumps(dataclasses.asdict(out), indent=2))
+    return 0
+
+
 async def send_email(once: bool) -> None:
     """Deliver queued email (ADR-015). Dev: printed here and to the log."""
     from syntegra.platform.email import build_sender, dispatch_once
@@ -740,6 +755,11 @@ def main() -> None:
     dp.add_argument("--tenant-code", default="NG-AB")
     dp.add_argument("--learners", type=int, default=30, help="per school")
     dp.add_argument("--days", type=int, default=None, help="days of registers and tests")
+    da = sub.add_parser(
+        "demo-attendance",
+        help="add the missing demonstration registers for recent school days, in every tenant",
+    )
+    da.add_argument("--days", type=int, default=30)
     em = sub.add_parser("send-email", help="deliver queued email (dev: printed)")
     em.add_argument("--once", action="store_true")
     nt = sub.add_parser("notify", help="send broadcasts, notifications and texts; scan uploads")
@@ -836,6 +856,8 @@ def main() -> None:
             ) from None
     elif args.cmd == "demo-providers":
         raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
+    elif args.cmd == "demo-attendance":
+        raise SystemExit(asyncio.run(demo_attendance(args.days)))
     elif args.cmd == "send-email":
         asyncio.run(send_email(args.once))
     elif args.cmd == "notify":
