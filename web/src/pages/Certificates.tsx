@@ -115,6 +115,8 @@ export interface Verified {
   award: string | null;
   issued_on: string | null;
   issuer: string | null;
+  replaces?: string | null; // a reissue (ADR-058)
+  qr_signed?: boolean | null; // the QR code's signature was checked
 }
 type Items<T> = { items: T[] };
 
@@ -133,11 +135,15 @@ export function rulesText(r: Rules): string[] {
 }
 
 /** What a verifier is told, in plain words. */
-export function outcomeText(v: Pick<Verified, "outcome" | "award" | "initials" | "issued_on" | "issuer">): { tone: string; text: string } {
+export function outcomeText(
+  v: Pick<Verified, "outcome" | "award" | "initials" | "issued_on" | "issuer"> & Partial<Pick<Verified, "replaces" | "qr_signed">>,
+): { tone: string; text: string } {
   const what = v.award ? `${v.award}, awarded to ${v.initials} on ${date(v.issued_on)} by ${v.issuer}` : "";
+  const reissue = v.replaces ? ` Reissued: it replaces certificate ${v.replaces}, which is no longer valid.` : "";
+  const signed = v.qr_signed ? " The QR code carries the authority's signature." : "";
   switch (v.outcome) {
     case "valid":
-      return { tone: "good", text: `Valid. ${what}.` };
+      return { tone: "good", text: `Valid. ${what}.${reissue}${signed}` };
     case "revoked":
       return { tone: "bad", text: `Revoked: this certificate is no longer valid. ${what}.` };
     case "superseded":
@@ -164,6 +170,11 @@ export function CertificatesPage() {
         {s.can("certificate:revoke") && (
           <Link className="btn btn-secondary" to="/certificates/requests">
             Reissue and revocation requests
+          </Link>
+        )}
+        {s.can("certificate:revoke") && (
+          <Link className="btn btn-secondary" to="/certificates/reissues">
+            Past students' reissue applications
           </Link>
         )}
         {s.institution && s.can("certificate:prepare") && (
@@ -727,6 +738,7 @@ export function VerifyPage() {
   const q = new URLSearchParams(window.location.search);
   const [number, setNumber] = useState(q.get("n") ?? "");
   const [code, setCode] = useState(q.get("c") ?? "");
+  const signature = q.get("s"); // the authority's signature, from a scanned QR code (ADR-058)
   const [result, setResult] = useState<Verified | null>(null);
   const run = useAction((path: string, body: unknown) => check(path, body), setResult);
   const shown = result ? outcomeText(result) : null;
@@ -741,10 +753,14 @@ export function VerifyPage() {
           aria-label="Check a certificate"
           onSubmit={(e) => {
             e.preventDefault();
-            void run.run("/v1/verify", { number: number.trim(), code: code.trim() });
+            void run.run("/v1/verify", { number: number.trim(), code: code.trim(), ...(signature ? { signature } : {}) });
           }}
         >
           <p>Type the certificate number and the code printed beside it, or scan the QR code.</p>
+          {signature && <p className="small muted">From a QR code: its signature will be checked too.</p>}
+          <p className="small">
+            Lost your own certificate? <a href="/app/certificates/reissue">Apply to have it reissued</a>.
+          </p>
           <label className="cbt-field">
             Certificate number
             <input value={number} onChange={(e) => setNumber(e.target.value)} autoComplete="off" />

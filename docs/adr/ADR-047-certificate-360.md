@@ -91,3 +91,5 @@ event; the family is told.
   see it on the list and can check again.
 * Exceptions are visible rather than hidden: the authority approves knowing how many there are.
 * Learner 360 reads certificates through `certificates_for`; nothing is copied.
+
+**Extended by ADR-058:** past students apply to reissue a lost certificate on a public page; every certificate's QR code carries the authority's signature.

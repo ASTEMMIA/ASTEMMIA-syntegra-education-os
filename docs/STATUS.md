@@ -1,6 +1,6 @@
 # Development status
 
-Where the education platform stands on 13 December 2026. This mirrors CEDA §34.11 (v1.38). Every
+Where the education platform stands on 14 December 2026. This mirrors CEDA §34.11 (v1.39). Every
 row marked built has its ADR, a database migration, tests on MySQL that cover its new code and,
 where it has screens, a browser walk-through.
 
@@ -16,6 +16,7 @@ where it has screens, a browser walk-through.
 | Billing for every school | Built (same branch) | Each school's own payment account and webhook, card, transfer and teller-deposit channels, deposits authorised by a second officer, automatic matching of virtual-account transfers, reconciliation, provider and authority fee totals, the regulator's registration fee (ADR-055, migration 0044) |
 | Video evidence and building repairs | Built (same branch) | One rule for every video (name, time and description of the event; type, size, scan, fingerprint), inspection video evidence, building repair reports from government schools with video sent to the works department over the school, scheduled, completed with video and confirmed by the school (ADR-056, migration 0045) |
 | Staff access and privileges | Built (same branch) | Accounts from HR records for teaching and non-teaching staff and education administrators, roles at a place with a delegation list and clearance limit, second-administrator approval for administrator roles, suspension, access withdrawn when employment ends; new roles NTS and EDA (ADR-057, migration 0046) |
+| Certificate reissue portal | Built (same branch) | Past students apply without an account (NIN, BVN from 16, affidavit, police report), email confirmed, identity and record checks with review by the certificate authority, online fee, new certificate emailed, statutory authorities told with the payment details, signed QR codes (ADR-058, migration 0047) |
 
 ## Open for the deployment
 * The Army's crest image and records to confirm; Army C reference data (ADR-049, ADR-051).
@@ -31,6 +32,8 @@ where it has screens, a browser walk-through.
   50 MB; retention of videos; repair costs and procurement (ADR-056).
 * Where each State places its education administrators; bulk staff accounts and directory
   provisioning (ADR-057).
+* A licensed NIMC and NIBSS verification partner and its keys; each organisation's reissue fee
+  and statutory list (ADR-058).
 
 ## Quality gate
 CI (`.github/workflows/ci.yml`): ruff, mypy strict on the domain packages, import-linter, generated

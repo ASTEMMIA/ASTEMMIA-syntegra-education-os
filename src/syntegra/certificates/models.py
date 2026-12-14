@@ -33,9 +33,12 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Index,
+    Integer,
+    LargeBinary,
     String,
     UniqueConstraint,
 )
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from syntegra.platform.db import Base, Evidential, Hash32, Permanent, TenantScoped, Text_
@@ -52,6 +55,10 @@ REQUEST_KINDS = ("reissue", "revoke")
 REQUEST_STATUSES = ("pending", "approved", "rejected")
 VERIFY_VIA = ("page", "api", "credential")
 VERIFY_OUTCOMES = ("valid", "revoked", "superseded", "not_found", "invalid", "limited")
+
+
+def VarBinary(n: int) -> Any:
+    return LargeBinary(n).with_variant(mysql.VARBINARY(n), "mysql")
 
 
 def _in(column: str, values: tuple[str, ...]) -> str:
@@ -240,3 +247,73 @@ class CertificateVerification(Base, TenantScoped, Evidential):
     outcome: Mapped[str] = mapped_column(String(10), nullable=False)
     checked_at: Mapped[datetime] = mapped_column(nullable=False)
     client_hash: Mapped[bytes] = mapped_column(Hash32(), nullable=False)
+
+
+REISSUE_STATUSES = (
+    "unconfirmed",  # the email address is not confirmed yet
+    "choose",  # more than one certificate matches: the applicant picks one
+    "review",  # a check needs the certificate authority's decision
+    "payment",  # every check passed: waiting for the fee
+    "paid",  # paid: the new certificate is being issued and sent
+    "issued",  # issued, emailed, authorities told
+    "rejected",  # the details did not match (the applicant is not told which)
+    "refused",  # the certificate authority refused it after review
+    "expired",  # not confirmed, or not paid, in time
+)
+
+
+class ReissueApplication(Base, TenantScoped, Permanent):
+    """A past student's application to reissue a lost or misplaced certificate (ADR-058), made
+    without an account: the NIN (and BVN from 16) are kept encrypted with blind indexes, the
+    email address confirmed by a code, the documents scanned, every check recorded, the fee
+    paid electronically into the certificate authority's account."""
+
+    __tablename__ = "reissue_application"
+    __audit_entity__ = "reissue_application"
+    __audit_exclude__ = frozenset(
+        {"nin_enc", "bvn_enc", "code_hash", "token_hash", "row_version", "updated_at"}
+    )
+    __table_args__ = (
+        CheckConstraint(_in("status", REISSUE_STATUSES), name="status"),
+        CheckConstraint("reason IN ('lost','misplaced')", name="reason"),
+        UniqueConstraint("tenant_id", "reference"),
+        Index(None, "tenant_id", "status"),
+        Index(None, "tenant_id", "nin_hmac"),
+        Index(None, "status", "updated_at"),
+        {"schema": S},
+    )
+
+    reference: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="unconfirmed")
+    full_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    date_of_birth: Mapped[date] = mapped_column(nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    reason: Mapped[str] = mapped_column(String(10), nullable=False)
+    circumstances: Mapped[str] = mapped_column(String(1000), nullable=False)
+    certificate_no_given: Mapped[str | None] = mapped_column(String(24))
+    nin_enc: Mapped[bytes] = mapped_column(VarBinary(255), nullable=False)
+    nin_hmac: Mapped[bytes] = mapped_column(Hash32(), nullable=False)
+    nin_suffix: Mapped[str] = mapped_column(String(4), nullable=False)
+    bvn_enc: Mapped[bytes | None] = mapped_column(VarBinary(255))
+    bvn_hmac: Mapped[bytes | None] = mapped_column(Hash32())
+    token_hash: Mapped[bytes] = mapped_column(Hash32(), nullable=False)  # the applicant's key
+    code_hash: Mapped[bytes | None] = mapped_column(Hash32())
+    code_expires_at: Mapped[datetime | None]
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    email_confirmed_at: Mapped[datetime | None]
+    client_hash: Mapped[bytes] = mapped_column(Hash32(), nullable=False)
+    documents: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+    learner_id: Mapped[uuid.UUID | None]
+    certificate_id: Mapped[uuid.UUID | None]
+    candidates: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    fee_minor: Mapped[int | None] = mapped_column(Integer)
+    payment_ref: Mapped[str | None] = mapped_column(String(40))
+    paid_at: Mapped[datetime | None]
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    request_id: Mapped[uuid.UUID | None]
+    new_certificate_id: Mapped[uuid.UUID | None]
+    issued_at: Mapped[datetime | None]

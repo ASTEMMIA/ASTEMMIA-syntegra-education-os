@@ -247,7 +247,8 @@ async def test_demo_logins(sm, world, engine, monkeypatch, capsys):
         await pilot.load_demo(s, CRYPTO, a.tenant.id, pilots, learners_total=60, seed=3)
         added = await pilot.demo_logins(s, a.tenant.id, "abia.example")
     assert added == ["works@abia.example (WRK)", "inspector@abia.example (INSP)",
-                     "head@abia.example (HEAD)", "education.admin@abia.example (EDA)"]  # fmt: skip
+                     "certificates@abia.example (CERT)", "head@abia.example (HEAD)",
+                     "education.admin@abia.example (EDA)"]  # fmt: skip
     async with sm() as s:
         head = await iam.user_by_login(s, a.tenant.id, "head@abia.example")
         assert head is not None and head.display_name.startswith("Head, ")
@@ -274,4 +275,5 @@ async def test_demo_logins(sm, world, engine, monkeypatch, capsys):
             .execution_options(**{PLATFORM_BYPASS: True})
         )
         again = await pilot.demo_logins(s, a.tenant.id, "abia.example")
-    assert again == ["works@abia.example (WRK)", "inspector@abia.example (INSP)"]
+    assert again == ["works@abia.example (WRK)", "inspector@abia.example (INSP)",
+                     "certificates@abia.example (CERT)"]  # fmt: skip

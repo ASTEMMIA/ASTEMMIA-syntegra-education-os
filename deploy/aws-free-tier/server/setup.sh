@@ -80,6 +80,11 @@ fi
   --domain abia.example || echo "Abia demonstration sign-ins not added (see above)"
 "${compose[@]}" exec -T api python -m syntegra.cli demo-logins --tenant-code NG-ARMY \
   --domain army.example || echo "Army demonstration sign-ins not added (see above)"
+# Certificate reissue (ADR-058) offered by Abia and the Army on the test server: ₦5,000.
+for t in NG-AB NG-ARMY; do
+  "${compose[@]}" exec -T api python -m syntegra.cli reissue-settings --tenant-code "$t" \
+    --fee-naira 5000 || echo "$t reissue settings not set (see above)"
+done
 # Demonstration registers kept up to today in every tenant (NG-AB, NG-ARMY, private schools):
 # now, and every school morning at 06:40 Lagos time. Only missing days are added.
 "${compose[@]}" exec -T api python -m syntegra.cli demo-attendance --days 30 \

@@ -142,6 +142,21 @@ async def tenant_by_code(session: AsyncSession, code: str) -> TenantView | None:
     )
 
 
+async def active_tenants(session: AsyncSession) -> list[TenantView]:
+    """Every active organisation, by code (for a public choice such as ADR-058's portal)."""
+    rows = (
+        await session.execute(
+            select(Tenant)
+            .where(Tenant.status == "active", Tenant.root_scope_node_id.is_not(None))
+            .order_by(Tenant.code)
+        )
+    ).scalars()
+    return [
+        TenantView(t.id, t.code, t.name, t.kind, t.root_scope_node_id, t.residency_region)  # type: ignore[arg-type]
+        for t in rows
+    ]
+
+
 async def get_tenant(session: AsyncSession, tenant_id: uuid.UUID) -> TenantView:
     tenant = await session.get(Tenant, tenant_id)
     if tenant is None or tenant.root_scope_node_id is None:

@@ -33,6 +33,7 @@ from syntegra.platform.crypto import (
 from syntegra.platform.db import make_engine, make_sessionmaker
 from syntegra.platform.email import build_sender
 from syntegra.platform.exam_exchange import build_exchange
+from syntegra.platform.identity import build_identity
 from syntegra.platform.ocr import build_ocr, ocr_inline
 from syntegra.platform.payments import build_gateway
 from syntegra.platform.push import build_push_sender
@@ -81,6 +82,7 @@ from syntegra.web.routers import (
     providers,
     records,
     records_capture,
+    reissue,
     safeguarding,
     spa,
     staff,
@@ -143,6 +145,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.rate_limiter = RateLimiter()  # public endpoints, per instance (ADR-054)
     app.state.captcha = build_captcha(settings)  # refuses the dev stand-in outside dev/test
+    app.state.identity = build_identity(settings)  # NIN and BVN checks (ADR-058)
     app.state.email_sender = build_sender(settings)
     app.state.document_store = build_blob_store(settings)  # refuses local outside dev/test
     app.state.payment_gateway = build_gateway(settings)  # refuses the dev gateway outside dev/test
@@ -223,6 +226,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(providers.sign_in)
     app.include_router(providers.portal)
     app.include_router(access.router)
+    app.include_router(reissue.public)
+    app.include_router(reissue.staff)
     return app
 
 

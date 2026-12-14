@@ -1579,6 +1579,19 @@ async def gateway_result(
     return await _pview(session, p)
 
 
+async def confirmed_payment(session: AsyncSession, gateway_ref: str) -> PaymentView | None:
+    """A confirmed online payment by its gateway reference (ADR-058: to issue what it paid for
+    and to tell the authorities its details)."""
+    p = (
+        await session.execute(
+            select(Payment)
+            .where(Payment.gateway_ref == gateway_ref, Payment.status == "confirmed")
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one_or_none()
+    return await _pview(session, p) if p else None
+
+
 async def gateway_payment_scope(
     session: AsyncSession, gateway_ref: str
 ) -> tuple[uuid.UUID, uuid.UUID] | None:

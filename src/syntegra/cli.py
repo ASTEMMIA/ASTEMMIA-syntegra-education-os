@@ -339,6 +339,42 @@ async def demo_logins(tenant_code: str, domain: str) -> int:
     return 0
 
 
+async def reissue_settings(tenant_code: str, fee_naira: int, emails: list[str]) -> int:
+    """Set an organisation's certificate reissue fee and the statutory bodies told of each
+    reissue (ADR-058). A fee of 0 stops online reissue."""
+    from syntegra.certificates import reissue
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        state = await governance.tenant_by_code(session, tenant_code)
+        if state is None:
+            raise SystemExit(f"{tenant_code} not found: run seed-structure first")
+        root = state.root_scope_node_id
+        with use_context(
+            RequestContext(state.id, root, None, system=True, purpose="reissue-settings")
+        ):
+            current = await reissue.fee(session, root)
+            if current != (fee_naira * 100 or None):
+                await governance.set_config(
+                    session,
+                    scope_node_id=root,
+                    key=reissue.FEE_SETTING,
+                    value={"amount_minor": fee_naira * 100},
+                )
+            listed = await governance.resolve_config(session, root, reissue.NOTICE_SETTING)
+            if emails and listed != {"emails": emails}:  # unchanged: left alone (re-runnable)
+                await governance.set_config(
+                    session,
+                    scope_node_id=root,
+                    key=reissue.NOTICE_SETTING,
+                    value={"emails": emails},
+                )
+    await engine.dispose()
+    print(f"{tenant_code}: reissue fee ₦{fee_naira:,}; {len(emails)} statutory addresses")
+    return 0
+
+
 async def send_email(once: bool) -> None:
     """Deliver queued email (ADR-015). Dev: printed here and to the log."""
     from syntegra.platform.email import build_sender, dispatch_once
@@ -784,6 +820,12 @@ def main() -> None:
     )
     dl.add_argument("--tenant-code", default="NG-AB")
     dl.add_argument("--domain", default="abia.example")
+    rs = sub.add_parser(
+        "reissue-settings", help="certificate reissue fee and statutory notice emails (ADR-058)"
+    )
+    rs.add_argument("--tenant-code", required=True)
+    rs.add_argument("--fee-naira", type=int, required=True)
+    rs.add_argument("--notify", action="append", default=[], help="a statutory body's email")
     em = sub.add_parser("send-email", help="deliver queued email (dev: printed)")
     em.add_argument("--once", action="store_true")
     nt = sub.add_parser("notify", help="send broadcasts, notifications and texts; scan uploads")
@@ -884,6 +926,10 @@ def main() -> None:
         raise SystemExit(asyncio.run(demo_attendance(args.days)))
     elif args.cmd == "demo-logins":
         raise SystemExit(asyncio.run(demo_logins(args.tenant_code, args.domain)))
+    elif args.cmd == "reissue-settings":
+        raise SystemExit(
+            asyncio.run(reissue_settings(args.tenant_code, args.fee_naira, args.notify))
+        )
     elif args.cmd == "send-email":
         asyncio.run(send_email(args.once))
     elif args.cmd == "notify":

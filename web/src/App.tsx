@@ -33,6 +33,7 @@ import {
 import { InfrastructurePage, SitePage } from "./pages/Infrastructure";
 import { RepairPage, RepairsPage } from "./pages/Repairs";
 import { AccessPage } from "./pages/Access";
+import { ReissuePage, ReissuesPage } from "./pages/Reissue";
 import { InspectionPage, InspectionsPage } from "./pages/Inspections";
 import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
 import { BroadcastsPage } from "./pages/Broadcasts";
@@ -256,6 +257,7 @@ export function App() {
   if (loc.pathname.startsWith("/sso/callback")) return <SsoCallback />;
   if (loc.pathname === "/cbt") return <CbtKiosk />;
   if (loc.pathname === "/verify") return <VerifyPage />;
+  if (loc.pathname === "/certificates/reissue") return <ReissuePage />;
   if (loc.pathname === "/providers" || loc.pathname.startsWith("/providers/"))
     return (
       <Routes>
@@ -293,6 +295,7 @@ export function App() {
         <Route path="/infrastructure" element={<InfrastructurePage />} />
         <Route path="/infrastructure/repairs" element={<RepairsPage />} />
         <Route path="/access" element={<AccessPage />} />
+        <Route path="/certificates/reissues" element={<ReissuesPage />} />
         <Route path="/infrastructure/repairs/:id" element={<RepairPage />} />
         <Route path="/infrastructure/:id" element={<SitePage />} />
         <Route path="/inspections" element={<InspectionsPage />} />

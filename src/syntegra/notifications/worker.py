@@ -88,4 +88,9 @@ async def run_once(sessionmaker: async_sessionmaker[AsyncSession], deps: Deps) -
     from syntegra.platform import media
 
     out["scanned_videos"] = await media.scan_pending(sessionmaker, deps.store, deps.scanner)
+    # Reissued certificates paid for, issued and sent; stale applications expired (ADR-058).
+    from syntegra.certificates import reissue
+
+    done = await reissue.process(sessionmaker, deps.public_base_url)
+    out["reissued"], out["reissue_expired"] = done["issued"], done["expired"]
     return out

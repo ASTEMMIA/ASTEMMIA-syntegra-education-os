@@ -649,6 +649,7 @@ async def demo_logins(session: AsyncSession, tenant_id: uuid.UUID, domain: str) 
     wanted = [
         (f"works@{domain}", "Works and maintenance officer", "WRK", root),
         (f"inspector@{domain}", "School inspector", "INSP", root),
+        (f"certificates@{domain}", "Certificate authority officer", "CERT", root),
     ]
     if school is not None:
         wanted.append(

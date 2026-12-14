@@ -104,6 +104,9 @@ CREATE TABLE ops.outbound_email (
 	provider_message_id VARCHAR(128), 
 	ref VARCHAR(64), 
 	delivery_status VARCHAR(16), 
+	attachment_name VARCHAR(120), 
+	attachment_mime VARCHAR(64), 
+	attachment MEDIUMBLOB, 
 	CONSTRAINT pk_outbound_email PRIMARY KEY (id), 
 	CONSTRAINT uq_outbound_email_provider_message_id UNIQUE (provider_message_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

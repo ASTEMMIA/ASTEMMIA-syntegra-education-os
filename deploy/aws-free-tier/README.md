@@ -125,8 +125,9 @@ Stopped, only the disk and the address are charged: about 6 USD a month. `m7i-fl
    | `NG-AB` | `head@abia.example` | head of the Abia demonstration school with the most classes: attendance, repair reports |
    | `NG-AB` | `works@abia.example` | works and maintenance officer: repair reports with video, schedules and finishes repairs |
    | `NG-AB` | `inspector@abia.example` | school inspector: inspections with video evidence |
+   | `NG-AB` | `certificates@abia.example` | certificate authority: past students' reissue applications to review |
    | `NG-AB` | `education.admin@abia.example` | education administrator over that school's LGEA: staff access for its schools |
-   | `NG-ARMY` | `head@army.example`, `works@army.example`, `inspector@army.example`, `education.admin@army.example` | the same, in the Army |
+   | `NG-ARMY` | `head@army.example`, `works@army.example`, `inspector@army.example`, `certificates@army.example`, `education.admin@army.example` | the same, in the Army |
 
 ## DNS
 

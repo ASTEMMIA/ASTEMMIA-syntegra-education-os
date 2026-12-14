@@ -76,6 +76,7 @@ class RequestDecision(Model):
 class VerifyBody(Model):
     number: str = Field(min_length=5, max_length=40)
     code: str = Field(min_length=4, max_length=20)
+    signature: str | None = Field(default=None, max_length=100)  # from the QR code (ADR-058)
 
 
 def _ok(v: Any, status: int = 200) -> JSONResponse:
@@ -247,7 +248,9 @@ async def verify(body: VerifyBody, request: Request) -> JSONResponse:
         if ctx is None:
             return _answer(cert.VerifyResult("not_found", body.number.strip().upper()))
         with use_context(ctx):
-            v = await cert.verify(session, body.number, body.code, client=_client(request))
+            v = await cert.verify(
+                session, body.number, body.code, client=_client(request), signature=body.signature
+            )
     return _answer(v)
 
 

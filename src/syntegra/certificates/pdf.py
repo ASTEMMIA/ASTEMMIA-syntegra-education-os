@@ -46,6 +46,8 @@ class Sheet:
     content_hash: str
     status: str = "valid"
     demo: bool = False
+    qr_data: str | None = None  # the verification address, signed (ADR-058)
+    replaces: str | None = None  # a reissue: the certificate it replaces
 
 
 def plain(text: str) -> str:
@@ -103,8 +105,14 @@ def render(s: Sheet) -> bytes:
         _text(72, 90, s.verify_url, 9, "F1", GREEN),
         _text(72, 66, f"Signed digitally by {s.signed_by[:56]}...", 7),
         _text(72, 56, f"Content SHA-256 {s.content_hash}", 7),
-        *_qr(s.verify_url, W - 72 - 130, 52, 130),
+        *_qr(s.qr_data or s.verify_url, W - 72 - 130, 52, 130),
+        _text(W - 72 - 130, 44, "Scan to verify: signed by the authority", 7),
     ]
+    if s.replaces:
+        ops.append(
+            _centre(H - 362, f"Reissued: replaces certificate {s.replaces}, which is no longer "
+                    "valid.", 11, "F2", GREEN)
+        )  # fmt: skip
     if s.status != "valid":
         ops.append(_centre(H - 372, f"This certificate has been {s.status}.", 16, "F2", RED))
     if s.demo:

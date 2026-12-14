@@ -213,6 +213,31 @@ def _identifier_digest(
     return crypto.index.digest(f"id:{scheme}", normalized)
 
 
+async def person_by_identifier(
+    session: AsyncSession, crypto: FieldCrypto, scheme: IdentifierScheme, value: str
+) -> uuid.UUID | None:
+    """The person in the caller's organisation holding this identifier (by its blind index;
+    the number itself is never searched in the clear). ADR-058."""
+    from syntegra.core.context import current_context
+
+    try:
+        normalized = normalize_identifier(scheme, value)
+    except ValidationFailed:
+        return None
+    row = (
+        await session.execute(
+            select(ExternalIdentifier.person_id)
+            .where(
+                ExternalIdentifier.tenant_id == current_context().tenant_id,
+                ExternalIdentifier.scheme == scheme.value,
+                ExternalIdentifier.value_hmac == _identifier_digest(crypto, scheme, normalized),
+            )
+            .execution_options(**_bypass())
+        )
+    ).first()
+    return row[0] if row else None
+
+
 def _bypass() -> dict[str, Any]:
     return {PLATFORM_BYPASS: True}
 

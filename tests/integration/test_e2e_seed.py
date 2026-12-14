@@ -549,6 +549,18 @@ async def test_seed_for_browser_run(sm, world, engine):
                 "Awarded by the State at the end of Primary 6 to pupils who meet its rules.",
             ),
         )
+    # Certificate reissue for past students (ADR-058): the State's fee and statutory bodies.
+    from syntegra.certificates import reissue
+    from syntegra.governance import api as governance
+
+    async with sm() as s, s.begin(), as_(a, cert1, root):
+        await governance.set_config(
+            s, scope_node_id=root, key=reissue.FEE_SETTING, value={"amount_minor": 500000}
+        )
+        await governance.set_config(
+            s, scope_node_id=root, key=reissue.NOTICE_SETTING,
+            value={"emails": ["exams@education.ab.example", "registry@asubeb.example"]},
+        )  # fmt: skip
     async with sm() as s, s.begin(), as_(a, a.reg, a.school):
         p6b = await acad.create_class(s, a.aba.id, acad.ClassIn(a.s1.id, "P6", "B"))
         terms = [t.id for t in (await acad.get_session(s, a.s1.id)).parts]

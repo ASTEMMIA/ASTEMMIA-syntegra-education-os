@@ -198,6 +198,63 @@ CREATE TABLE acad.qualification (
 	CONSTRAINT ck_qualification_year_code CHECK (kind = 'micro_credential' OR year_code IN ('P5','P6','JSS3','SSS3'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE acad.reissue_application (
+	reference VARCHAR(20) NOT NULL, 
+	status VARCHAR(12) NOT NULL, 
+	full_name VARCHAR(200) NOT NULL, 
+	date_of_birth DATE NOT NULL, 
+	email VARCHAR(254) NOT NULL, 
+	phone VARCHAR(20) NOT NULL, 
+	reason VARCHAR(10) NOT NULL, 
+	circumstances VARCHAR(1000) NOT NULL, 
+	certificate_no_given VARCHAR(24), 
+	nin_enc VARBINARY(255) NOT NULL, 
+	nin_hmac BINARY(32) NOT NULL, 
+	nin_suffix VARCHAR(4) NOT NULL, 
+	bvn_enc VARBINARY(255), 
+	bvn_hmac BINARY(32), 
+	token_hash BINARY(32) NOT NULL, 
+	code_hash BINARY(32), 
+	code_expires_at DATETIME(6), 
+	code_attempts INTEGER NOT NULL, 
+	email_confirmed_at DATETIME(6), 
+	client_hash BINARY(32) NOT NULL, 
+	documents JSON NOT NULL, 
+	checks JSON NOT NULL, 
+	learner_id BINARY(16), 
+	certificate_id BINARY(16), 
+	candidates JSON NOT NULL, 
+	fee_minor INTEGER, 
+	payment_ref VARCHAR(40), 
+	paid_at DATETIME(6), 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_note VARCHAR(500), 
+	request_id BINARY(16), 
+	new_certificate_id BINARY(16), 
+	issued_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_reissue_application PRIMARY KEY (id), 
+	CONSTRAINT ck_reissue_application_status CHECK (status IN ('unconfirmed','choose','review','payment','paid','issued','rejected','refused','expired')), 
+	CONSTRAINT ck_reissue_application_reason CHECK (reason IN ('lost','misplaced')), 
+	CONSTRAINT uq_reissue_application_tenant_id_reference UNIQUE (tenant_id, reference)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_reissue_application_status_updated_at ON acad.reissue_application (status, updated_at);
+
+CREATE INDEX ix_reissue_application_tenant_id_nin_hmac ON acad.reissue_application (tenant_id, nin_hmac);
+
+CREATE INDEX ix_reissue_application_tenant_id_status ON acad.reissue_application (tenant_id, status);
+
 CREATE TABLE acad.curriculum_version (
 	curriculum_id BINARY(16) NOT NULL, 
 	version INTEGER NOT NULL, 

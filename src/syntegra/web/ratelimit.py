@@ -76,6 +76,8 @@ LIMITS: tuple[tuple[str, str, int], ...] = (
     ("/v1/infrastructure/sites/", "/repairs", MAX_VIDEO_BODY),
     ("/v1/infrastructure/repairs/", "/videos", MAX_VIDEO_BODY),
     ("/v1/infrastructure/repairs/", "/complete", MAX_VIDEO_BODY),
+    # Certificate reissue (ADR-058): an affidavit and a police report, 5 MB each.
+    ("/v1/public/certificate-reissue", "/certificate-reissue", 10 * 1024 * 1024 + 64 * 1024),
 )
 
 

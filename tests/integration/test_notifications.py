@@ -462,6 +462,7 @@ async def test_the_worker_does_everything_once(sm, world, clock, monkeypatch):
     assert out == {
         "broadcasts": 0, "sent": 2, "skipped": 0, "failed": 0, "sms": 1, "scanned": 0,
         "scanned_lms": 0, "scanned_registration": 0, "scanned_deposits": 0, "scanned_videos": 0,
+        "reissued": 0, "reissue_expired": 0,
     }  # fmt: skip
     deps.sms = None
     async with sm() as s, s.begin(), as_(a, a.ada, a.school):

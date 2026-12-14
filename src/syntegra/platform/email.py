@@ -44,12 +44,36 @@ MAX_RETRY = timedelta(days=1)
 
 
 @dataclass(frozen=True, slots=True)
+class Attachment:
+    filename: str
+    mime: str
+    data: bytes
+
+
+@dataclass(frozen=True, slots=True)
 class Message:
     to: str
     subject: str
     body: str
     sender: str
     purpose: str = ""
+    attachment: Attachment | None = None
+
+
+def mime_bytes(m: Message) -> bytes:
+    """The whole message as MIME, for a provider that takes raw email (SES with a file)."""
+    from email.message import EmailMessage
+
+    msg = EmailMessage()
+    msg["From"], msg["To"], msg["Subject"] = m.sender, m.to, m.subject
+    msg.set_content(m.body)
+    if m.attachment is not None:
+        main, _, sub = m.attachment.mime.partition("/")
+        msg.add_attachment(
+            m.attachment.data, maintype=main, subtype=sub or "octet-stream",
+            filename=m.attachment.filename,
+        )  # fmt: skip
+    return msg.as_bytes()
 
 
 class PermanentSendError(Exception):
@@ -128,15 +152,20 @@ class SesEmailSender:
         return cls(client, configuration_set=settings.ses_configuration_set)
 
     def _request(self, m: Message) -> dict[str, Any]:
-        req: dict[str, Any] = {
-            "FromEmailAddress": m.sender,
-            "Destination": {"ToAddresses": [m.to]},
-            "Content": {
+        content: dict[str, Any] = (
+            {"Raw": {"Data": mime_bytes(m)}}
+            if m.attachment is not None
+            else {
                 "Simple": {
                     "Subject": {"Data": m.subject, "Charset": "UTF-8"},
                     "Body": {"Text": {"Data": m.body, "Charset": "UTF-8"}},
                 }
-            },
+            }
+        )
+        req: dict[str, Any] = {
+            "FromEmailAddress": m.sender,
+            "Destination": {"ToAddresses": [m.to]},
+            "Content": content,
             "EmailTags": [{"Name": "purpose", "Value": _tag(m.purpose)}],
         }
         if self._configuration_set:
@@ -191,6 +220,12 @@ class SmtpEmailSender:
         msg = EmailMessage()
         msg["From"], msg["To"], msg["Subject"] = m.sender, m.to, m.subject
         msg.set_content(m.body)
+        if m.attachment is not None:
+            main, _, sub = m.attachment.mime.partition("/")
+            msg.add_attachment(
+                m.attachment.data, maintype=main, subtype=sub or "octet-stream",
+                filename=m.attachment.filename,
+            )  # fmt: skip
         context = ssl.create_default_context()
         smtp: smtplib.SMTP = (
             smtplib.SMTP_SSL(self.host, self.port, timeout=self.timeout, context=context)
@@ -256,10 +291,15 @@ def queue_email(
     subject: str,
     body: str,
     ref: str | None = None,
+    attachment: Attachment | None = None,
 ) -> OutboundEmail:
     row = OutboundEmail(
         tenant_id=tenant_id, purpose=purpose, to_address=to, subject=subject, body=body, ref=ref
     )
+    if attachment is not None:
+        row.attachment_name = attachment.filename[:120]
+        row.attachment_mime = attachment.mime[:64]
+        row.attachment = attachment.data
     session.add(row)
     return row
 
@@ -310,10 +350,19 @@ async def dispatch_once(
         for row in rows:
             if address_hash(row.to_address) in suppressed:
                 # A hard bounce or complaint stopped this address: never send (ADR-018).
-                row.attempts, row.body = MAX_ATTEMPTS, GAVE_UP
+                row.attempts, row.body, row.attachment = MAX_ATTEMPTS, GAVE_UP, None
                 row.delivery_status, row.last_error = "suppressed", "address is suppressed"
                 continue
-            message = Message(row.to_address, row.subject, row.body, from_address, row.purpose)
+            message = Message(
+                row.to_address,
+                row.subject,
+                row.body,
+                from_address,
+                row.purpose,
+                Attachment(row.attachment_name or "file", row.attachment_mime or "", row.attachment)
+                if row.attachment is not None
+                else None,
+            )
             try:
                 message_id = await sender.send(message)
             except ThrottledError as exc:
@@ -325,19 +374,19 @@ async def dispatch_once(
                 row.attempts = MAX_ATTEMPTS
                 row.delivery_status = "rejected"
                 row.last_error = str(exc)[:500]
-                row.body = GAVE_UP  # it may hold a one-time code
+                row.body, row.attachment = GAVE_UP, None  # it may hold a one-time code
                 log.warning("email %s rejected: %s", row.id, exc)
                 continue
             except Exception as exc:
                 row.attempts += 1
                 row.last_error = repr(exc)[:500]
                 if row.attempts >= MAX_ATTEMPTS:
-                    row.body = GAVE_UP
+                    row.body, row.attachment = GAVE_UP, None
                 else:
                     row.next_attempt_at = utcnow() + backoff(row.attempts)
                 continue
             row.attempts += 1
-            row.sent_at, row.body = utcnow(), SENT_BODY
+            row.sent_at, row.body, row.attachment = utcnow(), SENT_BODY, None
             row.provider_message_id = message_id
             row.delivery_status = "sent"
             row.last_error = None

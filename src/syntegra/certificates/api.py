@@ -207,6 +207,8 @@ class VerifyResult:
     award: str | None = None
     issued_on: date | None = None
     issuer: str | None = None
+    replaces: str | None = None  # a reissue: the number it replaced (ADR-058)
+    qr_signed: bool | None = None  # the QR code's signature checked: True; none given: None
 
 
 @dataclass(frozen=True, slots=True)
@@ -301,6 +303,39 @@ def _code_hash(code: str) -> bytes:
 
 def verify_url(number: str, code: str) -> str:
     return f"{get_settings().public_base_url.rstrip('/')}/app/verify?n={number}&c={code}"
+
+
+def _qr_message(c: Certificate) -> bytes:
+    replaces = str(c.content.get("replaces") or "")
+    return (
+        f"syntegra-qr:v1|{c.certificate_no}|{c.content_hash}|{c.issued_on.isoformat()}|{replaces}"
+    ).encode()
+
+
+def qr_signature(c: Certificate) -> str:
+    """The authority's Ed25519 signature over the certificate's number, content fingerprint,
+    date and what it replaces, for the QR code (ADR-058): a QR code copied onto a forgery, or
+    pointing at a look-alike site, does not carry it."""
+    sig = authority()._key.sign(_qr_message(c))
+    return base64.urlsafe_b64encode(sig).rstrip(b"=").decode()
+
+
+def qr_signature_ok(c: Certificate, signature: str) -> bool:
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+    try:
+        raw = base64.urlsafe_b64decode(signature + "=" * (-len(signature) % 4))
+        Ed25519PublicKey.from_public_bytes(authority().public).verify(raw, _qr_message(c))
+    except InvalidSignature, ValueError:
+        return False
+    return True
+
+
+def qr_data(c: Certificate) -> str:
+    """What the QR code holds: the verification address with the number, the printed code and
+    the authority's signature."""
+    return f"{verify_url(c.certificate_no, _code(c.id))}&s={qr_signature(c)}"
 
 
 # --------------------------------------------------------------------------- qualifications
@@ -928,6 +963,8 @@ async def _issue(
         "issuer": tenant.name,
         "demo": v.demo,
     }
+    if supersedes is not None:  # printed and verified: what this certificate replaces (ADR-058)
+        content["replaces"] = supersedes.certificate_no
     content_hash = hashlib.sha256(canonical_json(content)).hexdigest()
     cert_id = uuid.uuid4()
     narrative = (
@@ -1178,7 +1215,11 @@ async def school_certificates(
 
 
 async def certificate_pdf(session: AsyncSession, certificate_id: uuid.UUID) -> tuple[str, bytes]:
-    c = await _readable(session, certificate_id)
+    return render_pdf(await _readable(session, certificate_id))
+
+
+def render_pdf(c: Certificate) -> tuple[str, bytes]:
+    """The printable certificate (callers check who may have it)."""
     sheet = pdf.Sheet(
         authority=c.content["issuer"],
         title=c.content["award"]["name"],
@@ -1188,6 +1229,8 @@ async def certificate_pdf(session: AsyncSession, certificate_id: uuid.UUID) -> t
         awarded=date.fromisoformat(c.content["issued_on"]).strftime("%-d %B %Y"),
         number=c.certificate_no,
         verify_url=verify_url(c.certificate_no, _code(c.id)),
+        qr_data=qr_data(c),
+        replaces=c.content.get("replaces"),
         signed_by=str(c.vc_json["issuer"]["id"]),
         content_hash=c.content_hash,
         status=c.status,
@@ -1407,7 +1450,12 @@ async def _limited(session: AsyncSession, client: bytes) -> bool:
 
 
 async def _answer(
-    session: AsyncSession, number: str, via: str, client: bytes, c: Certificate | None
+    session: AsyncSession,
+    number: str,
+    via: str,
+    client: bytes,
+    c: Certificate | None,
+    qr_signed: bool | None = None,
 ) -> VerifyResult:
     if c is None:
         await _log(session, number, via, "not_found", client, None)
@@ -1420,14 +1468,24 @@ async def _answer(
         c.content["award"]["name"],
         c.issued_on,
         c.content["issuer"],
+        c.content.get("replaces"),
+        qr_signed,
     )
 
 
 async def verify(
-    session: AsyncSession, number: str, code: str, *, client: str, via: str = "page"
+    session: AsyncSession,
+    number: str,
+    code: str,
+    *,
+    client: str,
+    via: str = "page",
+    signature: str | None = None,
 ) -> VerifyResult | TooManyRequests:
-    """By number and code (both on the certificate; the QR code carries them). Too many checks
-    are returned, not raised, so that the refusal is logged with the rest."""
+    """By number and code (both on the certificate; the QR code carries them, and the
+    authority's signature, which must then be right: a QR code that does not match its
+    certificate reads as invalid). Too many checks are returned, not raised, so that the
+    refusal is logged with the rest."""
     number = number.strip().upper()
     who = _client(client)
     if await _limited(session, who):
@@ -1447,6 +1505,11 @@ async def verify(
         ).scalar_one_or_none()
         if c is not None and not hmac.compare_digest(c.code_hash, _code_hash(code)):
             c = None  # a wrong code reads exactly like a wrong number
+    if c is not None and signature:
+        if not qr_signature_ok(c, signature):
+            await _log(session, number, via, "invalid", who, c)
+            return VerifyResult("invalid", number)
+        return await _answer(session, number, via, who, c, True)
     return await _answer(session, number, via, who, c)
 
 

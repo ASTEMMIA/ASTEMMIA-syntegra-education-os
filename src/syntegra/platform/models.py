@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from syntegra.core.clock import utcnow
@@ -209,6 +210,13 @@ class OutboundEmail(Base):
     ref: Mapped[str | None] = mapped_column(String(64), index=True)
     # sent → delivered | delayed | soft_bounced | bounced | complained | rejected | suppressed
     delivery_status: Mapped[str | None] = mapped_column(String(16))
+    # One file sent with the email (ADR-058: a reissued certificate), wiped once sent like the
+    # body; only the name stays.
+    attachment_name: Mapped[str | None] = mapped_column(String(120))
+    attachment_mime: Mapped[str | None] = mapped_column(String(64))
+    attachment: Mapped[bytes | None] = mapped_column(
+        LargeBinary().with_variant(mysql.MEDIUMBLOB(), "mysql")
+    )
 
 
 class OutboundSms(Base):
