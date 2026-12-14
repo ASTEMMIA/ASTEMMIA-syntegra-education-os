@@ -78,6 +78,7 @@ from syntegra.platform.sequence import next_value
 from syntegra.platform.session import PLATFORM_BYPASS
 
 BYPASS: dict[str, Any] = {PLATFORM_BYPASS: True}
+AUTHORITY_KIND = "regional"  # the States and the Army: the certificate authorities
 FEE_SETTING = "certificate.reissue_fee"  # {"amount_minor": 500000}
 NOTICE_SETTING = "certificate.statutory_notices"  # {"emails": [...]}
 TABLE = "acad.reissue_application"
@@ -230,6 +231,8 @@ async def authorities(session: AsyncSession) -> list[Authority]:
     """Organisations whose certificate authority offers reissue (has set a fee)."""
     out = []
     for t in await governance.active_tenants(session):
+        if t.kind != AUTHORITY_KIND:  # a private school's tenant inherits the State's settings
+            continue
         with use_context(_system(t.id, t.root_scope_node_id)):
             amount = await fee(session, t.root_scope_node_id)
         if amount:
@@ -292,7 +295,7 @@ async def apply(
 
     t = await _tenant(session, data.authority)
     with use_context(_system(t.id, t.root_scope_node_id)):
-        amount = await fee(session, t.root_scope_node_id)
+        amount = await fee(session, t.root_scope_node_id) if t.kind == AUTHORITY_KIND else None
         if not amount:
             raise Conflict(
                 f"{t.name} does not offer certificate reissue online yet",

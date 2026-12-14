@@ -859,3 +859,27 @@ async def test_settings_command(sm, world, engine, monkeypatch, capsys):
         assert notices == {"emails": listed}
     with pytest.raises(SystemExit, match="NOPE not found"):
         await cli.reissue_settings("NOPE", 1, [])
+
+
+async def test_only_states_and_the_army_reissue(sm, world, monkeypatch):
+    """A private school's own tenant sits under the State and inherits its settings: it is not
+    a certificate authority and never offers reissue."""
+    import dataclasses
+
+    a = await _issued(sm, world)
+    async with sm() as s:
+        state = await governance.get_tenant(s, a.tenant.id)
+    school = dataclasses.replace(state, code="INS-NG-000101", kind="institutional")
+
+    async def tenants(_s):
+        return [state, school]
+
+    async def by_code(_s, code):
+        return school if code == school.code else state
+
+    monkeypatch.setattr(governance, "active_tenants", tenants)
+    async with sm() as s:
+        assert [x.code for x in await reissue.authorities(s)] == ["NG-AB"]
+    monkeypatch.setattr(governance, "tenant_by_code", by_code)
+    with pytest.raises(Conflict, match="does not offer"):
+        await _apply(sm, a, form(authority=school.code))

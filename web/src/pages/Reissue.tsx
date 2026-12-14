@@ -182,7 +182,7 @@ function ApplyForm({ offer, done }: { offer: Offer; done: (k: Key) => void }) {
           Key: <strong className="mono">{issued.token}</strong>
         </p>
         <p>We have emailed a code to {f.email}. Enter it next to confirm the address.</p>
-        <button className="cbt-btn" onClick={() => done({ authority, ...issued })}>
+        <button className="cbt-btn" onClick={() => done({ authority, reference: issued.reference, token: issued.token })}>
           Enter the code
         </button>
       </section>
