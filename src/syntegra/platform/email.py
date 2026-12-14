@@ -158,9 +158,65 @@ class SesEmailSender:
         return str(out.get("MessageId")) if out.get("MessageId") else None
 
 
+class SmtpEmailSender:
+    """Plain SMTP with TLS, for a test server: e.g. Gmail (smtp.gmail.com, an app password; the
+    From address must be the account's own). smtplib blocks, so each message runs in a worker
+    thread. A refused recipient is permanent; anything else (a dropped connection, a busy server,
+    a wrong password) is retried with backoff."""
+
+    def __init__(
+        self, host: str, port: int, username: str | None, password: str | None, timeout: float = 20
+    ) -> None:
+        self.host, self.port, self.username, self._password = host, port, username, password
+        self.timeout = timeout
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> SmtpEmailSender:
+        if not settings.smtp_host:
+            raise RuntimeError("SYNTEGRA_SMTP_HOST is required for SMTP email")
+        if settings.smtp_username and settings.smtp_password is None:
+            raise RuntimeError("SYNTEGRA_SMTP_PASSWORD is required with SYNTEGRA_SMTP_USERNAME")
+        return cls(
+            settings.smtp_host,
+            settings.smtp_port,
+            settings.smtp_username,
+            settings.smtp_password.get_secret_value() if settings.smtp_password else None,
+        )
+
+    def _send(self, m: Message) -> None:
+        import smtplib
+        import ssl
+        from email.message import EmailMessage
+
+        msg = EmailMessage()
+        msg["From"], msg["To"], msg["Subject"] = m.sender, m.to, m.subject
+        msg.set_content(m.body)
+        context = ssl.create_default_context()
+        smtp: smtplib.SMTP = (
+            smtplib.SMTP_SSL(self.host, self.port, timeout=self.timeout, context=context)
+            if self.port == 465
+            else smtplib.SMTP(self.host, self.port, timeout=self.timeout)
+        )
+        with smtp:
+            if self.port != 465:
+                smtp.starttls(context=context)
+            if self.username:
+                smtp.login(self.username, self._password or "")
+            try:
+                smtp.send_message(msg)
+            except (smtplib.SMTPRecipientsRefused, smtplib.SMTPSenderRefused) as exc:
+                raise PermanentSendError(f"SMTP refused: {type(exc).__name__}") from exc
+
+    async def send(self, message: Message) -> str | None:
+        await asyncio.to_thread(self._send, message)
+        return None
+
+
 def build_sender(settings: Settings) -> EmailSender:
     if settings.email_sender == "ses":
         return SesEmailSender.from_settings(settings)
+    if settings.email_sender == "smtp":
+        return SmtpEmailSender.from_settings(settings)
     if settings.env not in ("dev", "test"):
         raise RuntimeError(
             "a real email sender is required outside dev/test (SYNTEGRA_EMAIL_SENDER=ses)"

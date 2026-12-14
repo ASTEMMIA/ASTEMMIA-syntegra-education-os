@@ -22,6 +22,11 @@ fi
   echo "PUBLIC_BASE_URL=https://$SITE_HOSTNAME"
   echo "CADDYFILE=$STATE/Caddyfile"
   echo "WEB_WORKERS=${WEB_WORKERS:-2}"
+  # Real email (optional): an SMTP account such as Gmail, written on the server by the operator.
+  if [ -f "$STATE/email.env" ]; then
+    grep -E '^(EMAIL_SENDER|EMAIL_FROM|SMTP_HOST|SMTP_PORT|SMTP_USERNAME|SMTP_PASSWORD)=' \
+      "$STATE/email.env" || true
+  fi
 ) > "$STATE/compose.env"
 
 # The Caddyfile, filled in with plain string replacement (the hash contains "$" and "/").

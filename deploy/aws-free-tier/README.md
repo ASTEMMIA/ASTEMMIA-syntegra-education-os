@@ -219,6 +219,36 @@ The `terraform apply` uploads the new bundle. The `aws ssm send-command` makes t
 it, rebuild and restart; migrations run on start. The data stays, and the demonstration data is
 not loaded twice.
 
+## Real email through Gmail
+
+In dev mode the server only notes each email's subject in its log, so nobody receives sign-up
+links or sign-in codes (the providers portal needs both). For testing, the server can send real
+email through an SMTP account, such as a Gmail account. Production uses Amazon SES (ADR-017).
+
+1. **A Gmail app password.** In the Gmail account: turn on 2-Step Verification, then create an
+   app password at https://myaccount.google.com/apppasswords (16 letters). Gmail sends at most
+   about 500 emails a day, and new senders can land in spam at first.
+2. **Put it on the server, nowhere else.** In the AWS console: EC2, Instances, the server,
+   **Connect**, **Session Manager**, **Connect**. In the browser terminal (your Gmail address in
+   both places, the app password without spaces):
+
+   ```bash
+   sudo tee /opt/syntegra/email.env > /dev/null <<'EOF'
+   EMAIL_SENDER=smtp
+   EMAIL_FROM=yourname@gmail.com
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USERNAME=yourname@gmail.com
+   SMTP_PASSWORD=abcdefghijklmnop
+   EOF
+   sudo chmod 600 /opt/syntegra/email.env
+   sudo /usr/local/sbin/syntegra-update
+   ```
+
+   The update restarts the app with email on (the server must already run a commit with SMTP
+   support; see "Update to a newer commit"). To go back to the log only, delete the file and run
+   `sudo /usr/local/sbin/syntegra-update` again.
+
 ## Pause and resume
 
 ```bash

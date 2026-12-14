@@ -14,6 +14,14 @@ x-app: &app
     SYNTEGRA_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
     SYNTEGRA_RESIDENCY_REGION: eu-north-1
     SYNTEGRA_DOCUMENT_DIR: /data/documents
+    # Email: printed to the log unless /opt/syntegra/email.env names an SMTP account (README,
+    # "Real email through Gmail"). The password lives only in that root-only file on the server.
+    SYNTEGRA_EMAIL_SENDER: ${EMAIL_SENDER:-dev}
+    SYNTEGRA_EMAIL_FROM: ${EMAIL_FROM:-no-reply@syntegra.education}
+    SYNTEGRA_SMTP_HOST: ${SMTP_HOST:-}
+    SYNTEGRA_SMTP_PORT: ${SMTP_PORT:-587}
+    SYNTEGRA_SMTP_USERNAME: ${SMTP_USERNAME:-}
+    SYNTEGRA_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   volumes:
     - documents:/data/documents
   depends_on:
@@ -84,7 +92,7 @@ services:
       start_period: 120s
       retries: 30
 
-  # Background workers (deploy/pilot/README.md). In dev mode email is printed to the log.
+  # Background workers (deploy/pilot/README.md). Email goes out through send-email.
   notify:
     <<: *app
     command: ["python", "-m", "syntegra.cli", "notify"]

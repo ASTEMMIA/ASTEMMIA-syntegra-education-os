@@ -60,7 +60,14 @@ class Settings(BaseSettings):
     captcha_script_url: str | None = Field(
         default=None, pattern=r"^https://[a-z0-9.-]+/[^\s\"';]*$"
     )
-    email_sender: Literal["dev", "ses"] = "dev"
+    email_sender: Literal["dev", "ses", "smtp"] = "dev"
+    # SMTP (for a test server, e.g. a Gmail account with an app password): host, port 587 with
+    # STARTTLS (465: TLS from the start), the account, and its password from the environment
+    # (SYNTEGRA_SMTP_PASSWORD), never from a file in the repository. SES remains production's.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
     email_from: str = "no-reply@syntegra.education"
     # Amazon SES (ADR-017). The From address (or its domain) must be a verified SES identity in
     # this region. Credentials come from the AWS chain (ECS task role), never from settings.
