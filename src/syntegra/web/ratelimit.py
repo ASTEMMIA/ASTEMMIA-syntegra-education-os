@@ -78,6 +78,8 @@ LIMITS: tuple[tuple[str, str, int], ...] = (
     ("/v1/infrastructure/repairs/", "/complete", MAX_VIDEO_BODY),
     # Certificate reissue (ADR-058): an affidavit and a police report, 5 MB each.
     ("/v1/public/certificate-reissue", "/certificate-reissue", 10 * 1024 * 1024 + 64 * 1024),
+    # Curriculum topics (ADR-059): one CSV of at most 2 MB.
+    ("/v1/curricula/", "/topic-loads", 2 * 1024 * 1024 + 64 * 1024),
 )
 
 

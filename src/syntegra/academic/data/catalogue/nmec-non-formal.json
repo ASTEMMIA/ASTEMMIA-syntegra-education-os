@@ -1,0 +1,21 @@
+{
+ "id": "nmec-non-formal",
+ "name": "Adult and non-formal education",
+ "band": "adult",
+ "authority": "NMEC",
+ "years": [
+  "BL",
+  "PL",
+  "CE"
+ ],
+ "status": "placeholder",
+ "sources": [
+  "nmec-non-formal"
+ ],
+ "content": {
+  "source": "nmec-non-formal",
+  "status": "source_not_obtained"
+ },
+ "note": "Basic literacy, post-literacy and continuing education.",
+ "groups": []
+}

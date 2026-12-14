@@ -1,0 +1,21 @@
+{
+ "id": "nuc-postgraduate",
+ "name": "University postgraduate programmes",
+ "band": "postgraduate",
+ "authority": "NUC",
+ "years": [
+  "PGD",
+  "MAS",
+  "PHD"
+ ],
+ "status": "placeholder",
+ "sources": [
+  "nuc-postgraduate"
+ ],
+ "content": {
+  "source": "nuc-postgraduate",
+  "status": "source_not_obtained"
+ },
+ "note": "Each university sets its postgraduate courses within the NUC benchmark; load per university.",
+ "groups": []
+}

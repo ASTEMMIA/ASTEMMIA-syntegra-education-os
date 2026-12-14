@@ -1,0 +1,22 @@
+{
+ "id": "nerdc-early-childhood",
+ "name": "National Early Childhood Curriculum",
+ "band": "early_childhood",
+ "authority": "NERDC",
+ "years": [
+  "CR",
+  "N1",
+  "N2",
+  "KG"
+ ],
+ "status": "placeholder",
+ "sources": [
+  "nerdc-early-childhood"
+ ],
+ "content": {
+  "source": "nerdc-early-childhood",
+  "status": "awaiting_permission"
+ },
+ "note": "Subject areas and topics load from the NERDC curriculum once permission is granted. Schools can use the Army Command Schools early-years areas meanwhile; they are guides, not NERDC text.",
+ "groups": []
+}

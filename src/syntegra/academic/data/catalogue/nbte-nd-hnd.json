@@ -1,0 +1,22 @@
+{
+ "id": "nbte-nd-hnd",
+ "name": "Polytechnic National and Higher National Diplomas",
+ "band": "polytechnic",
+ "authority": "NBTE",
+ "years": [
+  "ND1",
+  "ND2",
+  "HND1",
+  "HND2"
+ ],
+ "status": "placeholder",
+ "sources": [
+  "nbte-polytechnic"
+ ],
+ "content": {
+  "source": "nbte-polytechnic",
+  "status": "source_not_obtained"
+ },
+ "note": "Programmes and courses load once NBTE provides the curricula.",
+ "groups": []
+}

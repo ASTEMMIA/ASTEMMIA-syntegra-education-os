@@ -272,3 +272,30 @@ class SchemeTopic(Base, TenantScoped):
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     outcomes: Mapped[str | None] = mapped_column(String(1000))
+
+
+class CurriculumSourceLoad(Base, TenantScoped):
+    """One load of curriculum content (scheme topics) into a curriculum version, with where it
+    came from (ADR-059): the catalogue source, the permission the owner gave when the source is
+    not public, the file's checksum and who loaded it. Kept for good; never edited."""
+
+    __tablename__ = "curriculum_source_load"
+    __audit_entity__ = "curriculum_source_load"
+    __table_args__ = (
+        CheckConstraint("topics_added >= 0 AND topics_skipped >= 0", name="counts"),
+        Index(None, "tenant_id", "version_id"),
+        {"schema": S},
+    )
+
+    version_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.curriculum_version.id"), nullable=False
+    )
+    source_id: Mapped[str] = mapped_column(String(60), nullable=False)
+    licence: Mapped[str] = mapped_column(String(20), nullable=False)
+    permission_ref: Mapped[str | None] = mapped_column(String(200))
+    file_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    file_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    topics_added: Mapped[int] = mapped_column(Integer, nullable=False)
+    topics_skipped: Mapped[int] = mapped_column(Integer, nullable=False)
+    loaded_by: Mapped[uuid.UUID | None]
+    loaded_at: Mapped[datetime] = mapped_column(nullable=False)

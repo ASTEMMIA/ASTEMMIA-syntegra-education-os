@@ -1,0 +1,21 @@
+{
+ "id": "ncce-nce",
+ "name": "Nigeria Certificate in Education",
+ "band": "nce",
+ "authority": "NCCE",
+ "years": [
+  "NCE1",
+  "NCE2",
+  "NCE3"
+ ],
+ "status": "placeholder",
+ "sources": [
+  "ncce-minimum-standards"
+ ],
+ "content": {
+  "source": "ncce-minimum-standards",
+  "status": "source_not_obtained"
+ },
+ "note": "Courses load once NCCE provides the Minimum Standards.",
+ "groups": []
+}

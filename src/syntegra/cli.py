@@ -15,7 +15,9 @@ import argparse
 import asyncio
 import dataclasses
 import json
+import uuid
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import syntegra.academic.models
@@ -576,6 +578,99 @@ async def seed_curriculum(tenant_code: str) -> str:
     return str(version)
 
 
+def curriculum_catalogue() -> int:
+    """Print the curriculum catalogue's coverage: each framework and any year left without one
+    (ADR-059)."""
+    from syntegra.academic import catalogue
+
+    out = catalogue.coverage()
+    for f in out["frameworks"]:
+        print(
+            f"{f['id']:28} {f['status']:11} {f['content_status']:20} "
+            f"{f['subjects'] or f['programmes'] or f['institutions']:>4}  {f['name']}"
+        )
+    print(json.dumps({"gaps": out["gaps"], "sources_by_licence": out["sources_by_licence"]}))
+    return 1 if out["gaps"] else 0
+
+
+def curriculum_template(
+    framework_id: str, years: list[str], programme: str | None, out_path: str
+) -> int:
+    """Write a topic template (CSV) for a framework, one row per subject and year (ADR-059)."""
+    from syntegra.academic import catalogue
+
+    text = catalogue.topic_template(
+        framework_id, years=[y.upper() for y in years] or None, programme_code=programme
+    )
+    Path(out_path).write_text(text, encoding="utf-8")
+    print(f"{out_path}: {text.count(chr(10)) - 1} rows")
+    return 0
+
+
+async def curriculum_import(
+    tenant_code: str,
+    version_id: str,
+    source_id: str,
+    data: bytes,
+    file_name: str,
+    permission_ref: str | None,
+) -> int:
+    """Load topics from a filled-in template into a curriculum version (ADR-059). A source that
+    is not public needs the permission reference its owner gave."""
+    from syntegra.academic import catalogue
+
+    engine = make_engine(get_settings().database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        tenant = await governance.tenant_by_code(session, tenant_code.upper())
+        if tenant is None:
+            raise SystemExit(f"{tenant_code} not found")
+        ctx = RequestContext(
+            tenant.id, tenant.root_scope_node_id, None, system=True, purpose="curriculum-import"
+        )
+        with use_context(ctx):
+            out = await catalogue.import_topics(
+                session,
+                uuid.UUID(version_id),
+                source_id=source_id,
+                data=data,
+                file_name=file_name,
+                permission_ref=permission_ref,
+            )
+    await engine.dispose()
+    print(f"added {out.topics_added} topics, skipped {out.topics_skipped} already loaded")
+    return 0
+
+
+async def curriculum_clear(tenant_code: str, sources: list[str]) -> int:
+    """Clear a tenant to hold restricted curriculum content, e.g. military training syllabi
+    (ADR-059). With no sources, the clearance is withdrawn."""
+    from syntegra.academic import catalogue
+
+    known = catalogue.catalogue().sources
+    for sid in sources:
+        if sid not in known or known[sid].licence != "restricted":
+            raise SystemExit(f"{sid} is not a restricted catalogue source")
+    engine = make_engine(get_settings().database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        tenant = await governance.tenant_by_code(session, tenant_code.upper())
+        if tenant is None:
+            raise SystemExit(f"{tenant_code} not found")
+        root = tenant.root_scope_node_id
+        ctx = RequestContext(tenant.id, root, None, system=True, purpose="curriculum-clear")
+        with use_context(ctx):
+            if await catalogue.cleared_sources(session) != set(sources):
+                await governance.set_config(
+                    session,
+                    scope_node_id=root,
+                    key=catalogue.CLEARED_SETTING,
+                    value=sorted(set(sources)),
+                    locked_below=True,
+                )
+    await engine.dispose()
+    print(f"{tenant_code}: cleared for {', '.join(sources) or 'no restricted sources'}")
+    return 0
+
+
 async def import_body_links(text: str, tenant_code: str, board_code: str, commit: bool) -> int:
     """Check (and with --commit, record) a CSV of institution links: exam centre numbers, JAMB
     codes, accreditations (ADR-019), for the institutions under one body."""
@@ -846,6 +941,21 @@ def main() -> None:
     ri.add_argument("--tenant-code", required=True)
     et = sub.add_parser("email-test", help="send one test message through the configured sender")
     et.add_argument("--to", required=True)
+    sub.add_parser("curriculum-catalogue", help="the curriculum catalogue's coverage (ADR-059)")
+    ct = sub.add_parser("curriculum-template", help="a topic template (CSV) for a framework")
+    ct.add_argument("framework")
+    ct.add_argument("--year", action="append", default=[], help="only this year (repeatable)")
+    ct.add_argument("--programme", help="a university programme code")
+    ct.add_argument("--out", required=True)
+    ci = sub.add_parser("curriculum-import", help="load topics from a filled-in template")
+    ci.add_argument("--tenant-code", required=True)
+    ci.add_argument("--version-id", required=True)
+    ci.add_argument("--source", required=True, help="the catalogue source id")
+    ci.add_argument("--file", required=True)
+    ci.add_argument("--permission-ref", help="required unless the source is public")
+    cl = sub.add_parser("curriculum-clear", help="clear a tenant for restricted content")
+    cl.add_argument("--tenant-code", required=True)
+    cl.add_argument("--source", action="append", default=[], help="a restricted source id")
     sc = sub.add_parser("seed-curriculum", help="load the national school curriculum")
     sc.add_argument("--tenant", required=True, help="e.g. NG-AB")
     sb = sub.add_parser("seed-bodies", help="add or update external education bodies")
@@ -897,8 +1007,6 @@ def main() -> None:
             )
         )
     elif args.cmd in ("import-institutions", "import-schools"):
-        from pathlib import Path
-
         csv_file = Path(args.csv_path)
         text = csv_file.read_text(encoding="utf-8-sig")
         raise SystemExit(
@@ -907,8 +1015,6 @@ def main() -> None:
             )
         )
     elif args.cmd in ("pilot-load", "pilot-demo", "pilot-activity"):
-        from pathlib import Path
-
         from syntegra.core.errors import DomainError
 
         learners = args.learners if args.cmd == "pilot-demo" else None
@@ -944,13 +1050,30 @@ def main() -> None:
         asyncio.run(records_reindex(args.tenant_code))
     elif args.cmd == "email-test":
         asyncio.run(email_test(args.to))
+    elif args.cmd == "curriculum-catalogue":
+        raise SystemExit(curriculum_catalogue())
+    elif args.cmd == "curriculum-template":
+        raise SystemExit(curriculum_template(args.framework, args.year, args.programme, args.out))
+    elif args.cmd == "curriculum-import":
+        raise SystemExit(
+            asyncio.run(
+                curriculum_import(
+                    args.tenant_code,
+                    args.version_id,
+                    args.source,
+                    Path(args.file).read_bytes(),
+                    Path(args.file).name,
+                    args.permission_ref,
+                )
+            )
+        )
+    elif args.cmd == "curriculum-clear":
+        raise SystemExit(asyncio.run(curriculum_clear(args.tenant_code, args.source)))
     elif args.cmd == "seed-curriculum":
         print(json.dumps({"curriculum_version_id": asyncio.run(seed_curriculum(args.tenant))}))
     elif args.cmd == "seed-bodies":
         print(json.dumps(asyncio.run(seed_bodies(args.catalogues)), indent=2))
     elif args.cmd == "import-body-links":
-        from pathlib import Path
-
         links_text = Path(args.csv_path).read_text(encoding="utf-8-sig")
         raise SystemExit(
             asyncio.run(
@@ -968,8 +1091,6 @@ def main() -> None:
     elif args.cmd == "relay":
         asyncio.run(relay(args.once))
     elif args.cmd == "configure-sso":
-        from pathlib import Path
-
         keys = asyncio.run(
             configure_sso(args.tenant_code, Path(args.providers_json).read_text(encoding="utf-8"))
         )

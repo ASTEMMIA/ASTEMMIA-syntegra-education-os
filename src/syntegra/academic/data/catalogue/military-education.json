@@ -1,0 +1,266 @@
+{
+ "id": "military-education",
+ "name": "Military education institutions",
+ "band": "military",
+ "authority": "Defence Headquarters and the Services",
+ "years": [
+  "CR",
+  "N1",
+  "N2",
+  "KG",
+  "P1",
+  "P2",
+  "P3",
+  "P4",
+  "P5",
+  "JSS1",
+  "JSS2",
+  "JSS3",
+  "SSS1",
+  "SSS2",
+  "SSS3",
+  "ND1",
+  "ND2",
+  "HND1",
+  "HND2",
+  "100L",
+  "200L",
+  "300L",
+  "400L",
+  "500L",
+  "PGD",
+  "MAS",
+  "PHD"
+ ],
+ "status": "listed",
+ "sources": [
+  "military-training"
+ ],
+ "content": {
+  "source": "military-training",
+  "status": "restricted"
+ },
+ "note": "Military schools teach the national curriculum for their level and add a military training component. The national part comes from the frameworks named; the military part is restricted and loads only inside a military tenant, with a permission reference. Each entry is for the Service or Directorate to confirm.",
+ "institutions": [
+  {
+   "code": "ng-army-command-schools",
+   "name": "Nigerian Army Command Children and Command Secondary Schools",
+   "service": "Army",
+   "years": [
+    "CR",
+    "N1",
+    "N2",
+    "KG",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "JSS1",
+    "JSS2",
+    "JSS3",
+    "SSS1",
+    "SSS2",
+    "SSS3"
+   ],
+   "frameworks": [
+    "nerdc-early-childhood",
+    "nerdc-basic-senior-2025"
+   ],
+   "military_component": "Drill, discipline and leadership; green and environmental sustainability",
+   "loaded": "NG-ARMY-CS (academic/data/ng-army-command-schools.json)",
+   "confirm": true
+  },
+  {
+   "code": "nigerian-military-school-zaria",
+   "name": "Nigerian Military School, Zaria",
+   "service": "Army",
+   "years": [
+    "JSS1",
+    "JSS2",
+    "JSS3",
+    "SSS1",
+    "SSS2",
+    "SSS3"
+   ],
+   "frameworks": [
+    "nerdc-basic-senior-2025"
+   ],
+   "military_component": "Military training for boys' secondary school (restricted)",
+   "confirm": true
+  },
+  {
+   "code": "navy-secondary-schools",
+   "name": "Navy Secondary Schools",
+   "service": "Navy",
+   "years": [
+    "JSS1",
+    "JSS2",
+    "JSS3",
+    "SSS1",
+    "SSS2",
+    "SSS3"
+   ],
+   "frameworks": [
+    "nerdc-basic-senior-2025"
+   ],
+   "military_component": "Naval orientation (restricted)",
+   "confirm": true
+  },
+  {
+   "code": "air-force-military-school-jos",
+   "name": "Air Force Military School, Jos",
+   "service": "Air Force",
+   "years": [
+    "JSS1",
+    "JSS2",
+    "JSS3",
+    "SSS1",
+    "SSS2",
+    "SSS3"
+   ],
+   "frameworks": [
+    "nerdc-basic-senior-2025"
+   ],
+   "military_component": "Air Force military training (restricted)",
+   "confirm": true
+  },
+  {
+   "code": "air-force-comprehensive-schools",
+   "name": "Air Force Primary and Comprehensive Schools",
+   "service": "Air Force",
+   "years": [
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5",
+    "P6",
+    "JSS1",
+    "JSS2",
+    "JSS3",
+    "SSS1",
+    "SSS2",
+    "SSS3"
+   ],
+   "frameworks": [
+    "nerdc-basic-senior-2025"
+   ],
+   "military_component": null,
+   "confirm": true
+  },
+  {
+   "code": "nigerian-defence-academy",
+   "name": "Nigerian Defence Academy, Kaduna",
+   "service": "Tri-service",
+   "years": [
+    "100L",
+    "200L",
+    "300L",
+    "400L",
+    "500L",
+    "PGD",
+    "MAS",
+    "PHD"
+   ],
+   "frameworks": [
+    "nuc-ccmas-2023",
+    "nuc-postgraduate"
+   ],
+   "military_component": "Cadet military training (restricted)",
+   "confirm": true
+  },
+  {
+   "code": "air-force-institute-of-technology",
+   "name": "Air Force Institute of Technology, Kaduna",
+   "service": "Air Force",
+   "years": [
+    "ND1",
+    "ND2",
+    "HND1",
+    "HND2",
+    "100L",
+    "200L",
+    "300L",
+    "400L",
+    "500L"
+   ],
+   "frameworks": [
+    "nbte-nd-hnd",
+    "nuc-ccmas-2023"
+   ],
+   "military_component": null,
+   "confirm": true
+  },
+  {
+   "code": "nigerian-army-university-biu",
+   "name": "Nigerian Army University, Biu",
+   "service": "Army",
+   "years": [
+    "100L",
+    "200L",
+    "300L",
+    "400L",
+    "500L"
+   ],
+   "frameworks": [
+    "nuc-ccmas-2023"
+   ],
+   "military_component": null,
+   "confirm": true
+  },
+  {
+   "code": "army-college-environmental-science-technology",
+   "name": "Nigerian Army College of Environmental Science and Technology, Makurdi",
+   "service": "Army",
+   "years": [
+    "ND1",
+    "ND2",
+    "HND1",
+    "HND2"
+   ],
+   "frameworks": [
+    "nbte-nd-hnd"
+   ],
+   "military_component": null,
+   "confirm": true
+  },
+  {
+   "code": "armed-forces-command-and-staff-college",
+   "name": "Armed Forces Command and Staff College, Jaji",
+   "service": "Tri-service",
+   "years": [
+    "PGD",
+    "MAS"
+   ],
+   "frameworks": [
+    "nuc-postgraduate"
+   ],
+   "military_component": "Staff college courses (restricted)",
+   "confirm": true
+  },
+  {
+   "code": "national-defence-college",
+   "name": "National Defence College, Abuja",
+   "service": "Tri-service",
+   "years": [
+    "PGD",
+    "MAS"
+   ],
+   "frameworks": [
+    "nuc-postgraduate"
+   ],
+   "military_component": "Defence and strategic studies (restricted)",
+   "confirm": true
+  },
+  {
+   "code": "service-training-schools",
+   "name": "Corps and service training schools (Army, Navy and Air Force)",
+   "service": "All",
+   "years": [],
+   "frameworks": [],
+   "military_component": "Trade, specialist and promotion courses (restricted)",
+   "confirm": true
+  }
+ ]
+}

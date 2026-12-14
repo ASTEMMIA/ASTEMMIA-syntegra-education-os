@@ -1,0 +1,561 @@
+{
+ "id": "nerdc-basic-senior-2025",
+ "name": "Basic and Senior Secondary Education Curriculum (2025 offerings)",
+ "band": "basic_and_senior",
+ "authority": "NERDC",
+ "years": [
+  "P1",
+  "P2",
+  "P3",
+  "P4",
+  "P5",
+  "P6",
+  "JSS1",
+  "JSS2",
+  "JSS3",
+  "SSS1",
+  "SSS2",
+  "SSS3"
+ ],
+ "status": "listed",
+ "sources": [
+  "nerdc-offerings-2025"
+ ],
+ "content": {
+  "source": "nerdc-curriculum-content",
+  "status": "awaiting_permission"
+ },
+ "note": "Subjects exactly as the public NERDC notice of 8 September 2025 lists them. Topics, outcomes and weekly schemes are NERDC content and wait for permission.",
+ "groups": [
+  {
+   "label": "Primary 1 to 3",
+   "years": [
+    "P1",
+    "P2",
+    "P3"
+   ],
+   "rule": "Minimum of 9 and maximum of 10 subjects",
+   "subjects": [
+    {
+     "code": "ENG",
+     "name": "English Studies",
+     "group": "Languages",
+     "kind": "core"
+    },
+    {
+     "code": "MTH",
+     "name": "Mathematics",
+     "group": "Mathematics",
+     "kind": "core"
+    },
+    {
+     "code": "NGL",
+     "name": "Nigerian Languages (one Nigerian language)",
+     "group": "Languages",
+     "kind": "core"
+    },
+    {
+     "code": "BSC",
+     "name": "Basic Science",
+     "group": "Sciences",
+     "kind": "core"
+    },
+    {
+     "code": "PHE",
+     "name": "Physical and Health Education",
+     "group": "Health and physical education",
+     "kind": "core"
+    },
+    {
+     "code": "CRS",
+     "name": "Christian Religious Studies",
+     "group": "Religion",
+     "kind": "elective"
+    },
+    {
+     "code": "IRS",
+     "name": "Islamic Studies",
+     "group": "Religion",
+     "kind": "elective"
+    },
+    {
+     "code": "NHIS",
+     "name": "Nigerian History",
+     "group": "Humanities",
+     "kind": "core"
+    },
+    {
+     "code": "SCS",
+     "name": "Social and Citizenship Studies",
+     "group": "Humanities",
+     "kind": "core"
+    },
+    {
+     "code": "CCA",
+     "name": "Cultural and Creative Arts",
+     "group": "Arts",
+     "kind": "core"
+    },
+    {
+     "code": "ARB",
+     "name": "Arabic Language",
+     "group": "Languages",
+     "kind": "optional"
+    }
+   ]
+  },
+  {
+   "label": "Primary 4 to 6",
+   "years": [
+    "P4",
+    "P5",
+    "P6"
+   ],
+   "rule": "Minimum of 11 and maximum of 12 or 13 subjects",
+   "subjects": [
+    {
+     "code": "ENG",
+     "name": "English Studies",
+     "group": "Languages",
+     "kind": "core"
+    },
+    {
+     "code": "MTH",
+     "name": "Mathematics",
+     "group": "Mathematics",
+     "kind": "core"
+    },
+    {
+     "code": "NGL",
+     "name": "Nigerian Languages (one Nigerian language)",
+     "group": "Languages",
+     "kind": "core"
+    },
+    {
+     "code": "BST",
+     "name": "Basic Science and Technology",
+     "group": "Sciences",
+     "kind": "core"
+    },
+    {
+     "code": "PHE",
+     "name": "Physical and Health Education",
+     "group": "Health and physical education",
+     "kind": "core"
+    },
+    {
+     "code": "BDL",
+     "name": "Basic Digital Literacy",
+     "group": "Digital",
+     "kind": "core"
+    },
+    {
+     "code": "CRS",
+     "name": "Christian Religious Studies",
+     "group": "Religion",
+     "kind": "elective"
+    },
+    {
+     "code": "IRS",
+     "name": "Islamic Studies",
+     "group": "Religion",
+     "kind": "elective"
+    },
+    {
+     "code": "NHIS",
+     "name": "Nigerian History",
+     "group": "Humanities",
+     "kind": "core"
+    },
+    {
+     "code": "SCS",
+     "name": "Social and Citizenship Studies",
+     "group": "Humanities",
+     "kind": "core"
+    },
+    {
+     "code": "CCA",
+     "name": "Cultural and Creative Arts",
+     "group": "Arts",
+     "kind": "core"
+    },
+    {
+     "code": "PVS",
+     "name": "Pre-vocational Studies",
+     "group": "Vocational",
+     "kind": "core"
+    },
+    {
+     "code": "FRE",
+     "name": "French",
+     "group": "Languages",
+     "kind": "optional"
+    },
+    {
+     "code": "ARB",
+     "name": "Arabic Language",
+     "group": "Languages",
+     "kind": "optional"
+    }
+   ]
+  },
+  {
+   "label": "Junior Secondary 1 to 3",
+   "years": [
+    "JSS1",
+    "JSS2",
+    "JSS3"
+   ],
+   "rule": "Minimum of 12 subjects; maximum of 13 or 14 subjects. One trade subject.",
+   "subjects": [
+    {
+     "code": "ENG",
+     "name": "English Studies",
+     "group": "Languages",
+     "kind": "core"
+    },
+    {
+     "code": "MTH",
+     "name": "Mathematics",
+     "group": "Mathematics",
+     "kind": "core"
+    },
+    {
+     "code": "NGL",
+     "name": "Nigerian Languages (one Nigerian language)",
+     "group": "Languages",
+     "kind": "core"
+    },
+    {
+     "code": "ISC",
+     "name": "Intermediate Science",
+     "group": "Sciences",
+     "kind": "core"
+    },
+    {
+     "code": "PHE",
+     "name": "Physical and Health Education",
+     "group": "Health and physical education",
+     "kind": "core"
+    },
+    {
+     "code": "DGT",
+     "name": "Digital Technologies",
+     "group": "Digital",
+     "kind": "core"
+    },
+    {
+     "code": "CRS",
+     "name": "Christian Religious Studies",
+     "group": "Religion",
+     "kind": "elective"
+    },
+    {
+     "code": "IRS",
+     "name": "Islamic Studies",
+     "group": "Religion",
+     "kind": "elective"
+    },
+    {
+     "code": "NHIS",
+     "name": "Nigerian History",
+     "group": "Humanities",
+     "kind": "core"
+    },
+    {
+     "code": "SCS",
+     "name": "Social and Citizenship Studies",
+     "group": "Humanities",
+     "kind": "core"
+    },
+    {
+     "code": "CCA",
+     "name": "Cultural and Creative Arts",
+     "group": "Arts",
+     "kind": "core"
+    },
+    {
+     "code": "TR_SPV",
+     "name": "Solar photovoltaic installation and maintenance",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_FDG",
+     "name": "Fashion design and garment making",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_LVS",
+     "name": "Livestock farming",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_BCO",
+     "name": "Beauty and cosmetology",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_CHG",
+     "name": "Computer hardware and GSM repairs",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_HCP",
+     "name": "Horticulture and crop production",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "BUS",
+     "name": "Business Studies",
+     "group": "Business",
+     "kind": "core"
+    },
+    {
+     "code": "FRE",
+     "name": "French",
+     "group": "Languages",
+     "kind": "optional"
+    },
+    {
+     "code": "ARB",
+     "name": "Arabic Language",
+     "group": "Languages",
+     "kind": "optional"
+    }
+   ]
+  },
+  {
+   "label": "Senior Secondary 1 to 3",
+   "years": [
+    "SSS1",
+    "SSS2",
+    "SSS3"
+   ],
+   "rule": "Five core and compulsory subjects (English Language, General Mathematics, one trade subject, Citizenship and Heritage Studies, Digital Technologies) and electives from the Science, Humanities or Business field.",
+   "subjects": [
+    {
+     "code": "ENGL",
+     "name": "English Language",
+     "group": "Core",
+     "kind": "core"
+    },
+    {
+     "code": "MTH",
+     "name": "General Mathematics",
+     "group": "Core",
+     "kind": "core"
+    },
+    {
+     "code": "CHS",
+     "name": "Citizenship and Heritage Studies",
+     "group": "Core",
+     "kind": "core"
+    },
+    {
+     "code": "DGT",
+     "name": "Digital Technologies",
+     "group": "Core",
+     "kind": "core"
+    },
+    {
+     "code": "TR_SPV",
+     "name": "Solar photovoltaic installation and maintenance",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_FDG",
+     "name": "Fashion design and garment making",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_LVS",
+     "name": "Livestock farming",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_BCO",
+     "name": "Beauty and cosmetology",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_CHG",
+     "name": "Computer hardware and GSM repairs",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "TR_HCP",
+     "name": "Horticulture and crop production",
+     "group": "Core (one trade)",
+     "kind": "elective"
+    },
+    {
+     "code": "BIO",
+     "name": "Biology",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "CHE",
+     "name": "Chemistry",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "PHY",
+     "name": "Physics",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "AGR",
+     "name": "Agriculture",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "FMT",
+     "name": "Further Mathematics",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "PED",
+     "name": "Physical Education",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "HED",
+     "name": "Health Education",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "FNU",
+     "name": "Foods and Nutrition",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "GEO",
+     "name": "Geography",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "TDR",
+     "name": "Technical Drawing",
+     "group": "Science",
+     "kind": "elective"
+    },
+    {
+     "code": "NHIS",
+     "name": "Nigerian History",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "GOV",
+     "name": "Government",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "CRS",
+     "name": "Christian Religious Studies",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "IRS",
+     "name": "Islamic Studies",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "NGL",
+     "name": "Nigerian Language (one)",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "FRE",
+     "name": "French",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "ARB",
+     "name": "Arabic",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "VAR",
+     "name": "Visual Arts",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "MUS",
+     "name": "Music",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "LIT",
+     "name": "Literature in English",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "HMG",
+     "name": "Home Management",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "CAT",
+     "name": "Catering Craft",
+     "group": "Humanities",
+     "kind": "elective"
+    },
+    {
+     "code": "ACC",
+     "name": "Accounting",
+     "group": "Business",
+     "kind": "elective"
+    },
+    {
+     "code": "COM",
+     "name": "Commerce",
+     "group": "Business",
+     "kind": "elective"
+    },
+    {
+     "code": "MKT",
+     "name": "Marketing",
+     "group": "Business",
+     "kind": "elective"
+    },
+    {
+     "code": "ECO",
+     "name": "Economics",
+     "group": "Business",
+     "kind": "elective"
+    }
+   ]
+  }
+ ]
+}

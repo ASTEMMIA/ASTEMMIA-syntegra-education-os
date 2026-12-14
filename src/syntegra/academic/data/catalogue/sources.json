@@ -1,0 +1,290 @@
+{
+ "sources": [
+  {
+   "id": "nerdc-offerings-2025",
+   "title": "Basic and Senior Secondary Education Curriculum Offerings",
+   "authority": "Nigerian Educational Research and Development Council (NERDC)",
+   "url": "https://nerdc.gov.ng/content_manager/Basic%20and%20Senior%20Secondary%20Education%20Curriculum%20Offerings.pdf",
+   "sha256": "b02bedfee7793adb9fbbb823a703f89b7b2ce6c2e99bdb495dd14e46b50d9319",
+   "published": "2025-09-08",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Public notice of the subjects offered at each level. Subject list only; no topics."
+  },
+  {
+   "id": "nerdc-curriculum-content",
+   "title": "NERDC curriculum content (subject curricula, schemes and teacher guides)",
+   "authority": "Nigerian Educational Research and Development Council (NERDC)",
+   "url": "https://lmis.nerdcportals.com.ng/",
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "permission_required",
+   "note": "Needs registration and NERDC's permission. Not loaded. Load with curriculum-import and the permission reference once granted."
+  },
+  {
+   "id": "nerdc-early-childhood",
+   "title": "National Early Childhood Curriculum",
+   "authority": "Nigerian Educational Research and Development Council (NERDC)",
+   "url": null,
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "permission_required",
+   "note": "Not obtained."
+  },
+  {
+   "id": "nmec-non-formal",
+   "title": "Adult and non-formal education curricula (basic literacy, post-literacy, continuing education)",
+   "authority": "National Commission for Mass Literacy, Adult and Non-Formal Education (NMEC)",
+   "url": null,
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "not_obtained",
+   "note": "Not published online. Ask NMEC."
+  },
+  {
+   "id": "nbte-technical-colleges",
+   "title": "Technical college curricula (NTC and NBC)",
+   "authority": "National Board for Technical Education (NBTE)",
+   "url": "https://web.nbte.gov.ng/",
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "not_obtained",
+   "note": "Not on the NBTE downloads page (checked 14 December 2026). Ask NBTE."
+  },
+  {
+   "id": "nbte-polytechnic",
+   "title": "National Diploma and Higher National Diploma curricula and course specifications",
+   "authority": "National Board for Technical Education (NBTE)",
+   "url": "https://web.nbte.gov.ng/",
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "not_obtained",
+   "note": "Not on the NBTE downloads page (checked 14 December 2026). Ask NBTE."
+  },
+  {
+   "id": "ncce-minimum-standards",
+   "title": "NCCE Minimum Standards for the Nigeria Certificate in Education",
+   "authority": "National Commission for Colleges of Education (NCCE)",
+   "url": "https://www.ncce.gov.ng/",
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "not_obtained",
+   "note": "Not on the NCCE site (checked 14 December 2026). Ask NCCE."
+  },
+  {
+   "id": "nuc-postgraduate",
+   "title": "Benchmark Minimum Academic Standards for postgraduate programmes",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/",
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "not_obtained",
+   "note": "Not obtained."
+  },
+  {
+   "id": "military-training",
+   "title": "Military training syllabi (drill, leadership, service and professional military education)",
+   "authority": "Defence Headquarters and the Services (Army TRADOC, Navy and Air Force training commands)",
+   "url": null,
+   "sha256": null,
+   "published": null,
+   "retrieved": null,
+   "licence": "restricted",
+   "note": "Restricted. Never stored in the source repository; load only inside a military tenant with a permission reference."
+  },
+  {
+   "id": "nuc-ccmas-administration-and-management",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Administration and Management",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Administration-and-Management.pdf",
+   "sha256": "15402f6072dfd5a1dee47c73092c7fc2e0b4550e1eac91730bd4c72b4c22e74c",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-agriculture",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Agriculture",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Agriculture-2023.pdf",
+   "sha256": "f0cf057835e3d47b3d70f22f71d2484f788bedd27ca070b76b619b0b4e6a1d1f",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-allied-health-sciences",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Allied Health Sciences",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Allied-Health-Sciences-2023.pdf",
+   "sha256": "fa4dde6146e1d807c6ccbbf83357bf62cd9b3464d435842bac6e74e4d4116967",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-architecture",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Architecture",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Architecture-CCMAS-2023-FINAL.pdf",
+   "sha256": "5c6513bbb1acf226d838878b274d08e9ee071f8113ff80304a77b0faf9c1f296",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-arts",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Arts",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Arts-CCMAS-2023-FINAL.pdf",
+   "sha256": "680fed416381e9729c9fe359d95ee8efbc688aff7f3633d89321a9a425ead9b6",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-basic-medical-sciences",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Basic Medical Sciences",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Basic-Medical-Sciences-CCMAS-FINAL-December-26-2022.pdf",
+   "sha256": "cd06202f7ed44e6cb285a466b7b0fbbb2208f637675c4674e965936ac147b6f5",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-communication-and-media-studies",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Communication and Media Studies",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Communication-and-Media-Studies-CCMAS-2023-FINAL.pdf",
+   "sha256": "2f09ee008125dfeae894901cd3a86e0f81e08fc780208091de337e66eb2a289f",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-computing",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Computing",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Computing-CCMAS-2023-FINAL.pdf",
+   "sha256": "fb2eab5e4406afa016630b0d192b6bd5f55e883846f5af98a97c3b7d583d1b5d",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-education",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Education",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Education-CCMAS-2023-New.pdf",
+   "sha256": "7fc7b15ec36bd841c7610aeaed981f0013b8552acaaa8bc6db5ef76565189623",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-engineering-and-technology",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Engineering and Technology",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Engineering-Technology-CCMAS-2023-FINAL.pdf",
+   "sha256": "99030f5f3c5593246ec80178a2a84e562da384173ddc5be71e08d1bfb3e943fe",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-environmental-sciences",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Environmental Sciences",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Environmental-Sciences-CCMAS-2023-FINAL.pdf",
+   "sha256": "6640b2bb9d5b15b9853dfbe7d60d731b0f7ebe39c28a72d606855a47951d6378",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-law",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Law",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Law-ALL.pdf",
+   "sha256": "00ee767d2efd533915f39fbca132809a0ef2d77c8ab037378479f47461df902c",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-medicine-and-dentistry",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Medicine and Dentistry",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Medicine-and-Dentistry-CCMAS-2023-FINAL.pdf",
+   "sha256": "e8b06630424ce6d5147dbb6f85b41dee7a067e23415a82321c4646376f2e528a",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-pharmacy-and-pharmaceutical-sciences",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Pharmacy and Pharmaceutical Sciences",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Pharmacy-and-Pharmaceutical-Sciences-CCMAS-2023-FINAL.pdf",
+   "sha256": "f3bb9251ed8f1c75e829dbb38e53e35d3194916f34e3fc0d70c9ec0c2dfb5a78",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-sciences",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Sciences",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Sciences-CCMAS-2023-FINAL.pdf",
+   "sha256": "4276104a4a5f838e028204b4cbe2f19296d127bea2b212045bd15245ec498f4a",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-social-sciences",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Social Sciences",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Social-Sciences-CCMAS-FINAL-2023-A.pdf",
+   "sha256": "fdf440f6855a9c4aaa3a729556fc4f194139902fb4d70e71e1ca599cb4e08a25",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  },
+  {
+   "id": "nuc-ccmas-veterinary-medicine",
+   "title": "Core Curriculum and Minimum Academic Standards (CCMAS): Veterinary Medicine",
+   "authority": "National Universities Commission (NUC)",
+   "url": "https://www.nuc.edu.ng/wp-content/uploads/2026/03/Veterinary-Medicine-CCMAS-2023-FINAL.pdf",
+   "sha256": "2160b0b7df99cd13d5501eee279015e0a6c113f483576c618f8e15b65211b2e1",
+   "published": "2023",
+   "retrieved": "2026-12-14",
+   "licence": "public",
+   "note": "Programme names and course structures (code, title, units, status, level) extracted. Course contents and learning outcomes not copied."
+  }
+ ]
+}

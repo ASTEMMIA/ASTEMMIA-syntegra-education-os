@@ -545,6 +545,34 @@ CREATE TABLE acad.curriculum_adoption (
 	CONSTRAINT fk_curriculum_adoption_version_id_curriculum_version FOREIGN KEY(version_id) REFERENCES acad.curriculum_version (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE acad.curriculum_source_load (
+	version_id BINARY(16) NOT NULL, 
+	source_id VARCHAR(60) NOT NULL, 
+	licence VARCHAR(20) NOT NULL, 
+	permission_ref VARCHAR(200), 
+	file_name VARCHAR(200) NOT NULL, 
+	file_sha256 VARCHAR(64) NOT NULL, 
+	topics_added INTEGER NOT NULL, 
+	topics_skipped INTEGER NOT NULL, 
+	loaded_by BINARY(16), 
+	loaded_at DATETIME(6) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_curriculum_source_load PRIMARY KEY (id), 
+	CONSTRAINT ck_curriculum_source_load_counts CHECK (topics_added >= 0 AND topics_skipped >= 0), 
+	CONSTRAINT fk_curriculum_source_load_version_id_curriculum_version FOREIGN KEY(version_id) REFERENCES acad.curriculum_version (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_curriculum_source_load_tenant_id_version_id ON acad.curriculum_source_load (tenant_id, version_id);
+
 CREATE TABLE acad.learner_guardian (
 	learner_id BINARY(16) NOT NULL, 
 	guardian_person_id BINARY(16) NOT NULL, 

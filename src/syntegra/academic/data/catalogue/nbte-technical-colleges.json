@@ -1,0 +1,21 @@
+{
+ "id": "nbte-technical-colleges",
+ "name": "Technical colleges (NTC and NBC)",
+ "band": "tvet",
+ "authority": "NBTE",
+ "years": [
+  "TV1",
+  "TV2",
+  "TV3"
+ ],
+ "status": "placeholder",
+ "sources": [
+  "nbte-technical-colleges"
+ ],
+ "content": {
+  "source": "nbte-technical-colleges",
+  "status": "source_not_obtained"
+ },
+ "note": "Trades and modules load once NBTE provides the curricula.",
+ "groups": []
+}
