@@ -21,7 +21,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from syntegra.core.clock import utcnow
 from syntegra.core.ids import uuid7
-from syntegra.platform.db import Base, Evidential, Hash32, Text_
+from syntegra.platform.db import Base, Evidential, Hash32, TenantScoped, Text_
 
 
 class AuditEvent(Base, Evidential):
@@ -269,3 +269,39 @@ class EmailSuppression(Base):
     events: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     first_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
     last_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+
+
+VIDEO_SUBJECTS = ("inspection", "repair")
+VIDEO_STAGES = ("evidence", "reported", "completed")
+
+
+class VideoEvidence(Base, TenantScoped):
+    """A video uploaded anywhere on the platform (ADR-056): what it belongs to (an inspection,
+    a building repair report), the name, time and description of the event it reports, and the
+    file, hashed, kept under a server-made key and released only once scanned clean. Only the
+    scan status ever changes."""
+
+    __tablename__ = "video_evidence"
+    __audit_entity__ = "video_evidence"
+    __table_args__ = (
+        CheckConstraint("subject_type IN ('inspection','repair')", name="subject"),
+        CheckConstraint("stage IN ('evidence','reported','completed')", name="stage"),
+        CheckConstraint("scan_status IN ('clean','pending','infected')", name="scan_status"),
+        Index(None, "tenant_id", "subject_type", "subject_id"),
+        Index(None, "scan_status"),
+        {"schema": "ops"},
+    )
+
+    subject_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    subject_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    stage: Mapped[str] = mapped_column(String(10), nullable=False)
+    area_code: Mapped[str | None] = mapped_column(String(16))  # an inspection's area
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(nullable=False)
+    description: Mapped[str] = mapped_column(String(2000), nullable=False)
+    filename: Mapped[str] = mapped_column(String(120), nullable=False)
+    mime: Mapped[str] = mapped_column(String(32), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    blob_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    scan_status: Mapped[str] = mapped_column(String(8), nullable=False)

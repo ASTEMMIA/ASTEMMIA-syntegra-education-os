@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, File, Form, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import Field
 
 from syntegra.core.errors import Forbidden
 from syntegra.inspection import api as insp
 from syntegra.web.deps import Uow, UowDep
-from syntegra.web.routers.common import dump, require_any
+from syntegra.web.routers.common import dump, file_response, read_video, require_any
 from syntegra.web.schemas import Model
 
 router = APIRouter(prefix="/v1", tags=["inspection"])
@@ -168,6 +168,48 @@ async def evidence(inspection_id: uuid.UUID, body: EvidenceBody, uow: UowDep) ->
         body.longitude,
     )
     return JSONResponse(dump(v), status_code=201)
+
+
+@router.post(
+    "/inspections/{inspection_id}/videos",
+    status_code=201,
+    summary="Add video evidence: the event's name, time and description (at most 50 MB)",
+)
+async def video(
+    inspection_id: uuid.UUID,
+    request: Request,
+    uow: UowDep,
+    area_code: Annotated[str, Form(min_length=1, max_length=16)],
+    title: Annotated[str, Form(min_length=3, max_length=200)],
+    occurred_at: Annotated[datetime, Form()],
+    description: Annotated[str, Form(min_length=10, max_length=2000)],
+    file: Annotated[UploadFile, File()],
+) -> JSONResponse:
+    await uow.require("inspection:conduct")
+    v = await insp.add_video(
+        uow.session,
+        request.app.state.document_store,
+        request.app.state.scanner,
+        inspection_id,
+        area_code=area_code,
+        title=title,
+        occurred_at=occurred_at,
+        description=description,
+        data=await read_video(file),
+    )
+    return JSONResponse(dump(v), status_code=201)
+
+
+@router.get("/inspections/{inspection_id}/videos/{video_id}", summary="Download a video")
+async def video_download(
+    inspection_id: uuid.UUID, video_id: uuid.UUID, request: Request, uow: UowDep
+) -> Response:
+    await uow.require("inspection:conduct")
+    return file_response(
+        *await insp.video_file(
+            uow.session, request.app.state.document_store, inspection_id, video_id
+        )
+    )
 
 
 @router.post("/inspections/{inspection_id}/findings", summary="Judge one area")

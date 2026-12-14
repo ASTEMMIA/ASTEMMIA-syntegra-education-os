@@ -60,6 +60,9 @@ if [ "$status" != healthy ]; then
   exit 1
 fi
 
+# Built-in roles and permissions added since the database was made (e.g. PPA, WRK).
+"${compose[@]}" exec -T api python -m syntegra.cli sync-roles
+
 if [ ! -f "$STATE/demo-loaded" ]; then
   SYNTEGRA_STATE="$STATE" bash "$HERE/seed-demo.sh"
   touch "$STATE/demo-loaded"
@@ -72,6 +75,11 @@ if [ ! -f "$STATE/demo-providers-loaded" ]; then
     --tenant-code NG-AB --learners 30 --days 10 || echo "demonstration providers not loaded (see above)"
   touch "$STATE/demo-providers-loaded"
 fi
+# Demonstration sign-ins (works officer, inspector, a school head) in Abia and the Army.
+"${compose[@]}" exec -T api python -m syntegra.cli demo-logins --tenant-code NG-AB \
+  --domain abia.example || echo "Abia demonstration sign-ins not added (see above)"
+"${compose[@]}" exec -T api python -m syntegra.cli demo-logins --tenant-code NG-ARMY \
+  --domain army.example || echo "Army demonstration sign-ins not added (see above)"
 # Demonstration registers kept up to today in every tenant (NG-AB, NG-ARMY, private schools):
 # now, and every school morning at 06:40 Lagos time. Only missing days are added.
 "${compose[@]}" exec -T api python -m syntegra.cli demo-attendance --days 30 \

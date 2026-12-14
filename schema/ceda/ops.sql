@@ -156,6 +156,40 @@ CREATE INDEX ix_outbox_event_aggregate_type_aggregate_id ON ops.outbox_event (ag
 
 CREATE INDEX ix_outbox_event_published_at_id ON ops.outbox_event (published_at, id);
 
+CREATE TABLE ops.video_evidence (
+	subject_type VARCHAR(12) NOT NULL, 
+	subject_id BINARY(16) NOT NULL, 
+	stage VARCHAR(10) NOT NULL, 
+	area_code VARCHAR(16), 
+	title VARCHAR(200) NOT NULL, 
+	occurred_at DATETIME(6) NOT NULL, 
+	description VARCHAR(2000) NOT NULL, 
+	filename VARCHAR(120) NOT NULL, 
+	mime VARCHAR(32) NOT NULL, 
+	size INTEGER NOT NULL, 
+	sha256 VARCHAR(64) NOT NULL, 
+	blob_key VARCHAR(200) NOT NULL, 
+	scan_status VARCHAR(8) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_video_evidence PRIMARY KEY (id), 
+	CONSTRAINT ck_video_evidence_subject CHECK (subject_type IN ('inspection','repair')), 
+	CONSTRAINT ck_video_evidence_stage CHECK (stage IN ('evidence','reported','completed')), 
+	CONSTRAINT ck_video_evidence_scan_status CHECK (scan_status IN ('clean','pending','infected'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_video_evidence_scan_status ON ops.video_evidence (scan_status);
+
+CREATE INDEX ix_video_evidence_tenant_id_subject_type_subject_id ON ops.video_evidence (tenant_id, subject_type, subject_id);
+
 CREATE TABLE ops.bulk_job_row (
 	job_id BINARY(16) NOT NULL, 
 	row_no INTEGER NOT NULL, 

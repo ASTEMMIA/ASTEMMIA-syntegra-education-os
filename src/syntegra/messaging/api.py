@@ -55,6 +55,7 @@ from syntegra.messaging.models import (
     MessageReport,
 )
 from syntegra.notifications import api as notifications
+from syntegra.platform import media
 from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.crypto import FieldCipher
 from syntegra.platform.scanning import Scanner, ScannerUnavailable
@@ -1038,6 +1039,7 @@ def _check_file(f: FileIn) -> None:
         raise ValidationFailed(f"{f.name} is empty")
     if len(f.content) > MAX_FILE_BYTES:
         raise ValidationFailed(f"{f.name} is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
+    media.refuse_video(f.content, f.name)
     if not any(f.content.startswith(m) for m in FILE_TYPES[f.mime]):
         raise ValidationFailed(f"{f.name} is not really a {f.mime.split('/')[-1]} file")
     if f.mime.startswith("text/"):

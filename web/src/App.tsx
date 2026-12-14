@@ -31,6 +31,7 @@ import {
   NacoePage,
 } from "./pages/ArmyPeople";
 import { InfrastructurePage, SitePage } from "./pages/Infrastructure";
+import { RepairPage, RepairsPage } from "./pages/Repairs";
 import { InspectionPage, InspectionsPage } from "./pages/Inspections";
 import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
 import { BroadcastsPage } from "./pages/Broadcasts";
@@ -157,7 +158,8 @@ function Shell({ children }: { children: React.ReactNode }) {
               (s.institution?.level_codes.includes("nce") || s.can("naec_course:view")) && <NavLink to="/army/nacoe">NACOE</NavLink>}
             {s.can("monitoring:view") && <NavLink to="/monitoring">Monitoring</NavLink>}
             {!parentOnly && s.cell("institution:edit") === "Y" && <NavLink to="/registrations">Private schools</NavLink>}
-            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure">Infrastructure</NavLink>}
+            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure" end>Infrastructure</NavLink>}
+            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure/repairs">Repairs</NavLink>}
             {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">Inspections</NavLink>}
             {s.can("message:moderate") && <NavLink to="/moderation">Reports</NavLink>}
             {!parentOnly &&
@@ -287,6 +289,8 @@ export function App() {
         <Route path="/army/courses/sittings/:id" element={<ArmySittingPage />} />
         <Route path="/army/nacoe" element={<NacoePage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
+        <Route path="/infrastructure/repairs" element={<RepairsPage />} />
+        <Route path="/infrastructure/repairs/:id" element={<RepairPage />} />
         <Route path="/infrastructure/:id" element={<SitePage />} />
         <Route path="/inspections" element={<InspectionsPage />} />
         <Route path="/inspections/:id" element={<InspectionPage />} />

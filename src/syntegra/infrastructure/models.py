@@ -12,7 +12,15 @@ from __future__ import annotations
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from syntegra.core.clock import utcnow
@@ -162,3 +170,62 @@ class Incident(Base, TenantScoped):
     resolved_at: Mapped[datetime | None]
     resolution: Mapped[str | None] = mapped_column(String(500))
     resolved_by: Mapped[uuid.UUID | None]
+
+
+REPAIR_CATEGORIES = (
+    "roof",
+    "walls",
+    "floor",
+    "doors_windows",
+    "toilets",
+    "water",
+    "electrical",
+    "furniture",
+    "fence",
+    "other",
+)
+REPAIR_URGENCIES = ("routine", "urgent", "emergency")
+REPAIR_STATUSES = ("reported", "scheduled", "in_progress", "completed", "verified", "declined")
+
+
+class RepairReport(Base, TenantScoped):
+    """A government school building in need of repair (ADR-056): reported by the school with
+    video evidence, routed to the works department over it, which schedules the work and closes
+    it with a video of the finished repair; the school confirms it or sends it back."""
+
+    __tablename__ = "repair_report"
+    __audit_entity__ = "repair_report"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('roof','walls','floor','doors_windows','toilets','water',"
+            "'electrical','furniture','fence','other')",
+            name="category",
+        ),
+        CheckConstraint("urgency IN ('routine','urgent','emergency')", name="urgency"),
+        CheckConstraint(
+            "status IN ('reported','scheduled','in_progress','completed','verified','declined')",
+            name="status",
+        ),
+        UniqueConstraint("tenant_id", "reference"),
+        Index(None, "tenant_id", "status", "reported_at"),
+        Index(None, "tenant_id", "institution_id"),
+        {"schema": S},
+    )
+
+    reference: Mapped[str] = mapped_column(String(20), nullable=False)
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    category: Mapped[str] = mapped_column(String(16), nullable=False)
+    urgency: Mapped[str] = mapped_column(String(10), nullable=False)
+    location: Mapped[str] = mapped_column(String(200), nullable=False)  # building and room
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str] = mapped_column(String(2000), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="reported")
+    reported_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    assigned_to: Mapped[str | None] = mapped_column(String(120))  # team or contractor
+    target_date: Mapped[date | None]
+    completed_at: Mapped[datetime | None]
+    closed_at: Mapped[datetime | None]
+    history: Mapped[list[dict[str, str]]] = mapped_column(JSON, nullable=False, default=list)

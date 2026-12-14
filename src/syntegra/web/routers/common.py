@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 import orjson
+from fastapi import Response, UploadFile
 
 from syntegra.core.errors import Forbidden
 from syntegra.iam.domain import Decision
+from syntegra.platform import media
 from syntegra.web.deps import UowDep
 
 
@@ -100,3 +103,22 @@ async def may_view_learner(uow: UowDep, learner_id: Any) -> None:
         mine = {c.id for c in await acad.classes_taught(uow.session, await my_staff_ids(uow))}
         if not (v.current and v.current.class_id in mine):
             raise NotFound("learner not found in your classes")
+
+
+async def read_video(file: UploadFile) -> bytes:
+    """The uploaded video, read no further than the platform's video limit allows (ADR-056)."""
+    return await file.read(media.MAX_VIDEO_BYTES + 1)
+
+
+def file_response(name: str, mime: str, data: bytes) -> Response:
+    """A stored file as a download: never rendered in the page, never cached."""
+    return Response(
+        data,
+        media_type=mime,
+        headers={
+            "Content-Disposition": f"attachment; filename*=UTF-8''{quote(name)}",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "no-store",
+        },
+    )

@@ -125,3 +125,5 @@ Where nothing is recorded, the dashboard says so. It never shows an invented fig
   body only rewrites the same hours with the same figures.
 * The evidence hash detects a change made directly in the database. It does not stop one: the
   audit log and database access controls still matter.
+
+**Extended by ADR-056:** video evidence on inspections, and building repair reports with video routed to the works department.

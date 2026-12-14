@@ -44,6 +44,9 @@ from syntegra.inspection.models import (
 )
 from syntegra.institutions.models import Institution
 from syntegra.notifications import api as notifications
+from syntegra.platform import media
+from syntegra.platform.blobstore import BlobStore
+from syntegra.platform.scanning import Scanner
 from syntegra.platform.session import PLATFORM_BYPASS
 
 BYPASS: dict[str, Any] = {PLATFORM_BYPASS: True}
@@ -91,6 +94,12 @@ class EvidenceView:
     content_sha256: str
     intact: bool
     recorded_by: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class VideoView:
+    video: media.VideoView
+    uploaded_by: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +161,7 @@ class InspectionView:
     evidence: list[EvidenceView]
     findings: list[FindingView]
     actions: list[ActionView]
+    videos: list[VideoView]
 
 
 @dataclass(frozen=True, slots=True)
@@ -496,6 +506,52 @@ async def add_evidence(
     return _evidence(e, names)
 
 
+async def add_video(
+    session: AsyncSession,
+    store: BlobStore,
+    scanner: Scanner,
+    inspection_id: uuid.UUID,
+    *,
+    area_code: str,
+    title: str,
+    occurred_at: datetime,
+    description: str,
+    data: bytes,
+) -> VideoView:
+    """A video recorded as evidence by the lead inspector while the inspection is in progress,
+    with the name, time and description of the event it shows (the platform's video rule)."""
+    i = await _row(session, inspection_id)
+    _lead(i)
+    _status(i, "in_progress")
+    _area(await _framework_row(session, i.framework_id), area_code)
+    report = media.check_report(
+        title, occurred_at, description, not_before=utcnow() - timedelta(days=RECENT_DAYS)
+    )
+    v = await media.store_video(
+        session,
+        store,
+        scanner,
+        subject_type="inspection",
+        subject_id=i.id,
+        scope_node_id=i.scope_node_id,
+        stage="evidence",
+        report=report,
+        data=data,
+        area_code=area_code,
+    )
+    ctx = current_context()
+    names = await iam.user_names(session, ctx.tenant_id, [ctx.user_id] if ctx.user_id else [])
+    return VideoView(v, names.get(ctx.user_id) if ctx.user_id else None)
+
+
+async def video_file(
+    session: AsyncSession, store: BlobStore, inspection_id: uuid.UUID, video_id: uuid.UUID
+) -> tuple[str, str, bytes]:
+    """A video of an inspection in the caller's scope, once scanned clean."""
+    i = await _row(session, inspection_id)
+    return await media.video_file(session, store, "inspection", i.id, video_id)
+
+
 def _evidence(e: InspectionEvidence, names: dict[uuid.UUID, str]) -> EvidenceView:
     intact = e.content_sha256 == evidence_digest(
         e.area_code, e.note, e.latitude, e.longitude, e.captured_at
@@ -722,8 +778,14 @@ async def get(
             )
         ).scalars()
     )
+    vids = [] if published_only else (await media.videos(session, "inspection", [i.id]))[i.id]
     names = await iam.user_names(
-        session, i.tenant_id, list({e.created_by for e in ev if e.created_by})
+        session,
+        i.tenant_id,
+        list(
+            {e.created_by for e in ev if e.created_by}
+            | {v.uploaded_by_id for v in vids if v.uploaded_by_id}
+        ),
     )
     order = {a["code"]: n for n, a in enumerate(f.areas)}
     fds = sorted(
@@ -756,6 +818,7 @@ async def get(
             for x in fds
         ],
         await actions(session, inspection_id=i.id),
+        [VideoView(v, names.get(v.uploaded_by_id) if v.uploaded_by_id else None) for v in vids],
     )
 
 

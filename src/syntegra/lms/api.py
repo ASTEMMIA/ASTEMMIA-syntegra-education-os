@@ -52,6 +52,7 @@ from syntegra.lms.models import (
 )
 from syntegra.mdm.models import Person
 from syntegra.notifications import api as notifications
+from syntegra.platform import media
 from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.scanning import Scanner, ScannerUnavailable
 from syntegra.platform.session import PLATFORM_BYPASS
@@ -534,6 +535,7 @@ def _check_file(f: FileIn) -> None:
         raise ValidationFailed(f"{f.filename} is empty")
     if len(f.content) > MAX_FILE_BYTES:
         raise ValidationFailed(f"{f.filename} is larger than 10 MB")
+    media.refuse_video(f.content, f.filename)
 
 
 async def _store(

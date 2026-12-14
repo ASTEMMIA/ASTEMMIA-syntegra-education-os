@@ -8,6 +8,7 @@ export function Chip({ level }: { level: Classification }) {
 }
 
 const STATUS_TONE: Record<string, string> = {
+  scheduled: "info", in_progress: "warn", completed: "info", clean: "good",
   verified: "good", accepted: "good", approved: "good", open: "info", indexed: "info",
   captured: "warn", pending: "warn", rejected: "bad", closed: "muted", disposed: "muted",
   transferred: "muted", requested: "warn", declined: "bad", withdrawn: "muted",

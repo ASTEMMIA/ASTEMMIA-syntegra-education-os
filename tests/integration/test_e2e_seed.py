@@ -500,6 +500,8 @@ async def test_seed_for_browser_run(sm, world, engine):
     async with sm() as s, s.begin(), as_(a, scope=root):
         a.infra = await _user(s, a, "infra@abia.example", "STA", root)
         await _user(s, a, "inspector@abia.example", "INSP", root)
+        # Building repairs (ADR-056): the works department over the State's schools.
+        await _user(s, a, "works@abia.example", "WRK", root)
     async with sm() as s, s.begin(), as_(a, a.infra, root):
         ten_days = today() - timedelta(days=10)
         await infra.install_link(s, a.aba.id, infra.LinkIn("fibre", 100, 4, ten_days))

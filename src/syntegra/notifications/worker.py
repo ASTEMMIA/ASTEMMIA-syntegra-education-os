@@ -84,4 +84,8 @@ async def run_once(sessionmaker: async_sessionmaker[AsyncSession], deps: Deps) -
         out["scanned_deposits"] = await channels.scan_pending_proofs(
             session, deps.store, deps.scanner
         )
+    # Videos held while the scanner was down (ADR-056).
+    from syntegra.platform import media
+
+    out["scanned_videos"] = await media.scan_pending(sessionmaker, deps.store, deps.scanner)
     return out

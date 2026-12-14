@@ -321,6 +321,24 @@ async def demo_attendance(days: int) -> int:
     return 0
 
 
+async def demo_logins(tenant_code: str, domain: str) -> int:
+    """Demonstration sign-ins: works officer, inspector, a school head. Never in production."""
+    from syntegra.pilot import api as pilot_api
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        state = await governance.tenant_by_code(session, tenant_code)
+        if state is None:
+            raise SystemExit(f"{tenant_code} not found: run seed-structure first")
+        added = await pilot_api.demo_logins(session, state.id, domain)
+    await engine.dispose()
+    print(json.dumps({"tenant": tenant_code, "added": added}, indent=2))
+    return 0
+
+
 async def send_email(once: bool) -> None:
     """Deliver queued email (ADR-015). Dev: printed here and to the log."""
     from syntegra.platform.email import build_sender, dispatch_once
@@ -760,6 +778,11 @@ def main() -> None:
         help="add the missing demonstration registers for recent school days, in every tenant",
     )
     da.add_argument("--days", type=int, default=30)
+    dl = sub.add_parser(
+        "demo-logins", help="demonstration sign-ins: works officer, inspector, a school head"
+    )
+    dl.add_argument("--tenant-code", default="NG-AB")
+    dl.add_argument("--domain", default="abia.example")
     em = sub.add_parser("send-email", help="deliver queued email (dev: printed)")
     em.add_argument("--once", action="store_true")
     nt = sub.add_parser("notify", help="send broadcasts, notifications and texts; scan uploads")
@@ -858,6 +881,8 @@ def main() -> None:
         raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
     elif args.cmd == "demo-attendance":
         raise SystemExit(asyncio.run(demo_attendance(args.days)))
+    elif args.cmd == "demo-logins":
+        raise SystemExit(asyncio.run(demo_logins(args.tenant_code, args.domain)))
     elif args.cmd == "send-email":
         asyncio.run(send_email(args.once))
     elif args.cmd == "notify":

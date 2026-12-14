@@ -7,10 +7,11 @@ institutions in the same shape.
 from datetime import date
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import Conflict, ValidationFailed
+from syntegra.iam.models import AppUser
 from syntegra.learners import api as lrn
 from syntegra.mdm import api as mdm
 from syntegra.mdm.models import Person
@@ -230,3 +231,47 @@ async def test_attendance_top_up(sm, world, engine, monkeypatch):
     monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(database_url="x", env="prod"))
     with pytest.raises(SystemExit, match="never loaded in production"):
         await cli.demo_attendance(3)
+
+
+async def test_demo_logins(sm, world, engine, monkeypatch, capsys):
+    """Works officer and inspector over the tenant, and the head of the busiest government
+    school; again adds nothing; the command refuses production and unknown tenants."""
+    from types import SimpleNamespace
+
+    from syntegra import cli
+    from syntegra.iam import api as iam
+
+    a = await _world(sm, world)
+    async with sm() as s, s.begin():
+        pilots = await pilot.load_institutions(s, a.tenant.id, PILOT)
+        await pilot.load_demo(s, CRYPTO, a.tenant.id, pilots, learners_total=60, seed=3)
+        added = await pilot.demo_logins(s, a.tenant.id, "abia.example")
+    assert added == ["works@abia.example (WRK)", "inspector@abia.example (INSP)",
+                     "head@abia.example (HEAD)"]  # fmt: skip
+    async with sm() as s:
+        head = await iam.user_by_login(s, a.tenant.id, "head@abia.example")
+        assert head is not None and head.display_name.startswith("Head, ")
+    monkeypatch.setattr(cli, "make_engine", lambda url: engine)
+    monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(database_url="x", env="dev"))
+    assert await cli.demo_logins(a.tenant.code, "abia.example") == 0
+    assert '"added": []' in capsys.readouterr().out
+    with pytest.raises(SystemExit, match="NOPE not found"):
+        await cli.demo_logins("NOPE", "x.example")
+    monkeypatch.setattr(cli, "get_settings", lambda: SimpleNamespace(database_url="x", env="prod"))
+    with pytest.raises(SystemExit, match="never loaded in production"):
+        await cli.demo_logins(a.tenant.code, "abia.example")
+    # A tenant with no school classes yet: the officers only.
+    async with sm() as s, s.begin():
+        from syntegra.academic.models import ClassGroup
+
+        await s.execute(
+            update(ClassGroup).values(status="closed").execution_options(**{PLATFORM_BYPASS: True})
+        )
+        await s.execute(
+            update(AppUser)
+            .where(AppUser.login.like("%@abia.example"), AppUser.tenant_id == a.tenant.id)
+            .values(login=AppUser.login + ".old")
+            .execution_options(**{PLATFORM_BYPASS: True})
+        )
+        again = await pilot.demo_logins(s, a.tenant.id, "abia.example")
+    assert again == ["works@abia.example (WRK)", "inspector@abia.example (INSP)"]

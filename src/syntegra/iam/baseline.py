@@ -42,6 +42,12 @@ ROLES: dict[str, str] = {
     # Private education providers (ADR-054): a provider's administrator, confined to the
     # providers portal; sees and manages only its own applications and schools.
     "PPA": "Private education provider administrator",
+    # Building repairs (ADR-056): the works (physical planning) department over the schools;
+    # receives repair reports with their video evidence and sees them through.
+    "WRK": "Works and maintenance officer",
+    # Staff access (ADR-057): every member of staff signs in with what their work needs.
+    "NTS": "Non-teaching staff",
+    "EDA": "Education administrator (LGEA, zone or board)",
 }
 
 MATRIX_COLUMNS = (
@@ -207,6 +213,11 @@ PERMISSIONS: dict[str, PermissionDef] = {
         PermissionDef(
             "infrastructure:install",
             "Infrastructure — broadband and solar installations",
+            T.INTERNAL,
+        ),
+        PermissionDef(
+            "infrastructure:repair",
+            "Infrastructure — act on building repair reports (works department)",
             T.INTERNAL,
         ),
         # Safeguarding (sg, CEDA §8.5, ADR-041): triage, record and decide on cases
@@ -621,6 +632,33 @@ def _parse() -> dict[str, dict[str, Cell]]:
     roles["AEO"]["monitoring:view"] = Cell.YES
     # Private education providers (ADR-054): one permission, nothing else.
     roles["PPA"]["provider:manage"] = Cell.YES
+    # Building repairs (ADR-056): schools report with video; the works department acts.
+    for role in ("WRK", "STA"):
+        roles[role]["infrastructure:view"] = Cell.YES
+        roles[role]["infrastructure:repair"] = Cell.YES
+    # Staff access (ADR-057). Non-teaching staff: their day book (signing in and out, notices)
+    # and reporting a safeguarding concern, which every adult in a school may do.
+    roles["NTS"]["daybook:use"] = Cell.YES
+    roles["NTS"]["safeguarding_concern:record"] = Cell.YES
+    # Education administrators over a group of schools: oversight, staff development, the
+    # schools' buildings and inspections, notices to their schools, and their staff's access.
+    for perm in (
+        "monitoring:view",
+        "staff:view",
+        "appraisal:view",
+        "cpd:view",
+        "cpd:manage",
+        "compliance:view",
+        "curriculum:oversee",
+        "inspection:view",
+        "infrastructure:view",
+        "infrastructure:record",
+        "document:view_internal",
+        "message:broadcast",
+        "daybook:use",
+        "user:manage",
+    ):
+        roles["EDA"][perm] = Cell.YES
     return roles
 
 

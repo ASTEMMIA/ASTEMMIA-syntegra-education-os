@@ -115,10 +115,21 @@ await as("inspector@abia.example", async (p) => {
   await p.getByRole("button", { name: "Plan it" }).click();
   await p.getByRole("heading", { name: CENTRAL }).waitFor();
   await p.getByRole("button", { name: "Start the inspection" }).click();
-  await p.getByLabel("Evidence for").selectOption({ label: "Teaching and learning" });
+  await p.getByLabel("Evidence for", { exact: true }).selectOption({ label: "Teaching and learning" });
   await p.getByLabel("What you saw or were shown").fill("Observed a JSS 1 mathematics lesson");
   await p.getByRole("button", { name: "Save evidence" }).click();
   await p.getByText("Unchanged since captured").waitFor();
+  // Video evidence carries the name, time and description of the event (ADR-056).
+  await p.getByLabel("Video evidence for").selectOption({ label: "Teaching and learning" });
+  await p.getByLabel("Name of the event").fill("JSS 1 mathematics lesson");
+  await p.getByLabel("Description of the event").fill("Pupils working in pairs on fractions; the teacher checks each table.");
+  await p.getByLabel("Video", { exact: true }).setInputFiles({
+    name: "lesson.mp4",
+    mimeType: "video/mp4",
+    buffer: Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypmp42"), Buffer.alloc(256)]),
+  });
+  await p.getByRole("button", { name: "Send video" }).click();
+  await p.getByRole("button", { name: /Download JSS_1_mathematics_lesson-.*\.mp4/ }).waitFor();
   await p.getByLabel("Area judged").selectOption({ label: "Teaching and learning" });
   await p.getByLabel("Judgement").selectOption({ label: "Good" });
   await p.getByLabel("What you found").fill("Lessons are well planned; checks on understanding are rare.");

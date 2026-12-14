@@ -158,6 +158,7 @@ export function InfrastructurePage() {
   return (
     <div className="page">
       <PageHead eyebrow="Infrastructure" title="Sites">
+        <Link to="/infrastructure/repairs">Building repairs</Link>
         <span className="small muted">
           {surveyed} of {rows.length} surveyed
         </span>

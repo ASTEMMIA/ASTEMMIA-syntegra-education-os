@@ -80,6 +80,44 @@ CREATE TABLE infra.power_system (
 
 CREATE INDEX ix_power_system_tenant_id_institution_id_retired_on ON infra.power_system (tenant_id, institution_id, retired_on);
 
+CREATE TABLE infra.repair_report (
+	reference VARCHAR(20) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	category VARCHAR(16) NOT NULL, 
+	urgency VARCHAR(10) NOT NULL, 
+	location VARCHAR(200) NOT NULL, 
+	title VARCHAR(200) NOT NULL, 
+	description VARCHAR(2000) NOT NULL, 
+	observed_at DATETIME(6) NOT NULL, 
+	status VARCHAR(12) NOT NULL, 
+	reported_at DATETIME(6) NOT NULL, 
+	assigned_to VARCHAR(120), 
+	target_date DATE, 
+	completed_at DATETIME(6), 
+	closed_at DATETIME(6), 
+	history JSON NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_repair_report PRIMARY KEY (id), 
+	CONSTRAINT ck_repair_report_category CHECK (category IN ('roof','walls','floor','doors_windows','toilets','water','electrical','furniture','fence','other')), 
+	CONSTRAINT ck_repair_report_urgency CHECK (urgency IN ('routine','urgent','emergency')), 
+	CONSTRAINT ck_repair_report_status CHECK (status IN ('reported','scheduled','in_progress','completed','verified','declined')), 
+	CONSTRAINT uq_repair_report_tenant_id_reference UNIQUE (tenant_id, reference), 
+	CONSTRAINT fk_repair_report_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_repair_report_tenant_id_institution_id ON infra.repair_report (tenant_id, institution_id);
+
+CREATE INDEX ix_repair_report_tenant_id_status_reported_at ON infra.repair_report (tenant_id, status, reported_at);
+
 CREATE TABLE infra.site_hour (
 	id INTEGER NOT NULL AUTO_INCREMENT, 
 	tenant_id BINARY(16) NOT NULL, 

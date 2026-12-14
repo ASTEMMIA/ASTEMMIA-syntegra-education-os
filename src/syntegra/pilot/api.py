@@ -30,6 +30,7 @@ from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import Conflict, ValidationFailed
 from syntegra.governance import api as governance
 from syntegra.hr import api as hr
+from syntegra.iam import api as iam
 from syntegra.institutions import api as institutions
 from syntegra.institutions.domain import TEMPLATE_COLUMNS
 from syntegra.institutions.models import Institution
@@ -616,3 +617,45 @@ async def top_up_attendance(session: AsyncSession, *, days: int = 30) -> Attenda
         out.marks += act.marks
         out.staff_days += act.staff_days
     return out
+
+
+async def demo_logins(session: AsyncSession, tenant_id: uuid.UUID, domain: str) -> list[str]:
+    """Demonstration sign-ins beside the State's administrator (dev-login only): a works
+    officer and an inspector over the whole tenant, and the head of the government school with
+    the most classes. Safe to run again; returns the logins added."""
+    root = (await governance.get_tenant(session, tenant_id)).root_scope_node_id
+    school = (
+        await session.execute(
+            select(Institution.name, Institution.scope_node_id)
+            .join(ClassGroup, ClassGroup.institution_id == Institution.id)
+            .where(
+                Institution.tenant_id == tenant_id,
+                Institution.status == "active",
+                Institution.ownership == "public",
+                ClassGroup.status == "active",
+            )
+            .group_by(Institution.id, Institution.name, Institution.scope_node_id)
+            .order_by(func.count(ClassGroup.id).desc(), Institution.name)
+            .limit(1)
+            .execution_options(**BYPASS)
+        )
+    ).first()
+    wanted = [
+        (f"works@{domain}", "Works and maintenance officer", "WRK", root),
+        (f"inspector@{domain}", "School inspector", "INSP", root),
+    ]
+    if school is not None:
+        wanted.append(
+            (f"head@{domain}", f"Head, {school.name}"[:120], "HEAD", school.scope_node_id)
+        )
+    added = []
+    with use_context(_system(tenant_id, root, "demo-logins")):
+        for login, name, role, scope in wanted:
+            if await iam.user_by_login(session, tenant_id, login) is not None:
+                continue
+            user = await iam.create_user(
+                session, tenant_id=tenant_id, login=login, display_name=name
+            )
+            await iam.grant_role(session, user_id=user.id, role_code=role, scope_node_id=scope)
+            added.append(f"{login} ({role})")
+    return added

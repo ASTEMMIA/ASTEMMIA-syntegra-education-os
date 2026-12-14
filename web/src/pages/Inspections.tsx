@@ -12,6 +12,7 @@ import { Button, Dl, Empty, ErrorNote, Field, Loading, PageHead, Status, useActi
 import { date, dateTime } from "../format";
 import { localToday } from "./Attendance";
 import type { Items } from "../types";
+import { VideoForm, VideoList, type VideoItem } from "../components/Video";
 
 // --------------------------------------------------------------------------- types
 
@@ -102,6 +103,7 @@ interface InspectionView {
   evidence: Evidence[];
   findings: Finding[];
   actions: Action[];
+  videos: VideoItem[];
 }
 
 type Severity = "none" | "minor" | "major" | "critical";
@@ -425,6 +427,14 @@ export function InspectionPage() {
           {running && <EvidenceForm view={d} done={v.reload} />}
         </section>
       )}
+      {(d.videos.length > 0 || running) && (
+        <section className="panel stack">
+          <h2>Video evidence</h2>
+          {d.videos.length === 0 && <p className="small muted">No videos yet.</p>}
+          <VideoList items={d.videos} href={(id) => `/v1/inspections/${d.row.id}/videos/${id}`} />
+          {running && <InspectionVideoForm view={d} done={v.reload} />}
+        </section>
+      )}
       {d.actions.length > 0 && (
         <section className="panel stack">
           <h2>Improvement actions</h2>
@@ -619,6 +629,25 @@ function EvidenceForm({ view, done }: { view: InspectionView; done: () => void }
       </div>
       <ErrorNote error={act.error} />
     </form>
+  );
+}
+
+function InspectionVideoForm({ view, done }: { view: InspectionView; done: () => void }) {
+  const [area, setArea] = useState(view.framework.areas[0]?.code ?? "");
+  return (
+    <VideoForm path={`/v1/inspections/${view.row.id}/videos`} heading="Add a video" submit="Send video" extra={() => ({ area_code: area })} done={done}>
+      <Field label="Video evidence for">
+        {(id) => (
+          <select id={id} value={area} onChange={(e) => setArea(e.target.value)}>
+            {view.framework.areas.map((a) => (
+              <option key={a.code} value={a.code}>
+                {a.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+    </VideoForm>
   );
 }
 

@@ -122,6 +122,10 @@ Stopped, only the disk and the address are charged: about 6 USD a month. `m7i-fl
    | `SYNTEGRA` | `admin@example.org` | platform administrator |
    | `NG-AB` | `admin@abia.example` | Abia State officer: monitoring dashboard, the example schools |
    | `NG-ARMY` | `army.admin@example.org` | Army education administrator: the Army estate, the Depot school |
+   | `NG-AB` | `head@abia.example` | head of the Abia demonstration school with the most classes: attendance, repair reports |
+   | `NG-AB` | `works@abia.example` | works and maintenance officer: repair reports with video, schedules and finishes repairs |
+   | `NG-AB` | `inspector@abia.example` | school inspector: inspections with video evidence |
+   | `NG-ARMY` | `head@army.example`, `works@army.example`, `inspector@army.example` | the same, in the Army |
 
 ## DNS
 

@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from syntegra.core.errors import TooManyRequests
+from syntegra.platform.media import MAX_VIDEO_BYTES
 
 MAX_KEYS = 50_000  # memory bound: the oldest keys are forgotten first
 
@@ -66,9 +67,15 @@ def limit(request: Request, bucket: str, *, per_minute: int, email: str | None =
 # size is checked first and anything without one is refused (ADR-054, ADR-055).
 UPLOAD_PREFIX = "/v1/provider/applications/"
 MAX_UPLOAD_BODY = 10 * 1024 * 1024 + 64 * 1024  # one 10 MB file and the form around it
+MAX_VIDEO_BODY = MAX_VIDEO_BYTES + 64 * 1024  # one video and its name, time and description
 LIMITS: tuple[tuple[str, str, int], ...] = (
     (UPLOAD_PREFIX, "/documents", MAX_UPLOAD_BODY),
     ("/v1/invoices/", "/deposits", 5 * 1024 * 1024 + 64 * 1024),  # a 5 MB proof
+    # Videos (ADR-056): every route that takes one.
+    ("/v1/inspections/", "/videos", MAX_VIDEO_BODY),
+    ("/v1/infrastructure/sites/", "/repairs", MAX_VIDEO_BODY),
+    ("/v1/infrastructure/repairs/", "/videos", MAX_VIDEO_BODY),
+    ("/v1/infrastructure/repairs/", "/complete", MAX_VIDEO_BODY),
 )
 
 
