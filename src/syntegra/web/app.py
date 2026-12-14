@@ -46,6 +46,7 @@ from syntegra.web.auth import build_keys, token_policy
 from syntegra.web.ratelimit import RateLimiter, UploadSizeLimit
 from syntegra.web.routers import (
     academic,
+    access,
     addresses,
     army,
     assessment,
@@ -221,6 +222,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(providers.public)
     app.include_router(providers.sign_in)
     app.include_router(providers.portal)
+    app.include_router(access.router)
     return app
 
 

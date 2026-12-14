@@ -779,7 +779,8 @@ def main() -> None:
     )
     da.add_argument("--days", type=int, default=30)
     dl = sub.add_parser(
-        "demo-logins", help="demonstration sign-ins: works officer, inspector, a school head"
+        "demo-logins",
+        help="demonstration sign-ins: works, inspector, school head, education administrator",
     )
     dl.add_argument("--tenant-code", default="NG-AB")
     dl.add_argument("--domain", default="abia.example")

@@ -112,6 +112,34 @@ class AccessGrant(Base, Audited):
     revoked_at: Mapped[datetime | None]
 
 
+class AccessRequest(Base, Audited):
+    """A grant of an administrator role waiting for a second administrator (ADR-057): asked for
+    by one person, approved or refused by another, never by the person it is for."""
+
+    __tablename__ = "access_request"
+    __audit_entity__ = "access_request"
+    __table_args__ = (
+        Index(None, "tenant_id", "status"),
+        CheckConstraint("status IN ('pending','approved','refused','cancelled')", name="status"),
+        {"schema": "iam"},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("iam.app_user.id"), nullable=False)
+    role_code: Mapped[str] = mapped_column(String(32), nullable=False)
+    scope_node_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    valid_to: Mapped[date | None]
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
+    requested_by: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    requested_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(500))
+    grant_id: Mapped[uuid.UUID | None]
+
+
 class AuthSession(Base, Audited):
     """A signed-in session: the family that every rotated refresh token belongs to (§8.3)."""
 

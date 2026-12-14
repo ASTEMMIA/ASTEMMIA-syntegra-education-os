@@ -32,6 +32,7 @@ import {
 } from "./pages/ArmyPeople";
 import { InfrastructurePage, SitePage } from "./pages/Infrastructure";
 import { RepairPage, RepairsPage } from "./pages/Repairs";
+import { AccessPage } from "./pages/Access";
 import { InspectionPage, InspectionsPage } from "./pages/Inspections";
 import { NotificationsPage, useNotificationCount } from "./pages/Notifications";
 import { BroadcastsPage } from "./pages/Broadcasts";
@@ -102,6 +103,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/courses", label: "Courses and lectures", show: teacher },
     { to: "/fees", label: "Fees", show: s.can("payment:record", "fee_rules:publish", "invoice:view_pay") && s.cell("invoice:view_pay") !== "A" },
     { to: "/calendar", label: "Calendar", show: s.can("calendar:manage", "curriculum:publish", "class:manage") },
+    { to: "/access", label: "Staff access", show: s.can("user:manage") },
   ];
   const records: NavItem[] = [
     { to: "/", label: "Search", show: true },
@@ -290,6 +292,7 @@ export function App() {
         <Route path="/army/nacoe" element={<NacoePage />} />
         <Route path="/infrastructure" element={<InfrastructurePage />} />
         <Route path="/infrastructure/repairs" element={<RepairsPage />} />
+        <Route path="/access" element={<AccessPage />} />
         <Route path="/infrastructure/repairs/:id" element={<RepairPage />} />
         <Route path="/infrastructure/:id" element={<SitePage />} />
         <Route path="/inspections" element={<InspectionsPage />} />

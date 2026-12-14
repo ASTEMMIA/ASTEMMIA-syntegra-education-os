@@ -291,7 +291,9 @@ async def grant_role(
     return grant.id
 
 
-async def revoke_grant(session: AsyncSession, grant_id: uuid.UUID) -> None:
+async def revoke_grant(
+    session: AsyncSession, grant_id: uuid.UUID, *, reason: str | None = None
+) -> None:
     grant = await session.get(AccessGrant, grant_id)
     if grant is None or grant.revoked_at is not None:
         raise NotFound("active grant not found")
@@ -306,10 +308,49 @@ async def revoke_grant(session: AsyncSession, grant_id: uuid.UUID) -> None:
             aggregate_type="app_user",
             aggregate_id=grant.user_id,
             actor_id=_actor(),
-            payload={"grant_id": str(grant.id)},
+            payload={"grant_id": str(grant.id), **({"reason": reason} if reason else {})},
         ),
     )
     await session.flush()
+
+
+async def close_access(
+    session: AsyncSession, tenant_id: uuid.UUID, person_id: uuid.UUID, reason: str
+) -> int:
+    """When someone stops working here (ADR-057): their account is suspended, every role is
+    withdrawn and requests for them are cancelled. Returns how many roles were withdrawn."""
+    from syntegra.iam.models import AccessRequest
+
+    user = (
+        await session.execute(
+            select(AppUser).where(AppUser.tenant_id == tenant_id, AppUser.person_id == person_id)
+        )
+    ).scalar_one_or_none()
+    if user is None:
+        return 0
+    grants = list(
+        (
+            await session.execute(
+                select(AccessGrant).where(
+                    AccessGrant.user_id == user.id, AccessGrant.revoked_at.is_(None)
+                )
+            )
+        ).scalars()
+    )
+    for g in grants:
+        await revoke_grant(session, g.id, reason=reason)
+    for r in (
+        await session.execute(
+            select(AccessRequest).where(
+                AccessRequest.user_id == user.id, AccessRequest.status == "pending"
+            )
+        )
+    ).scalars():
+        r.status = "cancelled"
+        r.decision_note = reason[:500]
+    user.status = "suspended"
+    await session.flush()
+    return len(grants)
 
 
 async def grants_for(session: AsyncSession, user_id: uuid.UUID) -> list[GrantFacts]:

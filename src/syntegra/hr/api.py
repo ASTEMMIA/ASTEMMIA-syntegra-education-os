@@ -1035,5 +1035,34 @@ async def end_employment(
         r.status = "cancelled"
     staff.status, staff.exit_date, staff.exit_reason = "exited", exit_date, why.value
     _publish(session, staff, events.STAFF_EXITED, {"reason": why.value})
+    # Their account stops and every role is withdrawn (ADR-057).
+    from syntegra.iam import api as iam
+
+    await iam.close_access(
+        session, staff.tenant_id, staff.person_id, f"employment ended: {why.value}"
+    )
     await session.flush()
     return await get_staff(session, staff.id)
+
+
+async def serving_place(session: AsyncSession, person_id: uuid.UUID) -> uuid.UUID | None:
+    """Where a person serves now (their primary post's place), if they are serving staff in the
+    caller's organisation (ADR-057); None otherwise."""
+    ctx = current_context()
+    row = (
+        await session.execute(
+            select(StaffPost.post_scope_id)
+            .join(Staff, Staff.id == StaffPost.staff_id)
+            .where(
+                Staff.tenant_id == ctx.tenant_id,
+                Staff.person_id == person_id,
+                Staff.status == "active",
+                StaffPost.is_primary.is_(True),
+                StaffPost.start_date <= today(),
+                (StaffPost.end_date.is_(None)) | (StaffPost.end_date >= today()),
+            )
+            .limit(1)
+            .execution_options(**{PLATFORM_BYPASS: True})
+        )
+    ).first()
+    return row[0] if row else None

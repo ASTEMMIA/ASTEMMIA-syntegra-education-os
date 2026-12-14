@@ -15,6 +15,7 @@ where it has screens, a browser walk-through.
 | Private education providers | Built (branch `feat/private-providers-portal`) | Provider accounts owning several schools, sign-in with an authenticator app, documents scanned before release, the regulator's queue, requests for information and register of providers, school workspaces, and private schools beside government schools on the monitoring dashboard (ADR-054, migration 0043) |
 | Billing for every school | Built (same branch) | Each school's own payment account and webhook, card, transfer and teller-deposit channels, deposits authorised by a second officer, automatic matching of virtual-account transfers, reconciliation, provider and authority fee totals, the regulator's registration fee (ADR-055, migration 0044) |
 | Video evidence and building repairs | Built (same branch) | One rule for every video (name, time and description of the event; type, size, scan, fingerprint), inspection video evidence, building repair reports from government schools with video sent to the works department over the school, scheduled, completed with video and confirmed by the school (ADR-056, migration 0045) |
+| Staff access and privileges | Built (same branch) | Accounts from HR records for teaching and non-teaching staff and education administrators, roles at a place with a delegation list and clearance limit, second-administrator approval for administrator roles, suspension, access withdrawn when employment ends; new roles NTS and EDA (ADR-057, migration 0046) |
 
 ## Open for the deployment
 * The Army's crest image and records to confirm; Army C reference data (ADR-049, ADR-051).
@@ -28,6 +29,8 @@ where it has screens, a browser walk-through.
   the registration fee amount; Flutterwave, Remita and Monnify (ADR-055).
 * Where each State's works department sits (granting WRK); ClamAV `StreamMaxLength` of at least
   50 MB; retention of videos; repair costs and procurement (ADR-056).
+* Where each State places its education administrators; bulk staff accounts and directory
+  provisioning (ADR-057).
 
 ## Quality gate
 CI (`.github/workflows/ci.yml`): ruff, mypy strict on the domain packages, import-linter, generated

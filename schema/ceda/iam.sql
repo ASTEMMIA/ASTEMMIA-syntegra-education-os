@@ -67,6 +67,28 @@ CREATE TABLE iam.access_grant (
 
 CREATE INDEX ix_access_grant_tenant_id_user_id ON iam.access_grant (tenant_id, user_id);
 
+CREATE TABLE iam.access_request (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	user_id BINARY(16) NOT NULL, 
+	role_code VARCHAR(32) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	valid_to DATE, 
+	reason VARCHAR(500) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	requested_by BINARY(16) NOT NULL, 
+	requested_at DATETIME(6) NOT NULL, 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_note VARCHAR(500), 
+	grant_id BINARY(16), 
+	CONSTRAINT pk_access_request PRIMARY KEY (id), 
+	CONSTRAINT ck_access_request_status CHECK (status IN ('pending','approved','refused','cancelled')), 
+	CONSTRAINT fk_access_request_user_id_app_user FOREIGN KEY(user_id) REFERENCES iam.app_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_access_request_tenant_id_status ON iam.access_request (tenant_id, status);
+
 CREATE TABLE iam.auth_session (
 	id BINARY(16) NOT NULL, 
 	tenant_id BINARY(16) NOT NULL, 

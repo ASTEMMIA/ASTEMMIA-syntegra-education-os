@@ -84,3 +84,5 @@ hangs off one staff record, so it comes first. CEDA §4 (Staff 360) and §27.1 d
   * staff self-service views;
   * future-dated postings that take effect automatically. Today a future date ends the old post at
     approval and the new post becomes current on its date.
+
+**Extended by ADR-057:** accounts and roles for staff are given from the Staff access screen; ending employment suspends the account and withdraws every role.
