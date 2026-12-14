@@ -59,5 +59,13 @@ if [ ! -f "$STATE/demo-loaded" ]; then
   SYNTEGRA_STATE="$STATE" bash "$HERE/seed-demo.sh"
   touch "$STATE/demo-loaded"
 fi
+# Demonstration private providers and schools (ADR-054), once, also on servers seeded before
+# they existed.
+if [ ! -f "$STATE/demo-providers-loaded" ]; then
+  # A server that already has them answers "already loaded"; that must not stop the update.
+  "${compose[@]}" exec -T api python -m syntegra.cli demo-providers \
+    --tenant-code NG-AB --learners 30 --days 10 || echo "demonstration providers not loaded (see above)"
+  touch "$STATE/demo-providers-loaded"
+fi
 docker image prune -f > /dev/null
 echo "== ready: https://$SITE_HOSTNAME/app/"
