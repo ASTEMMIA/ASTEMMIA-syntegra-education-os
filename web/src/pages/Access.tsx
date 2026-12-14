@@ -7,7 +7,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api";
 import { useLoad, useSession } from "../session";
-import { Button, Empty, ErrorNote, Field, Loading, PageHead, Status, useAction } from "../components/ui";
+import { Button, Empty, ErrorNote, Field, Loading, PageHead, useAction } from "../components/ui";
 import { date, dateTime } from "../format";
 import type { Items } from "../types";
 
@@ -141,7 +141,13 @@ function StaffTab() {
                   {x.category === "teaching" ? "Teaching" : "Non-teaching"} · {x.position ?? "No current post"}
                   {x.place ? ` · ${x.place}` : ""}
                 </span>
-                {x.account_status ? <Status value={x.account_status === "active" ? "open" : "withheld"} /> : <span className="small muted">No account</span>}
+                {x.account_status === "active" ? (
+                  <span className="status tone-good">Active</span>
+                ) : x.account_status === "suspended" ? (
+                  <span className="status tone-bad">Suspended</span>
+                ) : (
+                  <span className="small muted">No account</span>
+                )}
                 <button className="link" onClick={() => setOpen(open === x.staff_id ? null : x.staff_id)} aria-expanded={open === x.staff_id}>
                   {open === x.staff_id ? "Close" : "Manage access"}
                 </button>
