@@ -213,6 +213,10 @@ aws s3api put-bucket-encryption --bucket "$B" --server-side-encryption-configura
 
 ## Update to a newer commit
 
+The simplest way, from any computer (or AWS CloudShell) signed in to the project, with no
+Terraform: `bash update-server.sh`. It pulls the branch, packs it, uploads it to the source
+bucket, tells the server to run `syntegra-update` and waits for the result. With Terraform:
+
 ```bash
 ./bundle.sh
 eval "$(aws configure export-credentials --profile default --format env)"
