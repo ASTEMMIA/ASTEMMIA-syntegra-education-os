@@ -2,10 +2,12 @@
 
 **Status:** Accepted 2026-12-15. Extends ADR-007 (development sign-in), ADR-016 (sign-in with
 MFA) and the token rules of CEDA §10.1. Built:
-* Every page shows a **Signed in as** bar: the person's name and user name (login), the
-  organisation, the place they are working at (a school's name, government code and full
-  address; an office's name), and the **sign-in before this one** (time, address, method) with
-  "Not you? Sign out and tell your administrator."
+* The header's top-right corner shows, on two compact rows, the place and role (the "working at"
+  choice) with notifications, then the person's **name and user name** with Sign out. Opening the
+  name shows the organisation, the place they are working at (a school's name, government code
+  and full address; an office's name) and the **sign-in before this one** (time, address,
+  method) with "Not you? Sign out and tell your administrator." (A full-width bar was tried
+  first and replaced at the owner's request: it took too much space.)
 * `GET /v1/me` returns `login`, `place_name`, `place_code`, `place_address`,
   `previous_sign_in_at`, `previous_sign_in_method` and `previous_sign_in_ip`
   (`iam.sign_in_record`, `institutions.institution_at`, `governance.ancestors_nearest_first`).
@@ -33,7 +35,7 @@ which env files cannot carry). Production already required a key; the test serve
 made on the server and never leaving it. An ephemeral key remains only for a single development
 process.
 
-**Identity in view.** The bar is on every page, for every role, on phones too. The place follows
+**Identity in view.** The name and user name are on every page, for every role, on phones too. The place follows
 the "working at" choice, so a person with several places always sees which one they act for. The
 previous sign-in is the person's own session before the current one; an earlier session never
 reports a later one.

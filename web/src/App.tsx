@@ -184,32 +184,32 @@ function Shell({ children }: { children: React.ReactNode }) {
             <label className="sr" htmlFor="scope">
               Working at
             </label>
-            <select id="scope" value={me.active_scope_id} onChange={(e) => void s.switchScope(e.target.value)}>
-              {scopes.map((g) => (
-                <option key={g.scope_node_id} value={g.scope_node_id}>
-                  {g.scope_name ?? "Scope"} · {g.role_name ?? g.role}
-                </option>
-              ))}
-            </select>
-            <NavLink to="/notifications" className="bell" aria-label={notices > 0 ? `Notifications, ${notices} unread` : "Notifications"}>
-              <span aria-hidden="true">🔔</span>
-              {notices > 0 && (
-                <span className="nav-count" aria-hidden="true">
-                  {notices > 99 ? "99+" : notices}
-                </span>
-              )}
-            </NavLink>
-            <span className="me">
-              {me.display_name}
-              {me.login && me.login !== me.display_name && <span className="me-login"> ({me.login})</span>}
-            </span>
-            <button className="link" onClick={() => void s.signOut()}>
-              Sign out
-            </button>
+            <div className="who-row">
+              <select id="scope" value={me.active_scope_id} onChange={(e) => void s.switchScope(e.target.value)}>
+                {scopes.map((g) => (
+                  <option key={g.scope_node_id} value={g.scope_node_id}>
+                    {g.scope_name ?? "Scope"} · {g.role_name ?? g.role}
+                  </option>
+                ))}
+              </select>
+              <NavLink to="/notifications" className="bell" aria-label={notices > 0 ? `Notifications, ${notices} unread` : "Notifications"}>
+                <span aria-hidden="true">🔔</span>
+                {notices > 0 && (
+                  <span className="nav-count" aria-hidden="true">
+                    {notices > 99 ? "99+" : notices}
+                  </span>
+                )}
+              </NavLink>
+            </div>
+            <div className="who-row">
+              <IdentityMenu me={me} />
+              <button className="link" onClick={() => void s.signOut()}>
+                Sign out
+              </button>
+            </div>
           </div>
         </div>
       </header>
-      <IdentityBar me={me} />
       {inRecords && (
         <nav className="subnav" aria-label="Records">
           <div className="subnav-inner">
@@ -410,32 +410,51 @@ const METHOD: Record<string, string> = {
   sms_code: "SMS code",
 };
 
-/** Who is signed in and where they are working, on every page, so nobody works under someone
- * else's account without noticing; and the sign-in before this one, to spot one that was not theirs. */
-export function IdentityBar({ me }: { me: Me }) {
+/** Who is signed in, in the header's top-right corner: the name and user name. Opening it shows
+ * where they are working (a school's name, code and address) and the sign-in before this one, so
+ * nobody works under someone else's account unnoticed and a sign-in that was not theirs stands out. */
+export function IdentityMenu({ me }: { me: Me }) {
   const prev = me.previous_sign_in_at ? new Date(me.previous_sign_in_at) : null;
+  const name = me.display_name ?? me.login ?? "Signed in";
   return (
-    <div className="identity" role="region" aria-label="Signed in as">
-      <div className="identity-inner">
-        <span>
-          Signed in as <strong>{me.display_name ?? me.login}</strong>
-          {me.login && me.login !== me.display_name && <> · user name <strong>{me.login}</strong></>}
-          {me.tenant_code && <> · {me.tenant_code}</>}
-        </span>
-        {me.place_name && (
-          <span>
-            Working at <strong>{me.place_name}</strong>
-            {me.place_code && <> ({me.place_code})</>}
-            {me.place_address && <>, {me.place_address}</>}
-          </span>
-        )}
-        <span className="identity-last">
-          {prev
-            ? <>Previous sign-in {prev.toLocaleString()}{me.previous_sign_in_ip && <> from {me.previous_sign_in_ip}</>}{me.previous_sign_in_method && <> ({METHOD[me.previous_sign_in_method] ?? me.previous_sign_in_method})</>}. Not you? Sign out and tell your administrator.</>
-            : <>This is the first sign-in to this account.</>}
-        </span>
+    <details className="me-menu">
+      <summary className="me" aria-label={`Signed in as ${name}${me.login && me.login !== name ? ` (${me.login})` : ""}`}>
+        {name}
+        {me.login && me.login !== name && <span className="me-login"> ({me.login})</span>}
+      </summary>
+      <div className="me-panel" role="region" aria-label="Signed in as">
+        <dl>
+          <dt>Signed in as</dt>
+          <dd>
+            {name}
+            {me.login && me.login !== name && <> · {me.login}</>}
+            {me.tenant_code && <> · {me.tenant_code}</>}
+          </dd>
+          {me.place_name && (
+            <>
+              <dt>Working at</dt>
+              <dd>
+                {me.place_name}
+                {me.place_code && <> ({me.place_code})</>}
+                {me.place_address && <div className="me-address">{me.place_address}</div>}
+              </dd>
+            </>
+          )}
+          <dt>Previous sign-in</dt>
+          <dd>
+            {prev ? (
+              <>
+                {prev.toLocaleString()}
+                {me.previous_sign_in_ip && <> from {me.previous_sign_in_ip}</>}
+                {me.previous_sign_in_method && <> ({METHOD[me.previous_sign_in_method] ?? me.previous_sign_in_method})</>}
+              </>
+            ) : (
+              "None: this is the first sign-in to this account"
+            )}
+          </dd>
+        </dl>
+        <p className="me-warn">Not you? Sign out and tell your administrator.</p>
       </div>
-    </div>
+    </details>
   );
 }
-
