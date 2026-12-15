@@ -290,5 +290,6 @@ This deletes the server, its disk and data, the address, the bucket, the budget 
 | Certificate warning | DNS not yet pointing at `site_address`; Caddy retries: `sudo docker compose -p syntegra logs caddy` |
 | Setup stopped | `/var/log/syntegra-setup.log`; run `sudo /usr/local/sbin/syntegra-update` to try again |
 | `429 Too Many Requests` pulling images | Docker Hub's limit for anonymous pulls; wait an hour and run `syntegra-update` again |
+| Signed out again and again after signing in | Before 15 December 2026 each web worker signed sign-in tokens with its own random key, so a token from one worker was refused by the other. `setup.sh` now makes one key (`/opt/syntegra/token-key.pem`, readable only by the app) for every worker: run `sudo /usr/local/sbin/syntegra-update`, then sign in again |
 | Emails (such as parent sign-in codes) | `sudo docker compose -p syntegra logs send-email` |
 | Budget email | Stop the server, or `terraform destroy` |

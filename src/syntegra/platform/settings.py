@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     session_max_seconds: int = 7 * 24 * 3600  # absolute limit: re-authenticate after this
     # ES256 private key (PEM). Required outside dev/test; dev/test generate an ephemeral key.
     token_signing_key_pem: SecretStr | None = None
+    # The same key read from a file (a PEM spans lines, which env files cannot carry). Every web
+    # worker must sign with one key: with an ephemeral key per worker, a token signed by one is
+    # refused by the next, and the browser is signed out at random.
+    token_signing_key_file: str | None = None
     # Public keys (PEM) still accepted for verification during key rotation.
     token_verify_keys_pem: list[str] = []
 

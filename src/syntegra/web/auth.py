@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import Request
 
@@ -32,6 +33,9 @@ def build_keys(settings: Settings) -> KeySet:
         return KeySet.from_pem(
             settings.token_signing_key_pem.get_secret_value(), settings.token_verify_keys_pem
         )
+    if settings.token_signing_key_file:
+        pem = Path(settings.token_signing_key_file).read_text(encoding="ascii")
+        return KeySet.from_pem(pem, settings.token_verify_keys_pem)
     if settings.env in ("dev", "test"):
         return KeySet.generate()
     raise RuntimeError("SYNTEGRA_TOKEN_SIGNING_KEY_PEM is required outside dev/test")

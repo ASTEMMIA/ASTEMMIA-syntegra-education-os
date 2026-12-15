@@ -16,9 +16,17 @@ if [ ! -f "$STATE/stack.env" ]; then
     } > "$STATE/stack.env"
   )
 fi
+# One key signs every sign-in token, made here once. Each web worker made its own random key
+# before, so a token from one worker was refused by the next and people were signed out at random.
+if [ ! -s "$STATE/token-key.pem" ]; then
+  (umask 077; openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$STATE/token-key.pem")
+fi
+chown 10001:0 "$STATE/token-key.pem"  # the app's user in the container reads it; nobody else
+chmod 400 "$STATE/token-key.pem"
 (
   umask 077
   cat "$STATE/stack.env"
+  echo "TOKEN_KEY_FILE=$STATE/token-key.pem"
   echo "PUBLIC_BASE_URL=https://$SITE_HOSTNAME"
   echo "CADDYFILE=$STATE/Caddyfile"
   echo "WEB_WORKERS=${WEB_WORKERS:-2}"

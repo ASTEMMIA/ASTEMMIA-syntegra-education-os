@@ -14,6 +14,8 @@ x-app: &app
     SYNTEGRA_PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
     SYNTEGRA_RESIDENCY_REGION: eu-north-1
     SYNTEGRA_DOCUMENT_DIR: /data/documents
+    # One sign-in signing key for every web worker (setup.sh makes it; it never leaves the server).
+    SYNTEGRA_TOKEN_SIGNING_KEY_FILE: /run/secrets/token-key.pem
     # Email: printed to the log unless /opt/syntegra/email.env names an SMTP account (README,
     # "Real email through Gmail"). The password lives only in that root-only file on the server.
     SYNTEGRA_EMAIL_SENDER: ${EMAIL_SENDER:-dev}
@@ -24,6 +26,7 @@ x-app: &app
     SYNTEGRA_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   volumes:
     - documents:/data/documents
+    - ${TOKEN_KEY_FILE}:/run/secrets/token-key.pem:ro
   depends_on:
     api: { condition: service_healthy }
   # The image's health check polls the web port, which only the api service serves.
@@ -81,6 +84,7 @@ services:
       documents-owner: { condition: service_completed_successfully }
     volumes:
       - documents:/data/documents
+      - ${TOKEN_KEY_FILE}:/run/secrets/token-key.pem:ro
       - ../../pilot:/pilot:ro # the example school list for the demonstration data
     command:
       - sh
