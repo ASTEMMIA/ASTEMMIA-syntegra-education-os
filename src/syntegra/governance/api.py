@@ -176,6 +176,11 @@ async def ancestor_ids(session: AsyncSession, node_id: uuid.UUID) -> set[uuid.UU
     return {r.ancestor_id for r in await _ancestry(session, node_id)}
 
 
+async def ancestors_nearest_first(session: AsyncSession, node_id: uuid.UUID) -> list[uuid.UUID]:
+    """The node itself, then its parent, and so on up to the root."""
+    return [r.ancestor_id for r in sorted(await _ancestry(session, node_id), key=lambda r: r.depth)]
+
+
 async def scope_node_by_code(
     session: AsyncSession, tenant_id: uuid.UUID, code: str
 ) -> ScopeNodeView | None:

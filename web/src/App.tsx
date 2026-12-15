@@ -1,3 +1,4 @@
+import type { Me } from "./types";
 import { ExamSeriesPage, ExternalExamsPage } from "./pages/ExternalExams";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router";
 import { useSession } from "./session";
@@ -198,13 +199,17 @@ function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
             </NavLink>
-            <span className="me">{me.display_name}</span>
+            <span className="me">
+              {me.display_name}
+              {me.login && me.login !== me.display_name && <span className="me-login"> ({me.login})</span>}
+            </span>
             <button className="link" onClick={() => void s.signOut()}>
               Sign out
             </button>
           </div>
         </div>
       </header>
+      <IdentityBar me={me} />
       {inRecords && (
         <nav className="subnav" aria-label="Records">
           <div className="subnav-inner">
@@ -397,3 +402,40 @@ export function NeedInstitution() {
     </div>
   );
 }
+
+const METHOD: Record<string, string> = {
+  dev: "development sign-in",
+  oidc: "work account",
+  email_code: "email code",
+  sms_code: "SMS code",
+};
+
+/** Who is signed in and where they are working, on every page, so nobody works under someone
+ * else's account without noticing; and the sign-in before this one, to spot one that was not theirs. */
+export function IdentityBar({ me }: { me: Me }) {
+  const prev = me.previous_sign_in_at ? new Date(me.previous_sign_in_at) : null;
+  return (
+    <div className="identity" role="region" aria-label="Signed in as">
+      <div className="identity-inner">
+        <span>
+          Signed in as <strong>{me.display_name ?? me.login}</strong>
+          {me.login && me.login !== me.display_name && <> · user name <strong>{me.login}</strong></>}
+          {me.tenant_code && <> · {me.tenant_code}</>}
+        </span>
+        {me.place_name && (
+          <span>
+            Working at <strong>{me.place_name}</strong>
+            {me.place_code && <> ({me.place_code})</>}
+            {me.place_address && <>, {me.place_address}</>}
+          </span>
+        )}
+        <span className="identity-last">
+          {prev
+            ? <>Previous sign-in {prev.toLocaleString()}{me.previous_sign_in_ip && <> from {me.previous_sign_in_ip}</>}{me.previous_sign_in_method && <> ({METHOD[me.previous_sign_in_method] ?? me.previous_sign_in_method})</>}. Not you? Sign out and tell your administrator.</>
+            : <>This is the first sign-in to this account.</>}
+        </span>
+      </div>
+    </div>
+  );
+}
+

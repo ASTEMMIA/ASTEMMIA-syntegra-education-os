@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +26,7 @@ from syntegra.iam.domain import (
     role_clearance,
     validate_custom_role,
 )
-from syntegra.iam.models import AccessGrant, AppUser, Role, RolePermission
+from syntegra.iam.models import AccessGrant, AppUser, AuthSession, Role, RolePermission
 from syntegra.platform.outbox import publish
 
 __all__ = [
@@ -204,6 +204,39 @@ async def user_names(
         )
     )
     return {i: n for i, n in rows.all()}
+
+
+@dataclass(frozen=True, slots=True)
+class SignInRecord:
+    """Who is signed in, for the screen's header: the login (user name) and the sign-in before
+    this one, so a person notices if someone else has used their account."""
+
+    login: str
+    previous_at: datetime | None
+    previous_method: str | None
+    previous_ip: str | None
+
+
+async def sign_in_record(
+    session: AsyncSession, user_id: uuid.UUID, current_session_id: uuid.UUID
+) -> SignInRecord:
+    user = await session.get(AppUser, user_id)
+    if user is None:
+        raise NotFound("user not found")
+    current = await session.get(AuthSession, current_session_id)
+    q = select(AuthSession).where(
+        AuthSession.user_id == user_id, AuthSession.id != current_session_id
+    )
+    if current is not None:
+        q = q.where(AuthSession.created_at <= current.created_at)
+    prev = (
+        (await session.execute(q.order_by(AuthSession.created_at.desc()).limit(1)))
+        .scalars()
+        .first()
+    )
+    if prev is None:
+        return SignInRecord(user.login, None, None, None)
+    return SignInRecord(user.login, prev.created_at, prev.method, prev.ip)
 
 
 async def person_of_user(session: AsyncSession, user_id: uuid.UUID | None) -> uuid.UUID | None:

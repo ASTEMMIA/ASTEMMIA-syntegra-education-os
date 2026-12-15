@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -110,6 +110,15 @@ class MeOut(Model):
     active_scope_id: uuid.UUID
     grants: list[GrantOut]
     permissions_here: dict[str, str]
+    # Shown in the header so a person sees whose account this is and where they are working, and
+    # notices a sign-in that was not theirs.
+    login: str | None = None
+    place_name: str | None = None
+    place_code: str | None = None
+    place_address: str | None = None
+    previous_sign_in_at: datetime | None = None
+    previous_sign_in_method: str | None = None
+    previous_sign_in_ip: str | None = None
 
 
 class ChainBreakOut(Model):

@@ -240,6 +240,10 @@ details.panel > summary { cursor: pointer; list-style: revert; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* records sub-navigation */
+.me-login { opacity: .8; }
+.identity { background: var(--panel); border-bottom: 1px solid var(--line); font-size: .82rem; }
+.identity-inner { max-width: 1320px; margin: 0 auto; padding: 6px max(16px, env(safe-area-inset-left)); display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.identity-last { color: var(--muted); }
 .subnav { background: var(--soft); border-bottom: 1px solid var(--line); }
 .subnav-inner { max-width: 1320px; margin: 0 auto; padding: 4px max(16px, env(safe-area-inset-left)); display: flex; gap: 2px; overflow-x: auto; }
 .subnav a { color: var(--ink); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: .88rem; white-space: nowrap; }

@@ -471,6 +471,25 @@ async def get_institution(session: AsyncSession, inst_id: uuid.UUID) -> Institut
     return (await _views(session, [inst]))[0]
 
 
+async def institution_at(
+    session: AsyncSession, scope_ids: list[uuid.UUID]
+) -> InstitutionView | None:
+    """The institution a place belongs to: the first of the scopes (nearest first) that is an
+    institution in the caller's tenant, or None for an office above the schools."""
+    if not scope_ids:
+        return None
+    rows = {
+        i.scope_node_id: i
+        for i in (
+            await session.execute(
+                select(Institution).where(Institution.scope_node_id.in_(scope_ids))
+            )
+        ).scalars()
+    }
+    found = next((rows[s] for s in scope_ids if s in rows), None)
+    return (await _views(session, [found]))[0] if found else None
+
+
 async def _views(session: AsyncSession, items: list[Institution]) -> list[InstitutionView]:
     ids = [i.id for i in items]
     levels: dict[uuid.UUID, list[str]] = {i: [] for i in ids}

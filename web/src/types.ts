@@ -26,6 +26,13 @@ export interface Me {
   active_scope_id: string;
   grants: Grant[];
   permissions_here: Record<string, string>;
+  login?: string | null;
+  place_name?: string | null;
+  place_code?: string | null;
+  place_address?: string | null;
+  previous_sign_in_at?: string | null;
+  previous_sign_in_method?: string | null;
+  previous_sign_in_ip?: string | null;
 }
 
 export interface Institution {

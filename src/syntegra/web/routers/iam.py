@@ -13,6 +13,7 @@ from syntegra.governance import api as governance
 from syntegra.iam import api as iam
 from syntegra.iam.baseline import PERMISSIONS, ROLES
 from syntegra.iam.domain import evaluate
+from syntegra.institutions import api as institutions
 from syntegra.platform.audit_store import verify_day
 from syntegra.platform.models import AuditEvent
 from syntegra.web.deps import UowDep
@@ -35,7 +36,19 @@ async def me(uow: UowDep) -> MeOut:
         s: (await governance.get_scope_node(uow.session, s)).name
         for s in {g.scope_node_id for g in grants}
     }
+    record = await iam.sign_in_record(uow.session, uow.principal.user_id, uow.principal.session_id)
+    chain = await governance.ancestors_nearest_first(uow.session, uow.ctx.scope_node_id)
+    school = await institutions.institution_at(uow.session, chain)
     return MeOut(
+        login=record.login,
+        place_name=school.name
+        if school
+        else (await governance.get_scope_node(uow.session, uow.ctx.scope_node_id)).name,
+        place_code=school.government_code or school.institution_code if school else None,
+        place_address=school.full_address if school else None,
+        previous_sign_in_at=record.previous_at,
+        previous_sign_in_method=record.previous_method,
+        previous_sign_in_ip=record.previous_ip,
         user_id=uow.principal.user_id,
         display_name=names.get(uow.principal.user_id),
         tenant_code=(await governance.get_tenant(uow.session, uow.ctx.tenant_id)).code,
