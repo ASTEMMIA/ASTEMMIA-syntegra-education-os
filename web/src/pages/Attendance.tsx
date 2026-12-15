@@ -94,24 +94,27 @@ function MyDayCard() {
 export function AttendancePage() {
   const s = useSession();
   const amend = s.can("attendance:amend");
+  // Officers who oversee schools (State, LGEA, Army) read the registers but do not mark them.
+  const readOnly = !s.can("attendance:mark", "attendance:amend");
+  const school = amend || readOnly;
   const acad = useAcademicSession();
-  const all = useClasses(amend ? s.institution?.id : undefined, acad.session?.id);
-  const mine = useLoad(() => (amend ? Promise.resolve({ items: [] as ClassRef[] }) : api<Items<ClassRef>>("/v1/my/classes")), [amend]);
-  const classes = (amend ? all.data?.items : mine.data?.items) ?? [];
+  const all = useClasses(school ? s.institution?.id : undefined, acad.session?.id);
+  const mine = useLoad(() => (school ? Promise.resolve({ items: [] as ClassRef[] }) : api<Items<ClassRef>>("/v1/my/classes")), [school]);
+  const classes = (school ? all.data?.items : mine.data?.items) ?? [];
   const [classIdPick, setClassId] = useState("");
   const [on, setOn] = useState(localToday());
   const [sess, setSess] = useState<"am" | "pm">(new Date().getHours() < 12 ? "am" : "pm");
   const [version, setVersion] = useState(0); // bumped on save, so the summaries refresh
   const classId = classIdPick || classes[0]?.id || "";
-  if (amend && !s.institution) return <NeedInstitution />;
+  if (school && !s.institution) return <NeedInstitution />;
   const cls = classes.find((c) => c.id === classId);
   const term = termOn(acad.session, on);
   return (
     <div className="page">
-      <PageHead eyebrow="Attendance" title="Class register" />
-      <MyDayCard />
-      {classes.length === 0 && !(amend ? all.loading : mine.loading) && (
-        <Empty title="No classes">{amend ? "Open classes for this session first." : "You are not a class teacher of any class this session."}</Empty>
+      <PageHead eyebrow="Attendance" title={readOnly ? "Attendance" : "Class register"} />
+      {readOnly ? <p className="small muted">Registers as the school took them. Only the school marks or corrects a register.</p> : <MyDayCard />}
+      {classes.length === 0 && !(school ? all.loading : mine.loading) && (
+        <Empty title="No classes">{school ? "This school has no classes this session." : "You are not a class teacher of any class this session."}</Empty>
       )}
       {classes.length > 0 && (
         <div className="filters">
@@ -127,21 +130,23 @@ export function AttendancePage() {
             )}
           </Field>
           <Field label="Date">{(id) => <input id={id} type="date" value={on} max={localToday()} onChange={(e) => setOn(e.target.value)} />}</Field>
-          <Field label="Register">
-            {(id) => (
-              <select id={id} value={sess} onChange={(e) => setSess(e.target.value as "am" | "pm")}>
-                <option value="am">Morning</option>
-                <option value="pm">Afternoon</option>
-              </select>
-            )}
-          </Field>
+          {!readOnly && (
+            <Field label="Register">
+              {(id) => (
+                <select id={id} value={sess} onChange={(e) => setSess(e.target.value as "am" | "pm")}>
+                  <option value="am">Morning</option>
+                  <option value="pm">Afternoon</option>
+                </select>
+              )}
+            </Field>
+          )}
         </div>
       )}
-      {cls && (
+      {cls && !readOnly && (
         <RegisterSheet key={`${cls.id}${on}${sess}`} classId={cls.id} on={on} sess={sess} amend={amend} onSaved={() => setVersion((v) => v + 1)} />
       )}
       {cls && term && <TermAttendance classId={cls.id} term={term} version={version} />}
-      {amend && s.institution && <SchoolDayPanel institutionId={s.institution.id} on={on} version={version} />}
+      {school && s.institution && <SchoolDayPanel institutionId={s.institution.id} on={on} version={version} />}
     </div>
   );
 }

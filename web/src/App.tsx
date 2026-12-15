@@ -85,7 +85,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/send", label: "SEND", show: s.can("send:manage", "send_plan:approve") || (s.can("send_profile:view") && s.cell("send_profile:view") !== "A") },
     { to: "/adjustments", label: "Adjustments", show: s.can("send_adjustments:view") && !s.can("send:manage") },
     { to: "/send/statutory", label: "Statutory SEND", show: s.can("send_statutory:decide") },
-    { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend") },
+    { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend", "monitoring:view") },
     { to: "/lessons", label: "Lesson register", show: teacher && s.can("attendance:mark") },
     { to: "/absence-requests", label: "Absence requests", show: s.can("attendance:mark", "attendance:amend") },
     { to: "/staff-attendance", label: "Staff attendance", show: s.can("staff_attendance:record") },
