@@ -114,7 +114,7 @@ async def load_demo(
     )
     if done:
         return DemoAdmissions(inst.name, 0, 0, 0)
-    rnd = random.Random(f"{seed}:{inst.id}")  # noqa: S311 (made-up data, not security)
+    rnd = random.Random(f"{seed}:{inst.name}")  # noqa: S311 (made-up data, not security)
     levels = await academic.institution_levels(session, inst.id)
     years = [y.code for y in YEARS.values() if y.level in levels][:6] or ["P1"]
     srcs = [await pl.add_source(session, inst.id, n, k, cost, demo=True) for n, k, cost in SOURCES]
