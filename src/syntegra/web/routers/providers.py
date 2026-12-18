@@ -240,6 +240,7 @@ async def application(reference: Reference, p: PortalDep) -> JSONResponse:
 
 @portal.post("/applications", status_code=201, summary="Apply to register another school")
 async def add_school(body: SchoolForm, request: Request, p: PortalDep) -> JSONResponse:
+    limit(request, "provider-apply", per_minute=PER_MINUTE)
     payload = body.model_dump(mode="json")
     key, digest, done = await replay(p.uow, request, payload)
     if done:
@@ -273,6 +274,7 @@ async def upload(
     kind: Annotated[Literal["cac_certificate", "premises", "safety", "other"], Form()],
     file: Annotated[UploadFile, File()],
 ) -> JSONResponse:
+    limit(request, "provider-upload", per_minute=PER_MINUTE * 2)
     data = await file.read(providers.MAX_DOC_BYTES + 1)
     key, digest, done = await replay(
         p.uow,
@@ -348,6 +350,7 @@ async def download(
 async def answer(
     reference: Reference, body: Answer, request: Request, p: PortalDep
 ) -> JSONResponse:
+    limit(request, "provider-answer", per_minute=PER_MINUTE)
     key, digest, done = await replay(p.uow, request, {"reference": reference, **body.model_dump()})
     if done:
         return done
@@ -385,6 +388,8 @@ async def workspace(
     institution_id: uuid.UUID, request: Request, policy: PolicyDep, p: PortalDep
 ) -> JSONResponse:
     from syntegra.web.routers.auth import _token_body
+
+    limit(request, "provider-workspace", per_minute=PER_MINUTE)
 
     user_id = await providers.workspace_account(p.uow.session, p.provider, institution_id)
     ip, ua = (request.client.host if request.client else None, request.headers.get("User-Agent"))
@@ -434,6 +439,8 @@ async def pay_fee(reference: Reference, request: Request, p: PortalDep) -> JSONR
     from syntegra.billing import api as bil
     from syntegra.billing import channels as ch
     from syntegra.core.errors import Conflict
+
+    limit(request, "provider-fee", per_minute=PER_MINUTE)
     from syntegra.institutions import registration
     from syntegra.platform.payments import PaystackGateway
 

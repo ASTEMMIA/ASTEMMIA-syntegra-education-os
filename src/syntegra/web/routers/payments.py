@@ -30,12 +30,15 @@ from syntegra.core.clock import today
 from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import Forbidden, NotFound, ValidationFailed
 from syntegra.web.deps import UowDep, remember, replay
+from syntegra.web.ratelimit import limit
 from syntegra.web.routers.billing import _invoice_ctx
 from syntegra.web.routers.common import dump, require_any
 from syntegra.web.schemas import Model
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1", tags=["fees"])
+# Gateway notices a minute from one address: generous, so the gateway's retries always pass.
+WEBHOOK_PER_MINUTE = 300
 webhooks = APIRouter(prefix="/v1/payments", tags=["fees"])
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -179,6 +182,7 @@ async def reconciliation(
     include_in_schema=False,
 )
 async def account_webhook(key: str, request: Request) -> JSONResponse:
+    limit(request, "webhook-account", per_minute=WEBHOOK_PER_MINUTE)  # before any work
     body = await request.body()
     async with request.app.state.sessionmaker() as session, session.begin():
         account = await ch.by_webhook_key(session, key[:64])

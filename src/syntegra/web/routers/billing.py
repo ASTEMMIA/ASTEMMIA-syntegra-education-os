@@ -22,6 +22,7 @@ from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.iam import api as iam
 from syntegra.platform.payments import PaymentGateway, PaystackGateway
 from syntegra.web.deps import UowDep, remember, replay
+from syntegra.web.ratelimit import limit
 from syntegra.web.routers.common import dump, is_parent_only, may_view_learner, require_any
 from syntegra.web.schemas import Model
 
@@ -622,6 +623,8 @@ async def remit(
 
 # --------------------------------------------------------------------------- gateway webhooks
 
+# Gateway notices a minute from one address: generous, so the gateway's retries always pass.
+WEBHOOK_PER_MINUTE = 300
 webhooks = APIRouter(prefix="/v1/payments", tags=["fees"])
 
 
@@ -647,6 +650,7 @@ async def _apply_gateway(
 
 @webhooks.post("/webhooks/paystack", summary="Paystack webhook (signed)", include_in_schema=False)
 async def paystack_webhook(request: Request) -> JSONResponse:
+    limit(request, "webhook-paystack", per_minute=WEBHOOK_PER_MINUTE)  # before any work
     body = await request.body()
     gateway = request.app.state.payment_gateway
     if not gateway.signature_ok(body, request.headers.get("x-paystack-signature")):
