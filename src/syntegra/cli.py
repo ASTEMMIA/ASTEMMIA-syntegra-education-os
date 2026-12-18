@@ -341,6 +341,59 @@ async def demo_logins(tenant_code: str, domain: str) -> int:
     return 0
 
 
+async def demo_finance(
+    tenant_code: str, institution: str | None, bursar: str, head: str, levies: bool
+) -> int:
+    """Demonstration finances for one school (ADR-061): the term billed, fees paid, spending
+    recorded and approved, finished months reconciled. The school is the head's when not named.
+    Safe to run again. Never in production."""
+    from sqlalchemy import select
+
+    from syntegra.academic.models import ClassGroup  # noqa: F401 (mapper)
+    from syntegra.billing import demo as finance_demo
+    from syntegra.institutions.models import Institution
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        tenant = await governance.tenant_by_code(session, tenant_code)
+        if tenant is None:
+            raise SystemExit(f"{tenant_code} not found")
+        users = {}
+        for login in (bursar, head):
+            u = await iam.user_by_login(session, tenant.id, login)
+            if u is None:
+                raise SystemExit(f"{login} not found: run demo-logins first")
+            users[login] = u
+        root = tenant.root_scope_node_id
+        with use_context(
+            RequestContext(tenant.id, root, None, system=True, purpose="demo-finance")
+        ):
+            if institution:
+                q = select(Institution).where(Institution.name == institution)
+            else:
+                grants = await iam.grants_for(session, users[head].id)
+                scopes = [g.scope_node_id for g in grants if g.role_code == "HEAD"]
+                q = select(Institution).where(Institution.scope_node_id.in_(scopes))
+            inst = (await session.execute(q)).scalars().first()
+        if inst is None:
+            raise SystemExit("school not found")
+        out = await finance_demo.load_school_finance(
+            session,
+            tenant_id=tenant.id,
+            institution_id=inst.id,
+            institution_scope=inst.scope_node_id,
+            bursar=users[bursar].id,
+            head=users[head].id,
+            government_levies=levies,
+        )
+    await engine.dispose()
+    print(json.dumps({"school": inst.name} | dataclasses.asdict(out), indent=2))
+    return 0
+
+
 async def reissue_settings(tenant_code: str, fee_naira: int, emails: list[str]) -> int:
     """Set an organisation's certificate reissue fee and the statutory bodies told of each
     reissue (ADR-058). A fee of 0 stops online reissue."""
@@ -915,6 +968,19 @@ def main() -> None:
     )
     dl.add_argument("--tenant-code", default="NG-AB")
     dl.add_argument("--domain", default="abia.example")
+    df = sub.add_parser(
+        "demo-finance",
+        help="demonstration finances for a school: fees billed and paid, spending, reconciliation",
+    )
+    df.add_argument("--tenant-code", default="NG-AB")
+    df.add_argument("--institution", help="the school's name (default: the head's school)")
+    df.add_argument("--bursar", default="bursar@abia.example")
+    df.add_argument("--head", default="head@abia.example")
+    df.add_argument(
+        "--government-levies",
+        action="store_true",
+        help="set PTA, development and examination levies where the State charges no tuition",
+    )
     rs = sub.add_parser(
         "reissue-settings", help="certificate reissue fee and statutory notice emails (ADR-058)"
     )
@@ -1030,6 +1096,18 @@ def main() -> None:
         raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
     elif args.cmd == "demo-attendance":
         raise SystemExit(asyncio.run(demo_attendance(args.days)))
+    elif args.cmd == "demo-finance":
+        raise SystemExit(
+            asyncio.run(
+                demo_finance(
+                    args.tenant_code,
+                    args.institution,
+                    args.bursar,
+                    args.head,
+                    args.government_levies,
+                )
+            )
+        )
     elif args.cmd == "demo-logins":
         raise SystemExit(asyncio.run(demo_logins(args.tenant_code, args.domain)))
     elif args.cmd == "reissue-settings":

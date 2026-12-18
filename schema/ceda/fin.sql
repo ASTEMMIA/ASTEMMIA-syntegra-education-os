@@ -185,6 +185,34 @@ CREATE TABLE fin.access_fee_schedule (
 	CONSTRAINT fk_access_fee_schedule_fee_rule_id_fee_rule FOREIGN KEY(fee_rule_id) REFERENCES fin.fee_rule (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE fin.bank_reconciliation (
+	institution_id BINARY(16) NOT NULL, 
+	month VARCHAR(7) NOT NULL, 
+	statement_minor BIGINT NOT NULL, 
+	book_minor BIGINT NOT NULL, 
+	income_minor BIGINT NOT NULL, 
+	spent_minor BIGINT NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	note VARCHAR(500), 
+	reconciled_by BINARY(16), 
+	reconciled_at DATETIME(6) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_bank_reconciliation PRIMARY KEY (id), 
+	CONSTRAINT ck_bank_reconciliation_status CHECK (status IN ('reconciled','difference')), 
+	CONSTRAINT fk_bank_reconciliation_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_bank_reconciliation_tenant_id_institution_id_month ON fin.bank_reconciliation (tenant_id, institution_id, month);
+
 CREATE TABLE fin.billing_run (
 	institution_id BINARY(16) NOT NULL, 
 	period_id BINARY(16) NOT NULL, 
@@ -214,6 +242,46 @@ CREATE TABLE fin.billing_run (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_billing_run_tenant_id_institution_id_period_id ON fin.billing_run (tenant_id, institution_id, period_id);
+
+CREATE TABLE fin.expense (
+	number VARCHAR(20) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	spent_on DATE NOT NULL, 
+	category VARCHAR(24) NOT NULL, 
+	payee VARCHAR(120) NOT NULL, 
+	description VARCHAR(500) NOT NULL, 
+	amount_minor BIGINT NOT NULL, 
+	currency VARCHAR(3) NOT NULL, 
+	method VARCHAR(14) NOT NULL, 
+	reference VARCHAR(60), 
+	status VARCHAR(10) NOT NULL, 
+	recorded_by BINARY(16), 
+	recorded_at DATETIME(6) NOT NULL, 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_note VARCHAR(300), 
+	journal_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_expense PRIMARY KEY (id), 
+	CONSTRAINT uq_expense_tenant_id_number UNIQUE (tenant_id, number), 
+	CONSTRAINT ck_expense_status CHECK (status IN ('pending','approved','rejected')), 
+	CONSTRAINT ck_expense_method CHECK (method IN ('bank_transfer','cash','cheque','pos')), 
+	CONSTRAINT ck_expense_amount CHECK (amount_minor > 0), 
+	CONSTRAINT fk_expense_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_expense_tenant_id_institution_id_spent_on ON fin.expense (tenant_id, institution_id, spent_on);
+
+CREATE INDEX ix_expense_tenant_id_institution_id_status ON fin.expense (tenant_id, institution_id, status);
 
 CREATE TABLE fin.funding_award (
 	learner_id BINARY(16) NOT NULL, 

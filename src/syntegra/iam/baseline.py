@@ -15,7 +15,7 @@ ROLES: dict[str, str] = {
     "DSL": "Designated Safeguarding Lead",
     "SENCO": "SEND coordinator",
     "REG": "Registrar",
-    "FINO": "Finance officer",
+    "FINO": "Bursar / finance officer",
     "IADM": "Institution administrator",
     "HEAD": "Head / principal",
     "CURA": "Curriculum authority",
@@ -219,6 +219,18 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "infrastructure:repair",
             "Infrastructure — act on building repair reports (works department)",
             T.INTERNAL,
+        ),
+        # School expenses and bank reconciliation (ADR-061)
+        PermissionDef("expense:record", "Expenses — record the school's spending", T.CONFIDENTIAL),
+        PermissionDef(
+            "expense:approve",
+            "Expenses — approve or reject spending another officer recorded",
+            T.CONFIDENTIAL,
+        ),
+        PermissionDef(
+            "finance:reconcile",
+            "Finance — reconcile the books with the bank statement each month",
+            T.CONFIDENTIAL,
         ),
         # Safeguarding (sg, CEDA §8.5, ADR-041): triage, record and decide on cases
         PermissionDef(
@@ -659,6 +671,14 @@ def _parse() -> dict[str, dict[str, Cell]]:
         "user:manage",
     ):
         roles["EDA"][perm] = Cell.YES
+    # School expenses and bank reconciliation (ADR-061): the bursar records spending and
+    # reconciles each month; the head approves spending (never their own); the institution
+    # administrator may do either. Those who see the school's fees see the summary.
+    for role in ("FINO", "IADM"):
+        roles[role]["expense:record"] = Cell.YES
+        roles[role]["finance:reconcile"] = Cell.YES
+    for role in ("HEAD", "IADM"):
+        roles[role]["expense:approve"] = Cell.YES
     return roles
 
 

@@ -64,6 +64,7 @@ from syntegra.web.routers import (
     education_bodies,
     entrance,
     external_exams,
+    finance,
     governance,
     health,
     iam,
@@ -198,6 +199,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(assessment.router)
     app.include_router(curriculum.router)
     app.include_router(catalogue.router)
+    app.include_router(finance.router)
     app.include_router(daybook.router)
     app.include_router(portal.router)
     app.include_router(infrastructure.router)

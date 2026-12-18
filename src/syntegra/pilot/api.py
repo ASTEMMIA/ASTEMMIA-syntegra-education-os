@@ -621,8 +621,9 @@ async def top_up_attendance(session: AsyncSession, *, days: int = 30) -> Attenda
 
 async def demo_logins(session: AsyncSession, tenant_id: uuid.UUID, domain: str) -> list[str]:
     """Demonstration sign-ins beside the State's administrator (dev-login only): a works
-    officer and an inspector over the whole tenant, the head of the government school with the
-    most classes, and an education administrator over that school's LGEA. Safe to run again;
+    officer and an inspector over the whole tenant, the head and the bursar of the government
+    school with the most classes, and an education administrator over that school's LGEA. Safe
+    to run again;
     returns the logins added."""
     root = (await governance.get_tenant(session, tenant_id)).root_scope_node_id
     school = (
@@ -657,6 +658,9 @@ async def demo_logins(session: AsyncSession, tenant_id: uuid.UUID, domain: str) 
         )
         wanted.append(
             (f"education.admin@{domain}", "Education administrator", "EDA", school.parent_scope_id)
+        )
+        wanted.append(
+            (f"bursar@{domain}", f"Bursar, {school.name}"[:120], "FINO", school.scope_node_id)
         )
     added = []
     with use_context(_system(tenant_id, root, "demo-logins")):

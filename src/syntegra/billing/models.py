@@ -440,3 +440,68 @@ class DepositClaim(Base, TenantScoped):
     decided_at: Mapped[datetime | None]
     reason: Mapped[str | None] = mapped_column(String(300))
     payment_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("fin.payment.id"))
+
+
+class Expense(Base, TenantScoped):
+    """Money the school spent (ADR-061). Recorded by the bursar, approved or rejected by a
+    second officer (never the one who recorded it); on approval it is posted to the ledger
+    (expense against bank and cash), so the month's books can be reconciled with the bank."""
+
+    __tablename__ = "expense"
+    __audit_entity__ = "expense"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "number"),
+        CheckConstraint("status IN ('pending','approved','rejected')", name="status"),
+        CheckConstraint("method IN ('bank_transfer','cash','cheque','pos')", name="method"),
+        CheckConstraint("amount_minor > 0", name="amount"),
+        Index(None, "tenant_id", "institution_id", "status"),
+        Index(None, "tenant_id", "institution_id", "spent_on"),
+        {"schema": S},
+    )
+
+    number: Mapped[str] = mapped_column(String(20), nullable=False)  # EXP-2026-000001
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    spent_on: Mapped[date] = mapped_column(nullable=False)
+    category: Mapped[str] = mapped_column(String(24), nullable=False)
+    payee: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    amount_minor: Mapped[int] = mapped_column(BigInt, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="NGN")
+    method: Mapped[str] = mapped_column(String(14), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(60))  # cheque or transfer reference
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
+    recorded_by: Mapped[uuid.UUID | None]
+    recorded_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(300))
+    journal_id: Mapped[uuid.UUID | None]
+
+
+class BankReconciliation(Base, TenantScoped):
+    """One month's bank reconciliation (ADR-061): the bank statement's closing balance against
+    the books' bank and cash balance at the month's end. A difference must be explained; a later
+    reconciliation of the same month supersedes an earlier one (both are kept)."""
+
+    __tablename__ = "bank_reconciliation"
+    __audit_entity__ = "bank_reconciliation"
+    __table_args__ = (
+        CheckConstraint("status IN ('reconciled','difference')", name="status"),
+        Index(None, "tenant_id", "institution_id", "month"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    month: Mapped[str] = mapped_column(String(7), nullable=False)  # 2026-11
+    statement_minor: Mapped[int] = mapped_column(BigInt, nullable=False)
+    book_minor: Mapped[int] = mapped_column(BigInt, nullable=False)
+    income_minor: Mapped[int] = mapped_column(BigInt, nullable=False)  # into bank in the month
+    spent_minor: Mapped[int] = mapped_column(BigInt, nullable=False)  # out of bank in the month
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(500))
+    reconciled_by: Mapped[uuid.UUID | None]
+    reconciled_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)

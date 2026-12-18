@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
-import { useLoad } from "../session";
+import { useLoad, useSession } from "../session";
+import { FinanceTiles, useCategories, type FinanceSummary } from "./Finance";
 import { ErrorNote, Loading, PageHead } from "../components/ui";
 import { NEED } from "./Send";
 import { gapCounts, of, Score, type NodeLine, type Status } from "./Compliance";
@@ -332,6 +333,7 @@ export function MonitoringPage() {
         <Tile label="Records digitised" value={n(d.documents)} note="Documents in the repository" />
         <Tile label="Messages, last 7 days" value={n(d.messages_7_days)} note="Counted only; no content" />
       </section>
+      <SchoolFinance />
       <div className="two">
         <section className="panel stack">
           <h2>Learners by level</h2>
@@ -567,6 +569,33 @@ function SendSection({ x }: { x: SendSummary }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** At a school: its fees, spending and bank reconciliation (ADR-061), for the head and those
+ * who oversee the school. */
+function SchoolFinance() {
+  const s = useSession();
+  const inst = s.institution;
+  const names = useCategories();
+  const may = s.can("invoice:view_pay", "expense:approve", "expense:record", "finance:reconcile");
+  const f = useLoad(() => (inst && may ? api<FinanceSummary>(`/v1/institutions/${inst.id}/finance-summary`) : Promise.resolve(null)), [inst?.id, may]);
+  if (!inst || !may || !f.data) return f.error ? <ErrorNote error={f.error} /> : null;
+  return (
+    <section className="panel stack" aria-label="School finances">
+      <h2>
+        School finances · {inst.name}
+        {s.can("expense:record", "expense:approve", "finance:reconcile") && (
+          <>
+            {" "}
+            <Link to="/finance" className="small">
+              Open
+            </Link>
+          </>
+        )}
+      </h2>
+      <FinanceTiles s={f.data} names={names} />
     </section>
   );
 }
