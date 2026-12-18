@@ -53,6 +53,7 @@ from syntegra.web.routers import (
     army,
     assessment,
     attendance,
+    attendance_smis,
     auth,
     billing,
     catalogue,
@@ -199,6 +200,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(notifications.router)
     app.include_router(monitoring.router)
     app.include_router(attendance.router)
+    app.include_router(attendance_smis.router)  # attendance, complete (ADR-062)
     app.include_router(external_exams.router)
     app.include_router(assessment.router)
     app.include_router(curriculum.router)

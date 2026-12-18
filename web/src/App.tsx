@@ -15,6 +15,7 @@ import { ArchivesPage, BillingPage, OcrQueuePage, TransferPage } from "./pages/R
 import { OversightPage } from "./pages/Oversight";
 import { ClassPage, ClassesPage, MyClassesPage } from "./pages/Classes";
 import { AdmissionsPage } from "./pages/Admissions";
+import { AttendanceOfficePage } from "./pages/AttendanceOffice";
 import { EnquirePage } from "./pages/Enquire";
 import { ImportPage, LearnerPage, LearnersPage } from "./pages/Learners";
 import { LearnerRecordPage, MyRecordPage } from "./pages/LearnerRecord";
@@ -87,6 +88,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/adjustments", label: "Adjustments", show: s.can("send_adjustments:view") && !s.can("send:manage") },
     { to: "/send/statutory", label: "Statutory SEND", show: s.can("send_statutory:decide") },
     { to: "/attendance", label: "Attendance", show: s.can("attendance:mark", "attendance:amend", "monitoring:view") },
+    { to: "/attendance-office", label: "Attendance office", show: s.can("attendance:amend", "monitoring:view") },
     { to: "/lessons", label: "Lesson register", show: teacher && s.can("attendance:mark") },
     { to: "/absence-requests", label: "Absence requests", show: s.can("attendance:mark", "attendance:amend") },
     { to: "/staff-attendance", label: "Staff attendance", show: s.can("staff_attendance:record") },
@@ -310,6 +312,7 @@ export function App() {
         <Route path="/inspections" element={<InspectionsPage />} />
         <Route path="/inspections/:id" element={<InspectionPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
+        <Route path="/attendance-office" element={<AttendanceOfficePage />} />
         <Route path="/staff-attendance" element={<StaffAttendancePage />} />
         <Route path="/lessons" element={<LessonsPage />} />
         <Route path="/absence-requests" element={<AbsenceRequestsPage />} />

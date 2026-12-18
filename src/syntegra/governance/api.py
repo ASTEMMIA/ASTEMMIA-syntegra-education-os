@@ -588,8 +588,11 @@ async def set_config(
     value: Any,
     valid_from: date | None = None,
     locked_below: bool = False,
+    replace_same_day: bool = False,
 ) -> uuid.UUID:
-    """Write a new version of a setting at a scope in the caller's tenant (ctx-checked)."""
+    """Write a new version of a setting at a scope in the caller's tenant (ctx-checked). With
+    ``replace_same_day``, a version that starts on the same day is changed in place rather than
+    refused (a school correcting a setting it made earlier that day)."""
     from datetime import timedelta
 
     from syntegra.core.clock import today
@@ -615,6 +618,10 @@ async def set_config(
         .first()
     )
     if current is not None:
+        if replace_same_day and start == current.valid_from:
+            current.value, current.locked_below = value, locked_below
+            await session.flush()
+            return current.id
         if start <= current.valid_from:
             raise Conflict("a newer version already starts on or after this date")
         current.valid_to = start - timedelta(days=1)

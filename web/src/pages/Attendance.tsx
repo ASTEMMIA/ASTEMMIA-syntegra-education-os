@@ -26,6 +26,17 @@ interface Mark {
   reason: string | null;
   demo: boolean;
   request: string | null;
+  code?: string | null;
+  minutes_late?: number | null;
+}
+
+/** A school's attendance code (ADR-062). */
+export interface Code {
+  code: string;
+  label: string;
+  meaning: "present" | "off_site" | "late" | "authorised" | "unauthorised";
+  status: Status;
+  active: boolean;
 }
 
 interface Register {
@@ -156,6 +167,8 @@ function RegisterSheet({ classId, on, sess, amend, onSaved }: { classId: string;
   const [marks, setMarks] = useState<Marks>({});
   const [why, setWhy] = useState("");
   const [saved, setSaved] = useState(false);
+  const inst = useSession().institution;
+  const codes = useLoad(() => (inst ? api<Items<Code>>(`/v1/institutions/${inst.id}/attendance-codes`) : Promise.resolve(null)), [inst?.id]);
   useEffect(() => {
     if (!r.data) return;
     setMarks(Object.fromEntries(r.data.marks.map((m) => [m.learner_id, initialMark(m)])));
@@ -168,7 +181,13 @@ function RegisterSheet({ classId, on, sess, amend, onSaved }: { classId: string;
         json: {
           on,
           session: sess,
-          marks: Object.entries(marks).map(([learner_id, m]) => ({ learner_id, status: m.status, reason: m.reason || null })),
+          marks: Object.entries(marks).map(([learner_id, m]) => ({
+            learner_id,
+            status: m.status,
+            reason: m.reason || null,
+            code: m.code || null,
+            arrived_at: m.status === "late" && m.arrived ? m.arrived : null,
+          })),
           amend_reason: why || null,
         },
       }),
@@ -202,6 +221,7 @@ function RegisterSheet({ classId, on, sess, amend, onSaved }: { classId: string;
       <MarkRows
         rows={x.marks.map((m) => ({ ...m, note: m.request ? <RequestNote text={m.request} /> : null }))}
         marks={marks}
+        codes={codes.data?.items.filter((c) => c.active)}
         onChange={(next) => {
           setSaved(false);
           setMarks(next);
@@ -233,11 +253,15 @@ function RegisterSheet({ classId, on, sess, amend, onSaved }: { classId: string;
   );
 }
 
-export type Marks = Record<string, { status: Status; reason: string }>;
+export type Marks = Record<string, { status: Status; reason: string; code?: string; arrived?: string }>;
 
 /** A mark to start from: what was recorded, else excused if an approved request covers the day. */
-export function initialMark(m: { status: Status | null; reason: string | null; request?: string | null }): { status: Status; reason: string } {
-  if (m.status) return { status: m.status, reason: m.reason ?? "" };
+export function initialMark(m: { status: Status | null; reason: string | null; request?: string | null; code?: string | null }): {
+  status: Status;
+  reason: string;
+  code?: string;
+} {
+  if (m.status) return { status: m.status, reason: m.reason ?? "", ...(m.code ? { code: m.code } : {}) };
   if (m.request?.endsWith("(approved)")) return { status: "excused", reason: m.request.replace(" (approved)", "") };
   return { status: "present", reason: "" };
 }
@@ -246,15 +270,27 @@ export function RequestNote({ text }: { text: string }) {
   return <span className={`badge ${text.endsWith("(approved)") ? "good" : "warn"}`}>Absence request: {text}</span>;
 }
 
-/** One row per learner: present, late, absent, excused (with a reason). */
+/** The codes that fit a mark: authorised codes for an excused absence, unauthorised ones for
+ * an absence (ADR-062). */
+export function codesFor(codes: Code[], status: Status): Code[] {
+  if (status === "excused") return codes.filter((c) => c.meaning === "authorised");
+  if (status === "absent") return codes.filter((c) => c.meaning === "unauthorised" && c.code !== "U");
+  if (status === "present") return codes.filter((c) => c.meaning === "present" || c.meaning === "off_site");
+  return [];
+}
+
+/** One row per learner: present, late, absent, excused (with a reason); with the school's codes,
+ * an arrival time for a late mark and a code for an absence. */
 export function MarkRows({
   rows,
   marks,
   onChange,
+  codes,
 }: {
   rows: { learner_id: string; name: string; demo: boolean; note?: ReactNode }[];
   marks: Marks;
   onChange: (next: Marks) => void;
+  codes?: Code[];
 }) {
   return (
     <ol className="register">
@@ -275,12 +311,38 @@ export function MarkRows({
                   aria-label={st.label}
                   title={st.label}
                   className={`seg seg-${st.value} ${cur.status === st.value ? "on" : ""}`}
-                  onClick={() => onChange({ ...marks, [m.learner_id]: { ...cur, status: st.value } })}
+                  onClick={() => onChange({ ...marks, [m.learner_id]: { status: st.value, reason: st.value === "excused" ? cur.reason : "" } })}
                 >
                   {st.short}
                 </button>
               ))}
             </span>
+            {codes && cur.status === "late" && (
+              <input
+                type="time"
+                aria-label={`${m.name}: arrived at`}
+                title="Arrived at"
+                value={cur.arrived ?? ""}
+                onChange={(e) => onChange({ ...marks, [m.learner_id]: { ...cur, arrived: e.target.value } })}
+              />
+            )}
+            {codes && codesFor(codes, cur.status).length > 0 && (
+              <select
+                aria-label={`${m.name}: code`}
+                value={cur.code ?? ""}
+                onChange={(e) => {
+                  const c = codes.find((x) => x.code === e.target.value);
+                  onChange({ ...marks, [m.learner_id]: { ...cur, code: e.target.value || undefined, reason: cur.status === "excused" && c ? c.label : cur.reason } });
+                }}
+              >
+                <option value="">{cur.status === "absent" ? "No reason yet" : "Code…"}</option>
+                {codesFor(codes, cur.status).map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} · {c.label}
+                  </option>
+                ))}
+              </select>
+            )}
             {cur.status === "excused" && (
               <input
                 aria-label={`${m.name}: reason for absence`}

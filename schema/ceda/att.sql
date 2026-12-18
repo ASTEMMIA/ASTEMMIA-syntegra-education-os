@@ -18,6 +18,138 @@ CREATE TABLE att.school_closure (
 	CONSTRAINT uq_school_closure_tenant_id_scope_node_id_on_date UNIQUE (tenant_id, scope_node_id, on_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE att.attendance_code (
+	institution_id BINARY(16) NOT NULL, 
+	code VARCHAR(2) NOT NULL, 
+	label VARCHAR(60) NOT NULL, 
+	meaning VARCHAR(12) NOT NULL, 
+	active BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_attendance_code PRIMARY KEY (id), 
+	CONSTRAINT uq_attendance_code_institution_id_code UNIQUE (institution_id, code), 
+	CONSTRAINT ck_attendance_code_meaning CHECK (meaning IN ('present','off_site','late','authorised','unauthorised')), 
+	CONSTRAINT fk_attendance_code_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE att.attendance_intervention (
+	institution_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	kind VARCHAR(16) NOT NULL, 
+	status VARCHAR(6) NOT NULL, 
+	opened_on DATE NOT NULL, 
+	review_on DATE NOT NULL, 
+	rate_at_start NUMERIC(5, 2), 
+	rate_at_review NUMERIC(5, 2), 
+	plan VARCHAR(1000) NOT NULL, 
+	outcome VARCHAR(1000), 
+	owner_user_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_attendance_intervention PRIMARY KEY (id), 
+	CONSTRAINT ck_attendance_intervention_kind CHECK (kind IN ('letter','meeting','attendance_plan','home_visit','referral','other')), 
+	CONSTRAINT ck_attendance_intervention_status CHECK (status IN ('open','closed')), 
+	CONSTRAINT fk_attendance_intervention_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_attendance_intervention_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_attendance_intervention_institution_id_status ON att.attendance_intervention (institution_id, status);
+
+CREATE INDEX ix_attendance_intervention_learner_id ON att.attendance_intervention (learner_id);
+
+CREATE TABLE att.day_period (
+	institution_id BINARY(16) NOT NULL, 
+	kind VARCHAR(12) NOT NULL, 
+	code VARCHAR(8) NOT NULL, 
+	label VARCHAR(60) NOT NULL, 
+	starts_at TIME NOT NULL, 
+	ends_at TIME NOT NULL, 
+	register_closes_at TIME, 
+	position INTEGER NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_day_period PRIMARY KEY (id), 
+	CONSTRAINT uq_day_period_institution_id_code UNIQUE (institution_id, code), 
+	CONSTRAINT ck_day_period_kind CHECK (kind IN ('session','lesson','break','registration')), 
+	CONSTRAINT ck_day_period_times CHECK (ends_at > starts_at), 
+	CONSTRAINT fk_day_period_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE att.early_leave (
+	institution_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	on_date DATE NOT NULL, 
+	left_at TIME NOT NULL, 
+	reason VARCHAR(200) NOT NULL, 
+	collected_by VARCHAR(200), 
+	returned_at TIME, 
+	recorded_by BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_early_leave PRIMARY KEY (id), 
+	CONSTRAINT fk_early_leave_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_early_leave_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_early_leave_institution_id_on_date ON att.early_leave (institution_id, on_date);
+
+CREATE TABLE att.offsite_register (
+	institution_id BINARY(16) NOT NULL, 
+	kind VARCHAR(6) NOT NULL, 
+	title VARCHAR(150) NOT NULL, 
+	on_date DATE NOT NULL, 
+	location VARCHAR(200) NOT NULL, 
+	taken_by BINARY(16), 
+	taken_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_offsite_register PRIMARY KEY (id), 
+	CONSTRAINT ck_offsite_register_kind CHECK (kind IN ('trip','sport','event','other')), 
+	CONSTRAINT fk_offsite_register_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_offsite_register_institution_id_on_date ON att.offsite_register (institution_id, on_date);
+
 CREATE TABLE att.staff_attendance (
 	staff_id BINARY(16) NOT NULL, 
 	institution_id BINARY(16) NOT NULL, 
@@ -46,6 +178,27 @@ CREATE TABLE att.staff_attendance (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_staff_attendance_tenant_id_institution_id_on_date ON att.staff_attendance (tenant_id, institution_id, on_date);
+
+CREATE TABLE att.offsite_mark (
+	register_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	status VARCHAR(8) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_offsite_mark PRIMARY KEY (id), 
+	CONSTRAINT uq_offsite_mark_register_id_learner_id UNIQUE (register_id, learner_id), 
+	CONSTRAINT ck_offsite_mark_status CHECK (status IN ('expected','present','absent')), 
+	CONSTRAINT fk_offsite_mark_register_id_offsite_register FOREIGN KEY(register_id) REFERENCES att.offsite_register (id), 
+	CONSTRAINT fk_offsite_mark_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE att.absence_request (
 	learner_id BINARY(16) NOT NULL, 
@@ -137,6 +290,9 @@ CREATE TABLE att.learner_mark (
 	enrolment_id BINARY(16) NOT NULL, 
 	status VARCHAR(8) NOT NULL, 
 	reason VARCHAR(200), 
+	code VARCHAR(2), 
+	arrived_at TIME, 
+	minutes_late INTEGER, 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 
@@ -187,6 +343,36 @@ CREATE TABLE att.lesson_register (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_lesson_register_tenant_id_institution_id_on_date ON att.lesson_register (tenant_id, institution_id, on_date);
+
+CREATE TABLE att.absence_followup (
+	institution_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	mark_id BINARY(16) NOT NULL, 
+	on_date DATE NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	attempts INTEGER NOT NULL, 
+	resolution_code VARCHAR(2), 
+	note VARCHAR(500), 
+	history JSON NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_absence_followup PRIMARY KEY (id), 
+	CONSTRAINT uq_absence_followup_mark_id UNIQUE (mark_id), 
+	CONSTRAINT ck_absence_followup_status CHECK (status IN ('open','contacted','resolved','closed')), 
+	CONSTRAINT fk_absence_followup_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_absence_followup_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id), 
+	CONSTRAINT fk_absence_followup_mark_id_learner_mark FOREIGN KEY(mark_id) REFERENCES att.learner_mark (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_absence_followup_institution_id_status ON att.absence_followup (institution_id, status);
 
 CREATE TABLE att.attendance_correction (
 	id BINARY(16) NOT NULL, 

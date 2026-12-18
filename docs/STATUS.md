@@ -19,6 +19,7 @@ where it has screens, a browser walk-through.
 | Certificate reissue portal | Built (same branch) | Past students apply without an account (NIN, BVN from 16, affidavit, police report), email confirmed, identity and record checks with review by the certificate authority, online fee, new certificate emailed, statutory authorities told with the payment details, signed QR codes (ADR-058, migration 0047) |
 | Curriculum catalogue | Built (same branch) | Every year from Creche to doctorate has a framework: NERDC 2025 subject offerings, 219 NUC CCMAS programmes with course structures, placeholders where the source is not yet obtained, and 12 military institutions; source register with licences; topic templates and permission-gated loads with a record of each (ADR-059, migration 0048) |
 | SMIS admissions | Built (branch `feat/smis`) | Enquiries and marketing sources, the website enquiry form (CAPTCHA, rate limit), prospectus, open days, tours and visits, interviews, places per year, the points-based waiting list, letter templates, the conversion funnel, marketing return, planning list and admissions dashboard; SMIS gap analysis in `docs/smis/requirements-traceability.md` (ADR-061, migration 0049) |
+| SMIS attendance | Built (branch `feat/smis`) | The school day and periods, school codes, arrival times and lateness, early leavers, follow-up of unexplained absences, persistent-absence thresholds and interventions, missing-register reminders, the fire roll, analytics with CSV and print, the State's attendance return, trips and fixtures, the family's attendance view (ADR-062, migration 0050) |
 | Signed-in identity and signing key | Built (same branch) | Every page shows who is signed in (name and user name) in the top-right corner; opening it shows where they are working (the school's name, code and address) and the previous sign-in; one token signing key for every web worker ends the random sign-outs on the test server (ADR-060) |
 
 ## Open for the deployment
@@ -45,6 +46,9 @@ where it has screens, a browser walk-through.
 
 * HawkScan against a deployment for the admissions forms; SMS invitations to open days; deposits
   on acceptance (ADR-061).
+
+* Lateness alerts to parents, house registers, and the NEMIS census format for the attendance
+  return (ADR-062).
 
 ## Quality gate
 CI (`.github/workflows/ci.yml`): ruff, mypy strict on the domain packages, import-linter, generated

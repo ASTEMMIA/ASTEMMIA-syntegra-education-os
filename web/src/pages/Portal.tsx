@@ -11,6 +11,7 @@ import { Button, Dl, Empty, ErrorNote, Loading, PageHead } from "../components/u
 import { ChildExams } from "./ExternalExams";
 import type { Items } from "../types";
 import { date, dateTime } from "../format";
+import { AttendanceOverview } from "./AttendanceOffice";
 
 export interface LessonNote {
   plan_id: string;
@@ -379,6 +380,7 @@ export function MyLearningPage() {
           )}
         </section>
       </div>
+      <AttendanceOverview learnerId={m.learner_id} />
       <section className="panel">
         <LessonNotes learnerId={m.learner_id} />
       </section>

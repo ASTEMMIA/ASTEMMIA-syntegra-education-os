@@ -16,7 +16,7 @@ import asyncio
 import dataclasses
 import json
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -278,6 +278,40 @@ async def pilot(
                 f"{len(act.days)} school days, {act.staff_days} staff days, "
                 f"{act.scores} test scores"
             )
+    await engine.dispose()
+    return 0
+
+
+async def attendance_followup() -> int:
+    """Open follow-ups for unexplained absences of the last five school days, at every school
+    with registers (ADR-062). Safe to run again."""
+    from sqlalchemy import select
+
+    from syntegra.attendance import smis
+    from syntegra.attendance.models import Register
+    from syntegra.institutions.models import Institution
+    from syntegra.platform.session import PLATFORM_BYPASS
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        since = date.today() - timedelta(days=10)
+        schools = (
+            await session.execute(
+                select(Institution.id, Institution.tenant_id, Institution.scope_node_id)
+                .join(Register, Register.institution_id == Institution.id)
+                .where(Register.on_date >= since)
+                .distinct()
+                .execution_options(**{PLATFORM_BYPASS: True})
+            )
+        ).all()
+        opened = 0
+        for school_id, tenant_id, scope_id in schools:
+            with use_context(
+                RequestContext(tenant_id, scope_id, None, system=True, purpose="followup")
+            ):
+                opened += await smis.chase(session, school_id)
+        print(f"attendance follow-up: {opened} opened at {len(schools)} schools")
     await engine.dispose()
     return 0
 
@@ -963,6 +997,10 @@ def main() -> None:
     )
     dad.add_argument("--tenant-code", default="NG-AB")
     dad.add_argument("--enquiries", type=int, default=60, help="per school")
+    sub.add_parser(
+        "attendance-followup",
+        help="open follow-ups for absences with no reason, at every school (run daily)",
+    )
     da = sub.add_parser(
         "demo-attendance",
         help="add the missing demonstration registers for recent school days, in every tenant",
@@ -1089,6 +1127,8 @@ def main() -> None:
         raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
     elif args.cmd == "demo-admissions":
         raise SystemExit(asyncio.run(demo_admissions(args.tenant_code, args.enquiries)))
+    elif args.cmd == "attendance-followup":
+        raise SystemExit(asyncio.run(attendance_followup()))
     elif args.cmd == "demo-attendance":
         raise SystemExit(asyncio.run(demo_attendance(args.days)))
     elif args.cmd == "demo-logins":

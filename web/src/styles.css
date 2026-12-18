@@ -581,3 +581,18 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
   .print-letter button { display: none; }
 }
 .break { overflow-wrap: anywhere; }
+
+/* Attendance, complete (ADR-062) */
+.hbar-warn { background: #c4892a; }
+.pie { margin: 0; display: grid; gap: 6px; justify-items: center; }
+.pie svg { width: 160px; height: 160px; }
+.pie figcaption { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; }
+.pie-present { fill: var(--accent); background: var(--accent); }
+.pie-late { fill: #c4892a; background: #c4892a; }
+.pie-excused { fill: #4c7fd1; background: #4c7fd1; }
+.pie-absent { fill: #b3423a; background: #b3423a; }
+.checks { columns: 2 220px; }
+.register select, .register input[type="time"] { max-width: 15rem; }
+@media print {
+  .print-area, .print-area * { visibility: visible; }
+}

@@ -55,23 +55,23 @@ attendance are built first, as the owner asked.
 | ID | Capability | Status | Where today / gap |
 |----|------------|--------|-------------------|
 | SMIS-ATT-001 | Take registers on any device, live | Covered | ADR-032 class registers; responsive web app and installable app (ADR-039) |
-| SMIS-ATT-002 | Configurable school day: sessions and teaching periods with times, per school | Partial | Fixed AM/PM sessions; lesson periods 1-12 without times (ADR-035) |
-| SMIS-ATT-003 | School-defined attendance codes (types of presence and absence, authorised or not, statistical meaning) | Partial | Fixed four marks (present, late, absent, excused) |
-| SMIS-ATT-004 | Form, set and class registers; Quick Mark for form, house or group registers | Partial | Class and lesson registers; no house/group registers, no one-tap "all present" |
-| SMIS-ATT-005 | Late arrivals with time and minutes late; late-after-close-of-register handling | Partial | "late" mark without a time |
-| SMIS-ATT-006 | Early leavers and signing out during the day, with reason and who collected | Missing | — |
+| SMIS-ATT-002 | Configurable school day: sessions and teaching periods with times, per school | Covered | ADR-062 the school day: sessions with register closing times, periods and breaks |
+| SMIS-ATT-003 | School-defined attendance codes (types of presence and absence, authorised or not, statistical meaning) | Covered | ADR-062 school codes with meanings, counted as the four marks |
+| SMIS-ATT-004 | Form, set and class registers; Quick Mark for form, house or group registers | Partial | Class and lesson registers with Mark everyone present (ADR-062); house and group registers wait for houses (SMIS-SIS-004) |
+| SMIS-ATT-005 | Late arrivals with time and minutes late; late-after-close-of-register handling | Covered | ADR-062 arrival time, minutes late, late after closing as U |
+| SMIS-ATT-006 | Early leavers and signing out during the day, with reason and who collected | Covered | ADR-062 early leavers signed out and back, with who collected |
 | SMIS-ATT-007 | Parent absence reporting in advance or on the day, approved by the school | Covered | ADR-035 absence requests |
 | SMIS-ATT-008 | Automated SMS and app notifications to parents on absence | Covered | ADR-035 absence alerts (lateness alerts open) |
-| SMIS-ATT-009 | Automated follow-up: unexplained absences chased until a reason is recorded | Missing | — |
-| SMIS-ATT-010 | Persistent-absence thresholds set by the school, with interventions (letters, meetings, plans) and review | Partial | Fixed 90% flag over ten registers; no thresholds or interventions |
-| SMIS-ATT-011 | Teachers who have not completed a register identified promptly | Missing | — |
-| SMIS-ATT-012 | Fire-drill / emergency roll: who is on site now, printable | Missing | — |
-| SMIS-ATT-013 | Reports on individual and group attendance, with Excel and print export | Partial | Term figures per class and learner; no export, no group/cohort reports |
-| SMIS-ATT-014 | Visualisations: attendance pie charts, trends, heat maps | Missing | — |
-| SMIS-ATT-015 | Statutory-style returns: attendance summary per school and period for the State | Partial | Monitoring dashboard figures (ADR-031); no return document |
-| SMIS-ATT-016 | Parent portal and app: their child's attendance with a chart | Partial | Portal shows marks; no chart or summary |
-| SMIS-ATT-017 | Student portal: own attendance | Partial | Learner 360 portal section; no summary view |
-| SMIS-ATT-018 | Attendance on trips and sports events (off-site registers) | Missing | — |
+| SMIS-ATT-009 | Automated follow-up: unexplained absences chased until a reason is recorded | Covered | ADR-062 follow-ups opened daily, contacts recorded, resolved with a code |
+| SMIS-ATT-010 | Persistent-absence thresholds set by the school, with interventions (letters, meetings, plans) and review | Covered | ADR-062 school thresholds and interventions reviewed against the starting rate |
+| SMIS-ATT-011 | Teachers who have not completed a register identified promptly | Covered | ADR-062 missing registers and reminders to class teachers |
+| SMIS-ATT-012 | Fire-drill / emergency roll: who is on site now, printable | Covered | ADR-062 the fire roll, printable |
+| SMIS-ATT-013 | Reports on individual and group attendance, with Excel and print export | Covered | ADR-062 analytics by class, weekday, week and code; CSV; print |
+| SMIS-ATT-014 | Visualisations: attendance pie charts, trends, heat maps | Covered | ADR-062 pie and bar charts |
+| SMIS-ATT-015 | Statutory-style returns: attendance summary per school and period for the State | Covered | ADR-062 the attendance return for every school beneath the office; CSV |
+| SMIS-ATT-016 | Parent portal and app: their child's attendance with a chart | Covered | ADR-062 attendance overview in My children |
+| SMIS-ATT-017 | Student portal: own attendance | Covered | ADR-062 attendance overview in My learning |
+| SMIS-ATT-018 | Attendance on trips and sports events (off-site registers) | Covered | ADR-062 off-site registers for trips, fixtures and events |
 | SMIS-ATT-019 | Staff attendance (sign-in and out) | Covered | ADR-032 |
 | SMIS-ATT-020 | Lesson-by-lesson registers with missed-lesson reports | Covered | ADR-035 |
 | SMIS-ATT-021 | Corrections with reasons, audited | Covered | ADR-032/035 evidential corrections |
@@ -336,7 +336,7 @@ attendance are built first, as the owner asked.
 | Area | Covered | Partial | Missing | Out of scope | Total |
 |------|---|---|---|---|---|
 | ADM | 19 | 1 | 0 | 0 | 20 |
-| ATT | 6 | 10 | 6 | 0 | 22 |
+| ATT | 20 | 2 | 0 | 0 | 22 |
 | PLT | 5 | 1 | 4 | 1 | 11 |
 | SIS | 4 | 4 | 3 | 0 | 11 |
 | DMS | 2 | 4 | 0 | 0 | 6 |
@@ -356,7 +356,7 @@ attendance are built first, as the owner asked.
 | FIN | 4 | 3 | 2 | 1 | 10 |
 | HR | 3 | 3 | 2 | 0 | 8 |
 | EST | 0 | 5 | 9 | 0 | 14 |
-| **All** | **66** | **60** | **70** | **5** | **201** |
+| **All** | **80** | **52** | **64** | **5** | **201** |
 
 ## Phased build plan
 

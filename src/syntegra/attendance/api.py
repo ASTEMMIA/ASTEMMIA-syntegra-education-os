@@ -200,6 +200,8 @@ class MarkView:
     reason: str | None
     demo: bool
     request: str | None = None  # an absence request covering the day: "Illness (approved)"
+    code: str | None = None  # the school's code (ADR-062)
+    minutes_late: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +265,8 @@ async def get_register(
                 mk.reason if mk else None,
                 is_demo(p.source_system),
                 absence.note_for(requests.get(lid)),
+                mk.code if mk else None,
+                mk.minutes_late if mk else None,
             )
         )
     counts = {s: sum(1 for v in views if v.status == s) for s in LEARNER_STATUSES}
@@ -276,6 +280,8 @@ class MarkIn:
     learner_id: uuid.UUID
     status: str
     reason: str | None = None
+    code: str | None = None  # the school's code (ADR-062)
+    arrived_at: time | None = None  # a late arrival's time (ADR-062)
 
 
 async def take_register(
@@ -317,6 +323,19 @@ async def take_register(
             + ("…" if len(missing) > 5 else "")
             + ")"
         )
+    from syntegra.attendance import smis
+
+    coded: dict[uuid.UUID, smis.Coded] = {}
+    for mi in marks:
+        if mi.code or mi.arrived_at:
+            cd = await smis.resolve_mark(
+                session, c.institution_id, sess, mi.status, mi.reason, mi.code, mi.arrived_at
+            )
+            coded[mi.learner_id] = cd
+            given[mi.learner_id] = MarkIn(
+                mi.learner_id, cd.status, cd.reason, cd.code, cd.arrived_at
+            )
+    marks = list(given.values())
     for mi in marks:
         if mi.status not in LEARNER_STATUSES:
             raise ValidationFailed(f"status is one of {', '.join(LEARNER_STATUSES)}")
@@ -328,7 +347,7 @@ async def take_register(
         if r.status == "approved"
     }
     given = {
-        lid: MarkIn(lid, "excused", absence.excuse_reason(approved[lid]))
+        lid: MarkIn(lid, "excused", absence.excuse_reason(approved[lid]), "C")
         if g.status == "absent" and lid in approved
         else g
         for lid, g in given.items()
@@ -376,7 +395,9 @@ async def take_register(
     changed = [
         lid
         for lid, m in existing.items()
-        if lid in given and (given[lid].status, given[lid].reason or None) != (m.status, m.reason)
+        if lid in given
+        and (given[lid].status, given[lid].reason or None, given[lid].code)
+        != (m.status, m.reason, m.code)
     ]
     why_amend = " ".join((amend_reason or "").split())
     if past and changed:
@@ -390,6 +411,7 @@ async def take_register(
     for lid, eid, _p in members:
         g = given[lid]
         reason = (g.reason or "").strip()[:200] or None
+        cm = coded.get(lid)
         cur = existing.get(lid)
         if cur is None:
             session.add(
@@ -401,9 +423,12 @@ async def take_register(
                     enrolment_id=eid,
                     status=g.status,
                     reason=reason,
+                    code=g.code,
+                    arrived_at=cm.arrived_at if cm else None,
+                    minutes_late=cm.minutes_late if cm else None,
                 )
             )
-        elif (cur.status, cur.reason) != (g.status, reason):
+        elif (cur.status, cur.reason, cur.code) != (g.status, reason, g.code):
             if past and cur.status != g.status:
                 session.add(
                     AttendanceCorrection(
@@ -415,7 +440,9 @@ async def take_register(
                         by_user=ctx.user_id,
                     )
                 )
-            cur.status, cur.reason = g.status, reason
+            cur.status, cur.reason, cur.code = g.status, reason, g.code
+            if cm is not None:
+                cur.arrived_at, cur.minutes_late = cm.arrived_at, cm.minutes_late
     if not past:
         reg.taken_by, reg.taken_at = ctx.user_id, utcnow()
     await session.flush()

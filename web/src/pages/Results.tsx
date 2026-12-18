@@ -15,6 +15,7 @@ import { NeedInstitution } from "../App";
 import { localToday, termOn } from "./Attendance";
 import { ParentAbsence, type AbsenceRequest } from "./Absence";
 import type { Items, Period } from "../types";
+import { AttendanceOverview } from "./AttendanceOffice";
 
 interface Part {
   code: string;
@@ -983,6 +984,10 @@ export function MyChildrenPage() {
                 {c.attendance.rate !== null && ` (${Math.round(c.attendance.rate * 100)}%)`}; absent {c.attendance.absent}.
               </p>
             )}
+            <details>
+              <summary>Attendance in detail</summary>
+              <AttendanceOverview learnerId={c.learner_id} />
+            </details>
             <ParentAbsence
               learnerId={c.learner_id}
               name={c.name.split(" ")[0]!}

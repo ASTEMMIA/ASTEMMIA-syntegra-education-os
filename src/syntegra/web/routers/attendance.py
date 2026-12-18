@@ -55,6 +55,8 @@ class MarkBody(Model):
     learner_id: uuid.UUID
     status: Literal["present", "late", "absent", "excused"]
     reason: str | None = Field(default=None, max_length=200)
+    code: str | None = Field(default=None, max_length=2)  # the school's code (ADR-062)
+    arrived_at: time | None = None  # a late arrival (ADR-062)
 
 
 class RegisterBody(Model):
@@ -72,7 +74,7 @@ async def take_register(class_id: uuid.UUID, body: RegisterBody, uow: UowDep) ->
         class_id,
         body.on,
         body.session,
-        [att.MarkIn(m.learner_id, m.status, m.reason) for m in body.marks],
+        [att.MarkIn(m.learner_id, m.status, m.reason, m.code, m.arrived_at) for m in body.marks],
         may_amend=amend,
         amend_reason=body.amend_reason,
     )

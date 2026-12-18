@@ -647,6 +647,13 @@ async def test_seed_for_browser_run(sm, world, engine):
             await pipeline_demo.load_demo(
                 s, demo_school.id, demo_session, enquiries=80, crypto=CRYPTO
             )
+        # Twenty school days of demonstration registers there, then attendance, complete:
+        # codes, lateness, an early leaver, a fixture, follow-ups, interventions (ADR-062).
+        await pilot.load_activity(s, a.tenant.id, [demo_school], days=20)
+        from syntegra.attendance import smis_demo
+
+        with as_(a, scope=demo_school.scope_node_id):
+            await smis_demo.load_demo(s, demo_school.id)
         # Demonstration private providers and schools (ADR-054), for the providers portal and
         # the dashboard's government / private view.
         from syntegra.pilot import providers_demo
