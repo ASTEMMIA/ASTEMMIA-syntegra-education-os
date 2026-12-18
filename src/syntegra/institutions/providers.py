@@ -20,7 +20,7 @@ import secrets
 import unicodedata
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -33,11 +33,13 @@ from syntegra.core.events import EventEnvelope
 from syntegra.core.ids import uuid7
 from syntegra.governance import api as governance
 from syntegra.iam import api as iam
+from syntegra.iam.models import AppUser
 from syntegra.institutions import events, registration
 from syntegra.institutions.models import (
     ApplicationDocument,
     Institution,
     PrivateProvider,
+    ProviderAdministrator,
     RegistrationApplication,
 )
 from syntegra.platform.blobstore import BlobStore
@@ -254,6 +256,12 @@ async def verify(session: AsyncSession, code: str) -> dict[str, Any]:
         )
     ).scalar_one_or_none()
     if p is None:  # looked up by the code's hash: a wrong code finds nothing
+        if await _accept_invitation(session, digest):
+            return {
+                "verified": True,
+                "next_action": "Sign in to the providers portal. You will set up an "
+                "authenticator app.",
+            }
         raise invalid
     if p.status != "pending":
         return {"verified": True, "next_action": "Sign in to the providers portal."}
@@ -317,9 +325,24 @@ async def activate(session: AsyncSession, p: PrivateProvider) -> None:
 
 
 async def of_user(session: AsyncSession, user_id: uuid.UUID) -> PrivateProvider:
+    """The provider a signed-in account administers: as its founding account, or as a further
+    administrator who has joined and not been removed."""
     p = (
         await session.execute(select(PrivateProvider).where(PrivateProvider.user_id == user_id))
     ).scalar_one_or_none()
+    if p is None:
+        p = (
+            await session.execute(
+                select(PrivateProvider)
+                .join(
+                    ProviderAdministrator, ProviderAdministrator.provider_id == PrivateProvider.id
+                )
+                .where(
+                    ProviderAdministrator.user_id == user_id,
+                    ProviderAdministrator.status == "active",
+                )
+            )
+        ).scalar_one_or_none()
     if p is None or p.status != "active":
         raise Forbidden(
             "this account is not an active provider account",
@@ -743,3 +766,207 @@ async def register(
             )
         )
     return out
+
+
+# --------------------------------------------------------------------------- administrators
+
+MAX_ADMINS = 5  # founding account included
+INVITE_TTL = timedelta(hours=72)
+ADMIN_PURPOSE = "provider-administrator-invitation"
+
+
+@dataclass(frozen=True, slots=True)
+class AdministratorView:
+    id: uuid.UUID | None  # None: the founding account, which is not removed here
+    name: str
+    email: str
+    status: str  # founding · invited · active · removed
+    invited_at: datetime | None
+    accepted_at: datetime | None
+    removed_at: datetime | None
+    removal_reason: str | None
+    is_you: bool
+
+
+def _event(session: AsyncSession, p: PrivateProvider, kind: str, **payload: Any) -> None:
+    ctx = current_context()
+    publish(
+        session,
+        EventEnvelope(
+            event_type=kind,
+            tenant_id=ctx.tenant_id,
+            scope_node_id=p.scope_node_id,
+            aggregate_type="private_provider",
+            aggregate_id=p.id,
+            actor_id=ctx.user_id,
+            correlation_id=ctx.correlation_id,
+            payload=payload,
+        ),
+    )
+
+
+async def _admin_rows(session: AsyncSession, p: PrivateProvider) -> list[ProviderAdministrator]:
+    return list(
+        (
+            await session.execute(
+                select(ProviderAdministrator)
+                .where(ProviderAdministrator.provider_id == p.id)
+                .order_by(ProviderAdministrator.invited_at)
+            )
+        ).scalars()
+    )
+
+
+async def administrators(session: AsyncSession, p: PrivateProvider) -> list[AdministratorView]:
+    """The founding account first, then those invited, joined and removed."""
+    me = current_context().user_id
+    out = [
+        AdministratorView(
+            None, p.contact_name, p.email, "founding", None, p.verified_at, None, None,
+            p.user_id == me,
+        )
+    ]  # fmt: skip
+    for a in await _admin_rows(session, p):
+        expired = (
+            a.status == "invited"
+            and a.invite_expires_at is not None
+            and a.invite_expires_at <= utcnow()
+        )
+        out.append(
+            AdministratorView(
+                a.id, a.name, a.email, "expired" if expired else a.status, a.invited_at,
+                a.accepted_at, a.removed_at, a.removal_reason, a.user_id == me and me is not None,
+            )
+        )  # fmt: skip
+    return out
+
+
+async def invite_administrator(
+    session: AsyncSession,
+    p: PrivateProvider,
+    *,
+    name: str,
+    email: str,
+    public_base_url: str,
+) -> AdministratorView:
+    """An administrator invites a colleague. The invitation goes to their address; they join by
+    confirming it, then sign in with an emailed code and an authenticator app."""
+    ctx = current_context()
+    who, problems = registration._proprietor(
+        {"proprietor_name": name, "proprietor_email": email, "proprietor_phone": "08000000000"}
+    )
+    if problems:
+        raise ValidationFailed(
+            "; ".join(x.replace("proprietor", "administrator") for x in problems)
+        )
+    address = str(who["email"] or "")
+    rows = await _admin_rows(session, p)
+    live = [
+        a
+        for a in rows
+        if a.status == "active"
+        or (a.status == "invited" and (a.invite_expires_at or utcnow()) > utcnow())
+    ]
+    if len(live) + 1 >= MAX_ADMINS:
+        raise Conflict(f"a provider has at most {MAX_ADMINS} administrators")
+    if address == p.email or any(a.email == address for a in live):
+        raise Conflict("this address is already an administrator or invited")
+    if (
+        await iam.user_by_login(session, ctx.tenant_id, address) is not None
+        or (
+            await session.execute(
+                select(PrivateProvider.id).where(PrivateProvider.email == address)
+            )
+        ).first()
+    ):
+        raise Conflict("this address already has an account here; use another address")
+    token = secrets.token_urlsafe(32)
+    a = ProviderAdministrator(
+        tenant_id=p.tenant_id,
+        scope_node_id=p.scope_node_id,
+        provider_id=p.id,
+        name=who["name"],
+        email=address,
+        status="invited",
+        invited_by=ctx.user_id,
+        invited_at=utcnow(),
+        invite_token_hash=_hash(token),
+        invite_expires_at=utcnow() + INVITE_TTL,
+    )
+    session.add(a)
+    await session.flush()
+    queue_email(
+        session,
+        tenant_id=ctx.tenant_id,
+        purpose=ADMIN_PURPOSE,
+        to=address,
+        subject=f"You are invited to administer {p.name} on the providers portal",
+        body=(
+            f"Dear {a.name},\n\n{p.contact_name} has invited you to be an administrator of "
+            f"{p.name} ({p.reference}) on the private education providers portal.\n\nTo accept, "
+            f"open this link within 72 hours:\n{_link(public_base_url, token)}\n\nYou will then "
+            "sign in with a code sent to this address and set up an authenticator app.\n\nIf you "
+            "did not expect this, ignore this email: nothing happens unless you accept.\n"
+        ),
+    )
+    _event(session, p, events.PROVIDER_ADMIN_INVITED, administrator_id=str(a.id))
+    await session.flush()
+    return next(v for v in await administrators(session, p) if v.id == a.id)
+
+
+async def _accept_invitation(session: AsyncSession, digest: bytes) -> bool:
+    a = (
+        await session.execute(
+            select(ProviderAdministrator).where(ProviderAdministrator.invite_token_hash == digest)
+        )
+    ).scalar_one_or_none()
+    if a is None or a.status != "invited":
+        return False
+    if a.invite_expires_at is None or a.invite_expires_at <= utcnow():
+        return False
+    p = await session.get(PrivateProvider, a.provider_id)
+    if p is None or p.status != "active":
+        return False
+    ctx = current_context()
+    if await iam.user_by_login(session, ctx.tenant_id, a.email) is not None:
+        return False  # the address was taken by another account meanwhile
+    root = await governance.tenant_root_scope(session, ctx.tenant_id)
+    user = await iam.create_user(
+        session, tenant_id=ctx.tenant_id, login=a.email, display_name=a.name
+    )
+    await iam.grant_role(session, user_id=user.id, role_code=PROVIDER_ROLE, scope_node_id=root)
+    a.user_id, a.status, a.accepted_at = user.id, "active", utcnow()
+    a.invite_token_hash, a.invite_expires_at = None, None
+    _event(session, p, events.PROVIDER_ADMIN_JOINED, administrator_id=str(a.id))
+    await session.flush()
+    return True
+
+
+async def remove_administrator(
+    session: AsyncSession, p: PrivateProvider, administrator_id: uuid.UUID, reason: str
+) -> AdministratorView:
+    """Another administrator removes one (or withdraws an invitation): their account is
+    suspended at once and its provider role withdrawn. Nobody removes themselves, and the
+    founding account stays (the regulator changes the registered contact)."""
+    ctx = current_context()
+    why = " ".join((reason or "").split())
+    if len(why) < 5:
+        raise ValidationFailed("say why (at least 5 characters)")
+    a = next((x for x in await _admin_rows(session, p) if x.id == administrator_id), None)
+    if a is None:
+        raise NotFound("administrator not found")
+    if a.status == "removed":
+        raise Conflict("this administrator was already removed")
+    if a.user_id is not None and a.user_id == ctx.user_id:
+        raise Forbidden("another administrator removes you")
+    a.status, a.removed_by, a.removed_at = "removed", ctx.user_id, utcnow()
+    a.removal_reason, a.invite_token_hash, a.invite_expires_at = why[:300], None, None
+    if a.user_id is not None:
+        user = await session.get(AppUser, a.user_id)
+        if user is not None:
+            user.status = "suspended"  # every request checks this: the sessions end at once
+        for g in await iam.grants_for(session, a.user_id):
+            await iam.revoke_grant(session, g.grant_id, reason="provider administrator removed")
+    _event(session, p, events.PROVIDER_ADMIN_REMOVED, administrator_id=str(a.id), reason=why)
+    await session.flush()
+    return next(v for v in await administrators(session, p) if v.id == a.id)
