@@ -1,11 +1,11 @@
-"""Admissions pipeline (ADR-061, SMIS-ADM): enquiries and their marketing sources, events and
+"""Admissions pipeline (ADR-062, SMIS-ADM): enquiries and their marketing sources, events and
 visits, interviews, places per year group, waiting-list criteria, letter templates and the
 letters sent.
 
 Expand-first: ten new tables in acad. Nothing existing is rewritten.
 
-Revision ID: 0049
-Revises: 0048
+Revision ID: 0050
+Revises: 0049
 Create Date: 2026-12-18 15:13:01.319183
 """
 
@@ -17,8 +17,8 @@ from sqlalchemy.dialects import mysql
 
 import syntegra.platform.db
 
-revision: str = "0049"
-down_revision: str | None = "0048"
+revision: str = "0050"
+down_revision: str | None = "0049"
 branch_labels: Sequence[str] | None = None
 depends_on: Sequence[str] | None = None
 

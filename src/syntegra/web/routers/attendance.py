@@ -55,8 +55,8 @@ class MarkBody(Model):
     learner_id: uuid.UUID
     status: Literal["present", "late", "absent", "excused"]
     reason: str | None = Field(default=None, max_length=200)
-    code: str | None = Field(default=None, max_length=2)  # the school's code (ADR-062)
-    arrived_at: time | None = None  # a late arrival (ADR-062)
+    code: str | None = Field(default=None, max_length=2)  # the school's code (ADR-063)
+    arrived_at: time | None = None  # a late arrival (ADR-063)
 
 
 class RegisterBody(Model):

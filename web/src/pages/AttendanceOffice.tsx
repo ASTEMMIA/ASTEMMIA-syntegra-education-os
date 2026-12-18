@@ -9,7 +9,7 @@ import { date, words } from "../format";
 import type { Code } from "./Attendance";
 import { localToday } from "./Attendance";
 
-/* Attendance, complete (ADR-062): the office's day (missing registers, early leavers, the fire
+/* Attendance, complete (ADR-063): the office's day (missing registers, early leavers, the fire
  * roll), follow-up of unexplained absences, persistent absence and interventions, analytics,
  * off-site registers, the school day and codes, and the State's return. */
 
@@ -1027,7 +1027,7 @@ interface Overview {
   early_leaves: number;
 }
 
-/** A learner's attendance for the family and the learner (ADR-062): rate, pie, weeks, latest. */
+/** A learner's attendance for the family and the learner (ADR-063): rate, pie, weeks, latest. */
 export function AttendanceOverview({ learnerId }: { learnerId: string }) {
   const o = useLoad(() => api<Overview>(`/v1/learners/${learnerId}/attendance-overview`), [learnerId]);
   if (!o.data) return o.loading ? <Loading /> : <ErrorNote error={o.error} />;

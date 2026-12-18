@@ -627,7 +627,7 @@ async def test_seed_for_browser_run(sm, world, engine):
     async with sm() as s, s.begin():
         pilots = await pilot.load_institutions(s, a.tenant.id, PILOT)
         await pilot.load_demo(s, CRYPTO, a.tenant.id, pilots, learners_total=60)
-        # Demonstration admissions at the first pilot school, with its head (ADR-061).
+        # Demonstration admissions at the first pilot school, with its head (ADR-062).
         from sqlalchemy import select
 
         from syntegra.learners import pipeline_demo
@@ -648,7 +648,7 @@ async def test_seed_for_browser_run(sm, world, engine):
                 s, demo_school.id, demo_session, enquiries=80, crypto=CRYPTO
             )
         # Twenty school days of demonstration registers there, then attendance, complete:
-        # codes, lateness, an early leaver, a fixture, follow-ups, interventions (ADR-062).
+        # codes, lateness, an early leaver, a fixture, follow-ups, interventions (ADR-063).
         await pilot.load_activity(s, a.tenant.id, [demo_school], days=20)
         from syntegra.attendance import smis_demo
 

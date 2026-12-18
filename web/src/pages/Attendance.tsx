@@ -30,7 +30,7 @@ interface Mark {
   minutes_late?: number | null;
 }
 
-/** A school's attendance code (ADR-062). */
+/** A school's attendance code (ADR-063). */
 export interface Code {
   code: string;
   label: string;
@@ -271,7 +271,7 @@ export function RequestNote({ text }: { text: string }) {
 }
 
 /** The codes that fit a mark: authorised codes for an excused absence, unauthorised ones for
- * an absence (ADR-062). */
+ * an absence (ADR-063). */
 export function codesFor(codes: Code[], status: Status): Code[] {
   if (status === "excused") return codes.filter((c) => c.meaning === "authorised");
   if (status === "absent") return codes.filter((c) => c.meaning === "unauthorised" && c.code !== "U");

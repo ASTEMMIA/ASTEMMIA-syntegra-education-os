@@ -1,4 +1,4 @@
-"""The admissions pipeline (ADR-061): enquiry → visit → application → interview → offer →
+"""The admissions pipeline (ADR-062): enquiry → visit → application → interview → offer →
 acceptance → enrolment, places, the waiting list, letters, reports, the website form, and
 isolation between schools."""
 

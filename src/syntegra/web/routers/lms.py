@@ -15,7 +15,7 @@ from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import Field
 
-from syntegra.core.errors import ValidationFailed
+from syntegra.core.errors import Forbidden, ValidationFailed
 from syntegra.lms import api as lms
 from syntegra.lms import lectures
 from syntegra.platform.blobstore import BlobStore
@@ -436,3 +436,25 @@ async def join_lecture(lecture_id: uuid.UUID, uow: UowDep) -> JSONResponse:
 @router.post("/lectures/{lecture_id}/leave", summary="Leave the online lecture")
 async def leave_lecture(lecture_id: uuid.UUID, uow: UowDep) -> JSONResponse:
     return _ok(await lectures.leave_lecture(uow.session, lecture_id))
+
+
+@router.get(
+    "/institutions/{institution_id}/teaching-summary",
+    summary="Assignments at a school: set, handed in, marked, released, posted to results",
+)
+async def teaching_summary(institution_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    from syntegra.academic import api as academic
+
+    scope = (await academic.institution(uow.session, institution_id)).scope_node_id
+    for perm in ("monitoring:view", lms.APPROVE):
+        try:
+            await uow.require(perm, scope)
+            break
+        except Forbidden:
+            continue
+    else:
+        raise Forbidden(
+            "the school's teaching summary is for its head and those who oversee it",
+            next_action="Ask your administrator for a role at this school.",
+        )
+    return JSONResponse(dump(await lms.teaching_summary(uow.session, institution_id)))

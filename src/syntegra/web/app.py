@@ -66,6 +66,7 @@ from syntegra.web.routers import (
     education_bodies,
     entrance,
     external_exams,
+    finance,
     governance,
     health,
     iam,
@@ -190,7 +191,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(records_capture.router)
     app.include_router(records_capture.public)
     app.include_router(academic.router)
-    # The admissions pipeline (ADR-061) before learners: its /applications/{id}/interviews and
+    # The admissions pipeline (ADR-062) before learners: its /applications/{id}/interviews and
     # /criteria must not be taken for learners' /applications/{id}/{action}.
     app.include_router(admissions.router)
     app.include_router(admissions.public)
@@ -200,11 +201,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(notifications.router)
     app.include_router(monitoring.router)
     app.include_router(attendance.router)
-    app.include_router(attendance_smis.router)  # attendance, complete (ADR-062)
+    app.include_router(attendance_smis.router)  # attendance, complete (ADR-063)
     app.include_router(external_exams.router)
     app.include_router(assessment.router)
     app.include_router(curriculum.router)
     app.include_router(catalogue.router)
+    app.include_router(finance.router)
     app.include_router(daybook.router)
     app.include_router(portal.router)
     app.include_router(infrastructure.router)

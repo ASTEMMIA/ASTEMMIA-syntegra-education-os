@@ -1,11 +1,11 @@
-# ADR-062: Attendance, complete: the school day, codes and lateness, early leavers, follow-up, persistent absence, the fire roll, analytics, the State's return, off-site registers and the family's view
+# ADR-063: Attendance, complete: the school day, codes and lateness, early leavers, follow-up, persistent absence, the fire roll, analytics, the State's return, off-site registers and the family's view
 
 **Status:** Accepted 2026-12-18. Extends ADR-032 (class registers) and ADR-035 (lesson
 registers, absence requests, alerts). Closes SMIS-ATT-002 to SMIS-ATT-006 and SMIS-ATT-009 to
 SMIS-ATT-018. Built:
 * `syntegra.attendance.smis` (domain) and `syntegra.attendance.smis_demo` (demonstration data).
 * `syntegra.web.routers.attendance_smis` (API).
-* Migration 0050: seven tables in `att`, and three nullable columns on `att.learner_mark`.
+* Migration 0051: seven tables in `att`, and three nullable columns on `att.learner_mark`.
 * The Attendance office screen (`/attendance-office`). Codes and arrival times on the class
   register. The attendance overview in "My children" and in the student's "My learning".
 * `syntegra attendance-followup`, to run daily.
@@ -114,7 +114,7 @@ ADR-032 had fixed morning and afternoon registers, four marks, a fixed 90% flag 
   * the rate by class, by weekday and by week, and marks by code;
   * late arrivals and their average minutes;
   * persistent absentees, and follow-ups still open.
-* The by-class table downloads as CSV, protected against formulas as in ADR-061. The page prints.
+* The by-class table downloads as CSV, protected against formulas as in ADR-062. The page prints.
 * The **attendance return** covers every school beneath the caller's office (`monitoring:view`,
   or `attendance:amend` at a school). For each school it gives:
   * registers, possible sessions and attended;

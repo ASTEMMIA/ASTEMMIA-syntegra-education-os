@@ -25,7 +25,7 @@ for (const [width, name] of [[1360, "desktop"], [390, "phone"]]) {
   await p.getByRole("heading", { name: "Government Monitoring Dashboard" }).waitFor();
   await p.getByText("Includes demonstration data.").waitFor();
   // 60 pilot and 45 private-school demonstration learners (ADR-054), and 4 enrolled through the
-  // demonstration admissions (ADR-061).
+  // demonstration admissions (ADR-062).
   await p.getByText(/109 of [0-9,]+ learners/).waitFor();
   await p.getByRole("cell", { name: /TEST Pilot Girls Secondary School/ }).waitFor();
   // Infrastructure (ADR-040): the seed's broadband and solar at one school, no surveys yet.

@@ -1,4 +1,4 @@
-"""Demonstration admissions for a school (ADR-061, ADR-031): marketing sources, a year of
+"""Demonstration admissions for a school (ADR-062, ADR-031): marketing sources, a year of
 enquiries, open days and tours, applications at every stage, interviews, waiting-list criteria
 and letter templates. Everything made up is marked as demonstration data (``source_system``),
 shown with a badge on every screen, and never loaded in production. Phone numbers are

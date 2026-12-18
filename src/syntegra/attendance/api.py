@@ -200,7 +200,7 @@ class MarkView:
     reason: str | None
     demo: bool
     request: str | None = None  # an absence request covering the day: "Illness (approved)"
-    code: str | None = None  # the school's code (ADR-062)
+    code: str | None = None  # the school's code (ADR-063)
     minutes_late: int | None = None
 
 
@@ -280,8 +280,8 @@ class MarkIn:
     learner_id: uuid.UUID
     status: str
     reason: str | None = None
-    code: str | None = None  # the school's code (ADR-062)
-    arrived_at: time | None = None  # a late arrival's time (ADR-062)
+    code: str | None = None  # the school's code (ADR-063)
+    arrived_at: time | None = None  # a late arrival's time (ADR-063)
 
 
 async def take_register(

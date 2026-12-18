@@ -29,7 +29,13 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from syntegra.academic import api as academic
-from syntegra.academic.models import AcademicPeriod, ClassGroup, Offering, Subject
+from syntegra.academic.models import (
+    AcademicPeriod,
+    ClassGroup,
+    Offering,
+    Subject,
+    TeachingAssignment,
+)
 from syntegra.assessment import api as assessment
 from syntegra.core.clock import utcnow
 from syntegra.core.context import RequestContext, current_context, use_context
@@ -1777,3 +1783,95 @@ async def scan_pending(
                 sub.files, sub.scan_pending = files, False
                 await session.flush()
     return done
+
+
+# --------------------------------------------------------------------------- the school's summary
+
+
+@dataclass(frozen=True, slots=True)
+class TeachingSummary:
+    """Assignments at a school (ADR-061), for the head's dashboard: counts only, no learner."""
+
+    institution_id: uuid.UUID
+    courses: int
+    teachers: int
+    assignments_set: int
+    open_now: int
+    submissions: int
+    marked: int
+    waiting_to_mark: int
+    released: int
+    posted_to_results: int
+    average_percent: float | None  # released marks, as a percentage of each maximum
+
+
+async def teaching_summary(session: AsyncSession, institution_id: uuid.UUID) -> TeachingSummary:
+    inst = await academic.institution(session, institution_id)
+    courses = (
+        await session.execute(
+            select(Course.id, Course.offering_id)
+            .where(Course.institution_id == inst.id, Course.status == "active")
+            .execution_options(**BYPASS)
+        )
+    ).all()
+    course_ids = [c for c, _o in courses]
+    teachers = (
+        await session.execute(
+            select(func.count(func.distinct(TeachingAssignment.staff_id)))
+            .where(
+                TeachingAssignment.offering_id.in_([o for _c, o in courses]),
+                TeachingAssignment.valid_to.is_(None),
+            )
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one()
+    xs = (
+        (
+            await session.execute(
+                select(Assignment)
+                .where(Assignment.course_id.in_(course_ids), Assignment.status != "draft")
+                .execution_options(**BYPASS)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    ids = [x.id for x in xs]
+    tops = {x.id: x.max_score for x in xs}
+    handed = (
+        await session.execute(
+            select(Submission.assignment_id, Submission.learner_id)
+            .where(Submission.assignment_id.in_(ids))
+            .distinct()
+            .execution_options(**BYPASS)
+        )
+    ).all()
+    grades = (
+        (
+            await session.execute(
+                select(Grade).where(Grade.assignment_id.in_(ids)).execution_options(**BYPASS)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    graded = {(g.assignment_id, g.learner_id) for g in grades}
+    released = [g for g in grades if g.status == "released"]
+    now = utcnow()
+    return TeachingSummary(
+        inst.id,
+        len(courses),
+        int(teachers or 0),
+        len(xs),
+        sum(1 for x in xs if x.status == "set" and x.due_at >= now),
+        len(handed),
+        len(grades),
+        sum(1 for h in handed if (h[0], h[1]) not in graded),
+        len(released),
+        sum(1 for g in released if g.posted_at is not None),
+        round(
+            float(sum(g.score / tops[g.assignment_id] for g in released) / len(released) * 100), 1
+        )
+        if released
+        else None,
+    )

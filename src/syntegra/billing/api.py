@@ -152,8 +152,11 @@ async def _post(
     invoice_id: uuid.UUID | None = None,
     payment_id: uuid.UUID | None = None,
     currency: str = "NGN",
+    at: datetime | None = None,
 ) -> uuid.UUID:
-    """Post one balanced journal: (account, debit, credit) lines, zero lines dropped."""
+    """Post one balanced journal: (account, debit, credit) lines, zero lines dropped. ``at`` is
+    the day the money moved (a payment's receipt date), so the bank reconciliation puts it in
+    the right month; by default, now."""
     lines = [x for x in lines if x[1] or x[2]]
     if not dom.ledger_balanced([(d, c) for _, d, c in lines]):
         raise ValueError(f"unbalanced journal: {lines}")
@@ -172,6 +175,7 @@ async def _post(
                 memo=memo[:120],
                 invoice_id=invoice_id,
                 payment_id=payment_id,
+                at=at or utcnow(),
             )
         )
     return jid
@@ -1397,6 +1401,7 @@ async def _apply(session: AsyncSession, p: Payment) -> None:
         journal,
         payment_id=p.id,
         currency=p.currency,
+        at=min(p.received_at, utcnow()),
     )
     await session.flush()
     _emit(session, p, "payment", events.PAYMENT_ALLOCATED, allocated=used, left=p.unallocated_minor)

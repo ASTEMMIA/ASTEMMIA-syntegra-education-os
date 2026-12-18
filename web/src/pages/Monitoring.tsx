@@ -7,7 +7,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
-import { useLoad } from "../session";
+import { useLoad, useSession } from "../session";
+import { FinanceTiles, useCategories, type FinanceSummary } from "./Finance";
 import { ErrorNote, Loading, PageHead } from "../components/ui";
 import { NEED } from "./Send";
 import { gapCounts, of, Score, type NodeLine, type Status } from "./Compliance";
@@ -332,6 +333,8 @@ export function MonitoringPage() {
         <Tile label="Records digitised" value={n(d.documents)} note="Documents in the repository" />
         <Tile label="Messages, last 7 days" value={n(d.messages_7_days)} note="Counted only; no content" />
       </section>
+      <SchoolTeaching />
+      <SchoolFinance />
       <div className="two">
         <section className="panel stack">
           <h2>Learners by level</h2>
@@ -567,6 +570,69 @@ function SendSection({ x }: { x: SendSummary }) {
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** At a school: its fees, spending and bank reconciliation (ADR-061), for the head and those
+ * who oversee the school. */
+function SchoolFinance() {
+  const s = useSession();
+  const inst = s.institution;
+  const names = useCategories();
+  const may = s.can("invoice:view_pay", "expense:approve", "expense:record", "finance:reconcile");
+  const f = useLoad(() => (inst && may ? api<FinanceSummary>(`/v1/institutions/${inst.id}/finance-summary`) : Promise.resolve(null)), [inst?.id, may]);
+  if (!inst || !may || !f.data) return f.error ? <ErrorNote error={f.error} /> : null;
+  return (
+    <section className="panel stack" aria-label="School finances">
+      <h2>
+        School finances · {inst.name}
+        {s.can("expense:record", "expense:approve", "finance:reconcile") && (
+          <>
+            {" "}
+            <Link to="/finance" className="small">
+              Open
+            </Link>
+          </>
+        )}
+      </h2>
+      <FinanceTiles s={f.data} names={names} />
+    </section>
+  );
+}
+
+interface TeachingSummary {
+  courses: number;
+  teachers: number;
+  assignments_set: number;
+  open_now: number;
+  submissions: number;
+  marked: number;
+  waiting_to_mark: number;
+  released: number;
+  posted_to_results: number;
+  average_percent: number | null;
+}
+
+/** At a school: its teachers' assignments, from setting to the result sheet (ADR-061). */
+function SchoolTeaching() {
+  const s = useSession();
+  const inst = s.institution;
+  const may = s.can("monitoring:view", "results:approve");
+  const t = useLoad(() => (inst && may ? api<TeachingSummary>(`/v1/lms/institutions/${inst.id}/teaching-summary`) : Promise.resolve(null)), [inst?.id, may]);
+  if (!inst || !may || !t.data) return t.error ? <ErrorNote error={t.error} /> : null;
+  const d = t.data;
+  return (
+    <section className="panel stack" aria-label="Teaching and assignments">
+      <h2>Teaching and assignments · {inst.name}</h2>
+      <section className="tiles" aria-label="Assignments">
+        <Tile label="Courses online" value={n(d.courses)} note={d.teachers === 1 ? "1 teacher leading them" : `${n(d.teachers)} teachers leading them`} />
+        <Tile label="Assignments set" value={n(d.assignments_set)} note={d.open_now ? `${n(d.open_now)} open now` : "None open now"} />
+        <Tile label="Work handed in" value={n(d.submissions)} note={d.waiting_to_mark ? `${n(d.waiting_to_mark)} waiting to be marked` : "All marked"} />
+        <Tile label="Marked" value={n(d.marked)} note={`${n(d.released)} released to learners and families`} />
+        <Tile label="Posted to results" value={n(d.posted_to_results)} note="Marks written to the term's result sheets" />
+        <Tile label="Average mark" value={d.average_percent === null ? "—" : `${d.average_percent}%`} note="Released marks" />
+      </section>
     </section>
   );
 }

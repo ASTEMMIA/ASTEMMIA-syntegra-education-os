@@ -1,10 +1,10 @@
-# ADR-061: The admissions pipeline: enquiries, events and visits, interviews, places, the waiting list, letters and reports
+# ADR-062: The admissions pipeline: enquiries, events and visits, interviews, places, the waiting list, letters and reports
 
 **Status:** Accepted 2026-12-18. Extends ADR-029 (applications to enrolment) and ADR-045
 (entrance placements arrive as applications). Closes SMIS-ADM-001 to SMIS-ADM-018 of the SMIS
 traceability (`docs/smis/requirements-traceability.md`). Built:
 * `syntegra.learners.pipeline` (domain), `syntegra.learners.pipeline_demo` (demonstration data),
-  `syntegra.web.routers.admissions` (API), migration 0049 (ten tables in `acad`).
+  `syntegra.web.routers.admissions` (API), migration 0050 (ten tables in `acad`).
 * The Admissions screen gains Overview (the dashboard), Enquiries, Open days and tours, the
   Waiting list, and Places and letters; each application shows its interviews, the criteria it
   meets and the letters sent. The public website enquiry form is at `/app/enquire`.

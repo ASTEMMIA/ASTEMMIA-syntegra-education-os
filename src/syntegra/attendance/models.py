@@ -83,7 +83,7 @@ class LearnerMark(Base, TenantScoped):
     enrolment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.enrolment.id"), nullable=False)
     status: Mapped[str] = mapped_column(String(8), nullable=False)
     reason: Mapped[str | None] = mapped_column(String(200))
-    # The school's own code (ADR-062) and, for a late arrival, when and how late.
+    # The school's own code (ADR-063) and, for a late arrival, when and how late.
     code: Mapped[str | None] = mapped_column(String(2))
     arrived_at: Mapped[time | None]
     minutes_late: Mapped[int | None]
@@ -259,7 +259,7 @@ class AbsenceAlert(Base, TenantScoped):
 
 # --------------------------------------------------------------------------- SMIS attendance
 # The school day and its periods, the school's codes, early leavers, follow-up of unexplained
-# absences, persistent-absence interventions and off-site registers (ADR-062, SMIS-ATT).
+# absences, persistent-absence interventions and off-site registers (ADR-063, SMIS-ATT).
 
 PERIOD_KINDS = ("session", "lesson", "break", "registration")
 CODE_MEANINGS = ("present", "off_site", "late", "authorised", "unauthorised")

@@ -35,7 +35,7 @@ from syntegra.institutions import api as institutions
 from syntegra.institutions.domain import TEMPLATE_COLUMNS
 from syntegra.institutions.models import Institution
 from syntegra.learners import api as learners
-from syntegra.learners.models import Learner
+from syntegra.learners.models import Enrolment, Learner
 from syntegra.mdm import api as mdm
 from syntegra.mdm.domain import Sex
 from syntegra.mdm.models import Person
@@ -221,6 +221,17 @@ async def demo_loaded(session: AsyncSession, tenant_id: uuid.UUID) -> int:
     )
 
 
+async def _has_learners(session: AsyncSession, institution_id: uuid.UUID) -> bool:
+    return (
+        await session.execute(
+            select(Enrolment.id)
+            .where(Enrolment.institution_id == institution_id)
+            .limit(1)
+            .execution_options(**BYPASS)
+        )
+    ).first() is not None
+
+
 async def _curriculum(session: AsyncSession, tenant_id: uuid.UUID, root: uuid.UUID) -> None:
     with use_context(_system(tenant_id, root, "pilot-demo")):
         version = await academic.seed_national_curriculum(session)
@@ -304,15 +315,21 @@ async def load_demo(
     *,
     learners_total: int = 2500,
     seed: int = 2026,
+    only_new: bool = False,
 ) -> DemoSummary:
     """Fill the pilot institutions with made-up learners, guardians, teachers and classes.
 
     Learners are shared out in proportion to the number of class years each institution runs;
     schools get arms of up to 40 with a class teacher each; tertiary learners are enrolled in
-    their year (they take courses, not classes) with a lecturer for every 25."""
+    their year (they take courses, not classes) with a lecturer for every 25. With ``only_new``,
+    only the institutions that have no learners yet are filled (the pilot file grew)."""
     if not 1 <= learners_total <= 20_000:
         raise ValidationFailed("give between 1 and 20,000 demonstration learners")
-    if await demo_loaded(session, tenant_id):
+    if only_new:  # institutions added to the pilot file since: only those without learners
+        pilots = [p for p in pilots if not await _has_learners(session, p.id)]
+        if not pilots:
+            return DemoSummary(0, 0, 0, [])
+    elif await demo_loaded(session, tenant_id):
         raise Conflict("demonstration learners are already loaded in this state")
     tenant = await governance.get_tenant(session, tenant_id)
     await _curriculum(session, tenant_id, tenant.root_scope_node_id)
@@ -621,8 +638,9 @@ async def top_up_attendance(session: AsyncSession, *, days: int = 30) -> Attenda
 
 async def demo_logins(session: AsyncSession, tenant_id: uuid.UUID, domain: str) -> list[str]:
     """Demonstration sign-ins beside the State's administrator (dev-login only): a works
-    officer and an inspector over the whole tenant, the head of the government school with the
-    most classes, and an education administrator over that school's LGEA. Safe to run again;
+    officer and an inspector over the whole tenant, the head and the bursar of the government
+    school with the most classes, and an education administrator over that school's LGEA. Safe
+    to run again;
     returns the logins added."""
     root = (await governance.get_tenant(session, tenant_id)).root_scope_node_id
     school = (
@@ -657,6 +675,9 @@ async def demo_logins(session: AsyncSession, tenant_id: uuid.UUID, domain: str) 
         )
         wanted.append(
             (f"education.admin@{domain}", "Education administrator", "EDA", school.parent_scope_id)
+        )
+        wanted.append(
+            (f"bursar@{domain}", f"Bursar, {school.name}"[:120], "FINO", school.scope_node_id)
         )
     added = []
     with use_context(_system(tenant_id, root, "demo-logins")):

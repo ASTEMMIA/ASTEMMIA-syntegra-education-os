@@ -1,6 +1,6 @@
 # Development status
 
-Where the education platform stands on 15 December 2026. This mirrors CEDA §34.11 (v1.41). Every
+Where the education platform stands on 18 December 2026. This mirrors CEDA §34.11 (v1.42). Every
 row marked built has its ADR, a database migration, tests on MySQL that cover its new code and,
 where it has screens, a browser walk-through.
 
@@ -18,9 +18,10 @@ where it has screens, a browser walk-through.
 | Staff access and privileges | Built (same branch) | Accounts from HR records for teaching and non-teaching staff and education administrators, roles at a place with a delegation list and clearance limit, second-administrator approval for administrator roles, suspension, access withdrawn when employment ends; new roles NTS and EDA (ADR-057, migration 0046) |
 | Certificate reissue portal | Built (same branch) | Past students apply without an account (NIN, BVN from 16, affidavit, police report), email confirmed, identity and record checks with review by the certificate authority, online fee, new certificate emailed, statutory authorities told with the payment details, signed QR codes (ADR-058, migration 0047) |
 | Curriculum catalogue | Built (same branch) | Every year from Creche to doctorate has a framework: NERDC 2025 subject offerings, 219 NUC CCMAS programmes with course structures, placeholders where the source is not yet obtained, and 12 military institutions; source register with licences; topic templates and permission-gated loads with a record of each (ADR-059, migration 0048) |
-| SMIS admissions | Built (branch `feat/smis`) | Enquiries and marketing sources, the website enquiry form (CAPTCHA, rate limit), prospectus, open days, tours and visits, interviews, places per year, the points-based waiting list, letter templates, the conversion funnel, marketing return, planning list and admissions dashboard; SMIS gap analysis in `docs/smis/requirements-traceability.md` (ADR-061, migration 0049) |
-| SMIS attendance | Built (branch `feat/smis`) | The school day and periods, school codes, arrival times and lateness, early leavers, follow-up of unexplained absences, persistent-absence thresholds and interventions, missing-register reminders, the fire roll, analytics with CSV and print, the State's attendance return, trips and fixtures, the family's attendance view (ADR-062, migration 0050) |
+| SMIS admissions | Built (branch `feat/smis`) | Enquiries and marketing sources, the website enquiry form (CAPTCHA, rate limit), prospectus, open days, tours and visits, interviews, places per year, the points-based waiting list, letter templates, the conversion funnel, marketing return, planning list and admissions dashboard; SMIS gap analysis in `docs/smis/requirements-traceability.md` (ADR-062, migration 0050) |
+| SMIS attendance | Built (branch `feat/smis`) | The school day and periods, school codes, arrival times and lateness, early leavers, follow-up of unexplained absences, persistent-absence thresholds and interventions, missing-register reminders, the fire roll, analytics with CSV and print, the State's attendance return, trips and fixtures, the family's attendance view (ADR-063, migration 0051) |
 | Signed-in identity and signing key | Built (same branch) | Every page shows who is signed in (name and user name) in the top-right corner; opening it shows where they are working (the school's name, code and address) and the previous sign-in; one token signing key for every web worker ends the random sign-outs on the test server (ADR-060) |
+| School finances and teaching on the head's dashboard | Built (same branch) | Spending recorded by the bursar and approved by the head, monthly bank reconciliation, ledger dated when money moved; fees, spending, reconciliation and assignments on the head's dashboard; Attendance for officers; demonstration bursars (Abia, Army Depot) and a primary teacher, secondary teacher and university lecturer with assignments to the result sheet (ADR-062, migration 0050) |
 
 ## Open for the deployment
 * The Army's crest image and records to confirm; Army C reference data (ADR-049, ADR-051).
@@ -43,12 +44,14 @@ where it has screens, a browser walk-through.
   the CCMAS course lines marked for checking (ADR-059).
 * Work-account sign-in with an authenticator app for real users before live use; alerts on a
   sign-in from a new device; "sign out everywhere" (ADR-060).
+* Receipts attached to spending, budgets per category, bank statement import and approval limits
+  by amount (ADR-061).
 
 * HawkScan against a deployment for the admissions forms; SMS invitations to open days; deposits
-  on acceptance (ADR-061).
+  on acceptance (ADR-062).
 
 * Lateness alerts to parents, house registers, and the NEMIS census format for the attendance
-  return (ADR-062).
+  return (ADR-063).
 
 ## Quality gate
 CI (`.github/workflows/ci.yml`): ruff, mypy strict on the domain packages, import-linter, generated

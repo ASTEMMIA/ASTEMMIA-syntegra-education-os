@@ -1,4 +1,4 @@
-"""The admissions pipeline over HTTP (ADR-061): enquiries, sources, events and visits,
+"""The admissions pipeline over HTTP (ADR-062): enquiries, sources, events and visits,
 interviews, places, the waiting list, letters, reports and the website enquiry form.
 
 Registrars (``learner:register``) run the day-to-day work; heads (``admission:decide``) set

@@ -1,4 +1,4 @@
-// The admissions pipeline (ADR-061): the head sets a source, places, a criterion and the
+// The admissions pipeline (ADR-062): the head sets a source, places, a criterion and the
 // acknowledgement letter and copies the school's form link; a family enquires on the website;
 // the registrar follows up, plans an open day and books the family on, records the application,
 // schedules the interview and records its score; the head offers the place and reads the

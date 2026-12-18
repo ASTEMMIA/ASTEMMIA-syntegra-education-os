@@ -239,7 +239,11 @@ async def import_schools(
 
 
 async def pilot(
-    text: str, tenant_code: str, demo_learners: int | None, activity_days: int | None = None
+    text: str,
+    tenant_code: str,
+    demo_learners: int | None,
+    activity_days: int | None = None,
+    only_new: bool = False,
 ) -> int:
     """Register the pilot institutions from the confidential file, and with ``demo_learners``
     fill them with demonstration data (ADR-031)."""
@@ -260,7 +264,7 @@ async def pilot(
             print(f"{'registered' if p.created else 'already registered'}: {p.name} ({p.lga})")
         if demo_learners is not None:
             out = await pilot_api.load_demo(
-                session, crypto, state.id, pilots, learners_total=demo_learners
+                session, crypto, state.id, pilots, learners_total=demo_learners, only_new=only_new
             )
             for school in out.schools:
                 print(
@@ -284,7 +288,7 @@ async def pilot(
 
 async def attendance_followup() -> int:
     """Open follow-ups for unexplained absences of the last five school days, at every school
-    with registers (ADR-062). Safe to run again."""
+    with registers (ADR-063). Safe to run again."""
     from sqlalchemy import select
 
     from syntegra.attendance import smis
@@ -317,7 +321,7 @@ async def attendance_followup() -> int:
 
 
 async def demo_admissions(tenant_code: str, enquiries: int) -> int:
-    """Demonstration admissions (ADR-061) for every school holding demonstration learners.
+    """Demonstration admissions (ADR-062) for every school holding demonstration learners.
     Never in production."""
     from sqlalchemy import select
 
@@ -425,6 +429,79 @@ async def demo_logins(tenant_code: str, domain: str) -> int:
         added = await pilot_api.demo_logins(session, state.id, domain)
     await engine.dispose()
     print(json.dumps({"tenant": tenant_code, "added": added}, indent=2))
+    return 0
+
+
+async def demo_finance(
+    tenant_code: str, institution: str | None, bursar: str, head: str, levies: bool
+) -> int:
+    """Demonstration finances for one school (ADR-061): the term billed, fees paid, spending
+    recorded and approved, finished months reconciled. The school is the head's when not named.
+    Safe to run again. Never in production."""
+    from sqlalchemy import select
+
+    from syntegra.academic.models import ClassGroup  # noqa: F401 (mapper)
+    from syntegra.billing import demo as finance_demo
+    from syntegra.institutions.models import Institution
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        tenant = await governance.tenant_by_code(session, tenant_code)
+        if tenant is None:
+            raise SystemExit(f"{tenant_code} not found")
+        users = {}
+        for login in (bursar, head):
+            u = await iam.user_by_login(session, tenant.id, login)
+            if u is None:
+                raise SystemExit(f"{login} not found: run demo-logins first")
+            users[login] = u
+        root = tenant.root_scope_node_id
+        with use_context(
+            RequestContext(tenant.id, root, None, system=True, purpose="demo-finance")
+        ):
+            if institution:
+                q = select(Institution).where(Institution.name == institution)
+            else:
+                grants = await iam.grants_for(session, users[head].id)
+                scopes = [g.scope_node_id for g in grants if g.role_code == "HEAD"]
+                q = select(Institution).where(Institution.scope_node_id.in_(scopes))
+            inst = (await session.execute(q)).scalars().first()
+        if inst is None:
+            raise SystemExit("school not found")
+        out = await finance_demo.load_school_finance(
+            session,
+            tenant_id=tenant.id,
+            institution_id=inst.id,
+            institution_scope=inst.scope_node_id,
+            bursar=users[bursar].id,
+            head=users[head].id,
+            government_levies=levies,
+        )
+    await engine.dispose()
+    print(json.dumps({"school": inst.name} | dataclasses.asdict(out), indent=2))
+    return 0
+
+
+async def demo_teaching(tenant_code: str, domain: str) -> int:
+    """Demonstration teachers (ADR-061): a primary teacher, a secondary teacher and a university
+    lecturer with sign-ins, their subjects, and assignments set, handed in, marked, released and
+    posted to the term's results. Safe to run again. Never in production."""
+    from syntegra.pilot import teaching_demo
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        tenant = await governance.tenant_by_code(session, tenant_code)
+        if tenant is None:
+            raise SystemExit(f"{tenant_code} not found")
+        out = await teaching_demo.load_teachers(session, tenant.id, domain)
+    await engine.dispose()
+    print(json.dumps(dataclasses.asdict(out), indent=2))
     return 0
 
 
@@ -977,6 +1054,11 @@ def main() -> None:
     pd.add_argument("csv_path")
     pd.add_argument("--tenant-code", default="NG-AB")
     pd.add_argument("--learners", type=int, default=2500)
+    pd.add_argument(
+        "--only-new",
+        action="store_true",
+        help="fill only institutions that have no learners yet (added to the file since)",
+    )
     pa = sub.add_parser(
         "pilot-activity",
         help="demonstration registers, staff sign-ins and test scores for recent school days",
@@ -1012,6 +1094,25 @@ def main() -> None:
     )
     dl.add_argument("--tenant-code", default="NG-AB")
     dl.add_argument("--domain", default="abia.example")
+    dtc = sub.add_parser(
+        "demo-teaching",
+        help="demonstration primary and secondary teachers and a lecturer, with assignments",
+    )
+    dtc.add_argument("--tenant-code", default="NG-AB")
+    dtc.add_argument("--domain", default="abia.example")
+    df = sub.add_parser(
+        "demo-finance",
+        help="demonstration finances for a school: fees billed and paid, spending, reconciliation",
+    )
+    df.add_argument("--tenant-code", default="NG-AB")
+    df.add_argument("--institution", help="the school's name (default: the head's school)")
+    df.add_argument("--bursar", default="bursar@abia.example")
+    df.add_argument("--head", default="head@abia.example")
+    df.add_argument(
+        "--government-levies",
+        action="store_true",
+        help="set PTA, development and examination levies where the State charges no tuition",
+    )
     rs = sub.add_parser(
         "reissue-settings", help="certificate reissue fee and statutory notice emails (ADR-058)"
     )
@@ -1118,7 +1219,10 @@ def main() -> None:
         days = args.days if args.cmd == "pilot-activity" else None
         pilot_text = Path(args.csv_path).read_text(encoding="utf-8-sig")
         try:
-            raise SystemExit(asyncio.run(pilot(pilot_text, args.tenant_code, learners, days)))
+            only_new = args.cmd == "pilot-demo" and args.only_new
+            raise SystemExit(
+                asyncio.run(pilot(pilot_text, args.tenant_code, learners, days, only_new))
+            )
         except DomainError as exc:
             raise SystemExit(
                 f"{exc}\n" + "\n".join((getattr(exc, "next_action", "") or "").split(" | "))
@@ -1131,6 +1235,20 @@ def main() -> None:
         raise SystemExit(asyncio.run(attendance_followup()))
     elif args.cmd == "demo-attendance":
         raise SystemExit(asyncio.run(demo_attendance(args.days)))
+    elif args.cmd == "demo-teaching":
+        raise SystemExit(asyncio.run(demo_teaching(args.tenant_code, args.domain)))
+    elif args.cmd == "demo-finance":
+        raise SystemExit(
+            asyncio.run(
+                demo_finance(
+                    args.tenant_code,
+                    args.institution,
+                    args.bursar,
+                    args.head,
+                    args.government_levies,
+                )
+            )
+        )
     elif args.cmd == "demo-logins":
         raise SystemExit(asyncio.run(demo_logins(args.tenant_code, args.domain)))
     elif args.cmd == "reissue-settings":

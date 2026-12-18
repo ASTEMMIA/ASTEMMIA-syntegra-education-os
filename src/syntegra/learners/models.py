@@ -280,7 +280,7 @@ class LearnerTransferRecord(Base, Evidential):
 
 
 # --------------------------------------------------------------------------- admissions pipeline
-# Enquiry → visit → application → interview → offer → acceptance → enrolment (ADR-061). Every
+# Enquiry → visit → application → interview → offer → acceptance → enrolment (ADR-062). Every
 # row sits at the school's scope node, so the tenant and scope filter keeps one school's
 # families out of another's reach.
 

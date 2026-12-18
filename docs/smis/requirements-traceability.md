@@ -29,24 +29,24 @@ attendance are built first, as the owner asked.
 
 | ID | Capability | Status | Where today / gap |
 |----|------------|--------|-------------------|
-| SMIS-ADM-001 | Record enquiries from every channel (phone, walk-in, email, website, event, referral) with the child, family contact and year of entry | Covered | ADR-061 enquiries, all channels |
-| SMIS-ADM-002 | Track the marketing source of each enquiry (campaign, referral, advert, website, social, agent) | Covered | ADR-061 marketing sources with cost |
-| SMIS-ADM-003 | Website admissions: a public enquiry form the school embeds in its own site, entered straight into the system, branded colours | Covered | ADR-061 website enquiry form `/app/enquire` (CAPTCHA, rate limit, school colour); linked, not framed (CSP) |
-| SMIS-ADM-004 | Prospectus requests: record and fulfil (sent by email or post) with date sent | Covered | ADR-061 prospectus requested and sent (email, post, in person) |
-| SMIS-ADM-005 | Plan open days, tours, taster days and meetings with capacity; book families on; record attendance | Covered | ADR-061 events with capacity, bookings and attendance |
-| SMIS-ADM-006 | Individual visits and tours booked against an enquiry, with the member of staff and outcome | Covered | ADR-061 private tours and meetings against the enquiry |
-| SMIS-ADM-007 | Convert an enquiry into an application without retyping | Covered | ADR-061 enquiry → application |
+| SMIS-ADM-001 | Record enquiries from every channel (phone, walk-in, email, website, event, referral) with the child, family contact and year of entry | Covered | ADR-062 enquiries, all channels |
+| SMIS-ADM-002 | Track the marketing source of each enquiry (campaign, referral, advert, website, social, agent) | Covered | ADR-062 marketing sources with cost |
+| SMIS-ADM-003 | Website admissions: a public enquiry form the school embeds in its own site, entered straight into the system, branded colours | Covered | ADR-062 website enquiry form `/app/enquire` (CAPTCHA, rate limit, school colour); linked, not framed (CSP) |
+| SMIS-ADM-004 | Prospectus requests: record and fulfil (sent by email or post) with date sent | Covered | ADR-062 prospectus requested and sent (email, post, in person) |
+| SMIS-ADM-005 | Plan open days, tours, taster days and meetings with capacity; book families on; record attendance | Covered | ADR-062 events with capacity, bookings and attendance |
+| SMIS-ADM-006 | Individual visits and tours booked against an enquiry, with the member of staff and outcome | Covered | ADR-062 private tours and meetings against the enquiry |
+| SMIS-ADM-007 | Convert an enquiry into an application without retyping | Covered | ADR-062 enquiry → application |
 | SMIS-ADM-008 | Applications through a customisable workflow with stages, history and decision deadline | Covered | ADR-029 application states, 10-working-day SLA, history |
-| SMIS-ADM-009 | Assessments and interviews scheduled with date, time, interviewer and outcome, alongside entrance tests | Covered | ADR-061 interviews and assessments with interviewer, score and outcome; ADR-045 entrance tests |
+| SMIS-ADM-009 | Assessments and interviews scheduled with date, time, interviewer and outcome, alongside entrance tests | Covered | ADR-062 interviews and assessments with interviewer, score and outcome; ADR-045 entrance tests |
 | SMIS-ADM-010 | Offers with an expiry; acceptance and decline recorded | Covered | ADR-029 offer, accept, decline, expiry |
-| SMIS-ADM-011 | Automated, points-based waiting list ranked fairly (criteria such as sibling, catchment, staff child, assessment, date) | Covered | ADR-061 points from published criteria and the assessment; offer-next by the head |
-| SMIS-ADM-012 | Places per year group (planned admission number) so offers respect capacity | Covered | ADR-061 places per year; offers stop when committed |
-| SMIS-ADM-013 | Standardised letters and emails from templates with merge fields (acknowledgement, invitation, offer, regret), each send logged | Covered | ADR-061 templates with checked merge fields; emailed or printed, kept as sent |
+| SMIS-ADM-011 | Automated, points-based waiting list ranked fairly (criteria such as sibling, catchment, staff child, assessment, date) | Covered | ADR-062 points from published criteria and the assessment; offer-next by the head |
+| SMIS-ADM-012 | Places per year group (planned admission number) so offers respect capacity | Covered | ADR-062 places per year; offers stop when committed |
+| SMIS-ADM-013 | Standardised letters and emails from templates with merge fields (acknowledgement, invitation, offer, regret), each send logged | Covered | ADR-062 templates with checked merge fields; emailed or printed, kept as sent |
 | SMIS-ADM-014 | Enrol an accepted applicant into a learner record and class | Covered | ADR-029 `enrol_applicant` |
-| SMIS-ADM-015 | Conversion ratios: enquiry → visit → application → offer → acceptance → enrolment, by source, year and period | Covered | ADR-061 funnel by period and year |
-| SMIS-ADM-016 | Marketing reports: enquiries and enrolments by source, cost per enrolment where costs are known | Covered | ADR-061 marketing return per source, cost per enrolment, CSV |
-| SMIS-ADM-017 | Admissions dashboard with visuals for leaders (funnel, trend, sources, upcoming events, overdue decisions) | Covered | ADR-061 admissions dashboard |
-| SMIS-ADM-018 | Pupil planning lists: projected numbers per year group for the next session | Covered | ADR-061 planning list per year, CSV |
+| SMIS-ADM-015 | Conversion ratios: enquiry → visit → application → offer → acceptance → enrolment, by source, year and period | Covered | ADR-062 funnel by period and year |
+| SMIS-ADM-016 | Marketing reports: enquiries and enrolments by source, cost per enrolment where costs are known | Covered | ADR-062 marketing return per source, cost per enrolment, CSV |
+| SMIS-ADM-017 | Admissions dashboard with visuals for leaders (funnel, trend, sources, upcoming events, overdue decisions) | Covered | ADR-062 admissions dashboard |
+| SMIS-ADM-018 | Pupil planning lists: projected numbers per year group for the next session | Covered | ADR-062 planning list per year, CSV |
 | SMIS-ADM-019 | Private registration of schools, providers and their admissions counted by the regulator | Partial | ADR-014/054; counting admissions across the regulatory link open in STATUS |
 | SMIS-ADM-020 | Entrance examinations and placement offered through admissions | Covered | ADR-045 |
 
@@ -55,23 +55,23 @@ attendance are built first, as the owner asked.
 | ID | Capability | Status | Where today / gap |
 |----|------------|--------|-------------------|
 | SMIS-ATT-001 | Take registers on any device, live | Covered | ADR-032 class registers; responsive web app and installable app (ADR-039) |
-| SMIS-ATT-002 | Configurable school day: sessions and teaching periods with times, per school | Covered | ADR-062 the school day: sessions with register closing times, periods and breaks |
-| SMIS-ATT-003 | School-defined attendance codes (types of presence and absence, authorised or not, statistical meaning) | Covered | ADR-062 school codes with meanings, counted as the four marks |
-| SMIS-ATT-004 | Form, set and class registers; Quick Mark for form, house or group registers | Partial | Class and lesson registers with Mark everyone present (ADR-062); house and group registers wait for houses (SMIS-SIS-004) |
-| SMIS-ATT-005 | Late arrivals with time and minutes late; late-after-close-of-register handling | Covered | ADR-062 arrival time, minutes late, late after closing as U |
-| SMIS-ATT-006 | Early leavers and signing out during the day, with reason and who collected | Covered | ADR-062 early leavers signed out and back, with who collected |
+| SMIS-ATT-002 | Configurable school day: sessions and teaching periods with times, per school | Covered | ADR-063 the school day: sessions with register closing times, periods and breaks |
+| SMIS-ATT-003 | School-defined attendance codes (types of presence and absence, authorised or not, statistical meaning) | Covered | ADR-063 school codes with meanings, counted as the four marks |
+| SMIS-ATT-004 | Form, set and class registers; Quick Mark for form, house or group registers | Partial | Class and lesson registers with Mark everyone present (ADR-063); house and group registers wait for houses (SMIS-SIS-004) |
+| SMIS-ATT-005 | Late arrivals with time and minutes late; late-after-close-of-register handling | Covered | ADR-063 arrival time, minutes late, late after closing as U |
+| SMIS-ATT-006 | Early leavers and signing out during the day, with reason and who collected | Covered | ADR-063 early leavers signed out and back, with who collected |
 | SMIS-ATT-007 | Parent absence reporting in advance or on the day, approved by the school | Covered | ADR-035 absence requests |
 | SMIS-ATT-008 | Automated SMS and app notifications to parents on absence | Covered | ADR-035 absence alerts (lateness alerts open) |
-| SMIS-ATT-009 | Automated follow-up: unexplained absences chased until a reason is recorded | Covered | ADR-062 follow-ups opened daily, contacts recorded, resolved with a code |
-| SMIS-ATT-010 | Persistent-absence thresholds set by the school, with interventions (letters, meetings, plans) and review | Covered | ADR-062 school thresholds and interventions reviewed against the starting rate |
-| SMIS-ATT-011 | Teachers who have not completed a register identified promptly | Covered | ADR-062 missing registers and reminders to class teachers |
-| SMIS-ATT-012 | Fire-drill / emergency roll: who is on site now, printable | Covered | ADR-062 the fire roll, printable |
-| SMIS-ATT-013 | Reports on individual and group attendance, with Excel and print export | Covered | ADR-062 analytics by class, weekday, week and code; CSV; print |
-| SMIS-ATT-014 | Visualisations: attendance pie charts, trends, heat maps | Covered | ADR-062 pie and bar charts |
-| SMIS-ATT-015 | Statutory-style returns: attendance summary per school and period for the State | Covered | ADR-062 the attendance return for every school beneath the office; CSV |
-| SMIS-ATT-016 | Parent portal and app: their child's attendance with a chart | Covered | ADR-062 attendance overview in My children |
-| SMIS-ATT-017 | Student portal: own attendance | Covered | ADR-062 attendance overview in My learning |
-| SMIS-ATT-018 | Attendance on trips and sports events (off-site registers) | Covered | ADR-062 off-site registers for trips, fixtures and events |
+| SMIS-ATT-009 | Automated follow-up: unexplained absences chased until a reason is recorded | Covered | ADR-063 follow-ups opened daily, contacts recorded, resolved with a code |
+| SMIS-ATT-010 | Persistent-absence thresholds set by the school, with interventions (letters, meetings, plans) and review | Covered | ADR-063 school thresholds and interventions reviewed against the starting rate |
+| SMIS-ATT-011 | Teachers who have not completed a register identified promptly | Covered | ADR-063 missing registers and reminders to class teachers |
+| SMIS-ATT-012 | Fire-drill / emergency roll: who is on site now, printable | Covered | ADR-063 the fire roll, printable |
+| SMIS-ATT-013 | Reports on individual and group attendance, with Excel and print export | Covered | ADR-063 analytics by class, weekday, week and code; CSV; print |
+| SMIS-ATT-014 | Visualisations: attendance pie charts, trends, heat maps | Covered | ADR-063 pie and bar charts |
+| SMIS-ATT-015 | Statutory-style returns: attendance summary per school and period for the State | Covered | ADR-063 the attendance return for every school beneath the office; CSV |
+| SMIS-ATT-016 | Parent portal and app: their child's attendance with a chart | Covered | ADR-063 attendance overview in My children |
+| SMIS-ATT-017 | Student portal: own attendance | Covered | ADR-063 attendance overview in My learning |
+| SMIS-ATT-018 | Attendance on trips and sports events (off-site registers) | Covered | ADR-063 off-site registers for trips, fixtures and events |
 | SMIS-ATT-019 | Staff attendance (sign-in and out) | Covered | ADR-032 |
 | SMIS-ATT-020 | Lesson-by-lesson registers with missed-lesson reports | Covered | ADR-035 |
 | SMIS-ATT-021 | Corrections with reasons, audited | Covered | ADR-032/035 evidential corrections |

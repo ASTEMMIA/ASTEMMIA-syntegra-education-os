@@ -551,7 +551,7 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
 .snippet mark { background: #fde68a; color: inherit; padding: 0 0.1em; border-radius: 2px; }
 .break { overflow-wrap: anywhere; word-break: break-all; }
 
-/* Admissions pipeline (ADR-061) */
+/* Admissions pipeline (ADR-062) */
 .stat-warn { border-color: var(--warn, #b7791f); }
 .stat-warn b { color: var(--warn, #b7791f); }
 .trend { margin: 0; display: grid; gap: 6px; }
@@ -582,7 +582,7 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
 }
 .break { overflow-wrap: anywhere; }
 
-/* Attendance, complete (ADR-062) */
+/* Attendance, complete (ADR-063) */
 .hbar-warn { background: #c4892a; }
 .pie { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .pie svg { width: 160px; height: 160px; }

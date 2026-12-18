@@ -3,7 +3,7 @@ import { toError } from "../api";
 import { Captcha } from "../components/Captcha";
 import type { FormConfig } from "../providers";
 
-/* The school's website enquiry form (ADR-061, SMIS-ADM-003). A school links to it from its own
+/* The school's website enquiry form (ADR-062, SMIS-ADM-003). A school links to it from its own
  * site: /app/enquire?school=<id>&state=NG-AB&accent=%23005a9c. It is not framed (the app's
  * Content-Security-Policy forbids framing, against clickjacking); the accent colour matches the
  * school's branding and is accepted only as a six-digit hex colour. */

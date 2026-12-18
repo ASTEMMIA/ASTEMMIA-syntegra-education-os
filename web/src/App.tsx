@@ -43,6 +43,7 @@ import { BroadcastsPage } from "./pages/Broadcasts";
 import { AttendancePage, StaffAttendancePage } from "./pages/Attendance";
 import { AbsenceRequestsPage, LessonsPage } from "./pages/Absence";
 import { DevPayPage, FeesPage } from "./pages/Fees";
+import { FinancePage } from "./pages/Finance";
 import { CataloguePage } from "./pages/Catalogue";
 import { CurriculumOversightPage, LessonPlansPage, SchemesPage } from "./pages/Curriculum";
 import { ComplianceClassPage, CompliancePage, LearningProfilePage } from "./pages/Compliance";
@@ -109,6 +110,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/my-classes", label: "My classes", show: me.grants.some((g) => g.role === "TCH") },
     { to: "/courses", label: "Courses and lectures", show: teacher },
     { to: "/fees", label: "Fees", show: s.can("payment:record", "fee_rules:publish", "invoice:view_pay") && s.cell("invoice:view_pay") !== "A" },
+    { to: "/finance", label: "Finance", show: s.can("expense:record", "expense:approve", "finance:reconcile") },
     { to: "/calendar", label: "Calendar", show: s.can("calendar:manage", "curriculum:publish", "class:manage") },
     { to: "/access", label: "Staff access", show: s.can("user:manage") },
   ];
@@ -368,6 +370,7 @@ export function App() {
         <Route path="/rubrics/:institutionId" element={<RubricsPage />} />
         <Route path="/transfer-records/:id" element={<TransferRecordPage />} />
         <Route path="/fees" element={<FeesPage />} />
+        <Route path="/finance" element={<FinancePage />} />
         <Route path="/pay/dev/:ref" element={<DevPayPage />} />
         <Route path="/documents/:id" element={<DocumentPage />} />
         <Route path="/files" element={<FilesPage />} />
