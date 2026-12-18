@@ -127,7 +127,12 @@ Stopped, only the disk and the address are charged: about 6 USD a month. `m7i-fl
    | `NG-AB` | `inspector@abia.example` | school inspector: inspections with video evidence |
    | `NG-AB` | `certificates@abia.example` | certificate authority: past students' reissue applications to review |
    | `NG-AB` | `education.admin@abia.example` | education administrator over that school's LGEA: staff access for its schools |
-   | `NG-ARMY` | `head@army.example`, `works@army.example`, `inspector@army.example`, `certificates@army.example`, `education.admin@army.example` | the same, in the Army |
+   | `NG-AB` | `bursar@abia.example` | bursar of the head's school (EXAMPLE Girls Secondary School): fees, spending, bank reconciliation |
+   | `NG-AB` | `teacher.primary@abia.example` | Primary 4A class teacher at EXAMPLE Model Primary School: Mathematics and English, assignments |
+   | `NG-AB` | `teacher.secondary@abia.example` | Mathematics teacher (JSS 2A and JSS 1A) at EXAMPLE Girls Secondary School |
+   | `NG-AB` | `lecturer@abia.example` | lecturer at EXAMPLE State University: 100 Level Computer Science courses |
+   | `NG-ARMY` | `bursar.depot@army.example`, `head.depot@army.example` | bursar and head of the Depot Nigerian Army Nursery and Primary School, Osogbo |
+   | `NG-ARMY` | `head@army.example`, `bursar@army.example`, `works@army.example`, `inspector@army.example`, `certificates@army.example`, `education.admin@army.example` | the same, in the Army |
 
 ## DNS
 

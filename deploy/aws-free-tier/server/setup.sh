@@ -88,6 +88,13 @@ fi
   --domain abia.example || echo "Abia demonstration sign-ins not added (see above)"
 "${compose[@]}" exec -T api python -m syntegra.cli demo-logins --tenant-code NG-ARMY \
   --domain army.example || echo "Army demonstration sign-ins not added (see above)"
+# Institutions added to the example pilot file since the demonstration data was loaded (the
+# EXAMPLE State University), filled with demonstration learners; then the demonstration teachers
+# (a primary teacher, a secondary teacher, a university lecturer) with their assignments.
+"${compose[@]}" exec -T api python -m syntegra.cli pilot-demo /pilot/pilot-institutions.example.csv \
+  --tenant-code NG-AB --learners 60 --only-new || echo "new pilot institutions not filled (see above)"
+"${compose[@]}" exec -T api python -m syntegra.cli demo-teaching --tenant-code NG-AB \
+  --domain abia.example || echo "demonstration teachers not added (see above)"
 # Demonstration finances (ADR-061): the term billed and paid, spending recorded and approved,
 # months reconciled. Abia's demonstration secondary school (with the State's levies), the Army's
 # Depot school and the Army head's school. Nothing is written twice.

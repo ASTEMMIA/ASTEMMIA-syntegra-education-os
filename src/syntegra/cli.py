@@ -239,7 +239,11 @@ async def import_schools(
 
 
 async def pilot(
-    text: str, tenant_code: str, demo_learners: int | None, activity_days: int | None = None
+    text: str,
+    tenant_code: str,
+    demo_learners: int | None,
+    activity_days: int | None = None,
+    only_new: bool = False,
 ) -> int:
     """Register the pilot institutions from the confidential file, and with ``demo_learners``
     fill them with demonstration data (ADR-031)."""
@@ -260,7 +264,7 @@ async def pilot(
             print(f"{'registered' if p.created else 'already registered'}: {p.name} ({p.lga})")
         if demo_learners is not None:
             out = await pilot_api.load_demo(
-                session, crypto, state.id, pilots, learners_total=demo_learners
+                session, crypto, state.id, pilots, learners_total=demo_learners, only_new=only_new
             )
             for school in out.schools:
                 print(
@@ -391,6 +395,26 @@ async def demo_finance(
         )
     await engine.dispose()
     print(json.dumps({"school": inst.name} | dataclasses.asdict(out), indent=2))
+    return 0
+
+
+async def demo_teaching(tenant_code: str, domain: str) -> int:
+    """Demonstration teachers (ADR-061): a primary teacher, a secondary teacher and a university
+    lecturer with sign-ins, their subjects, and assignments set, handed in, marked, released and
+    posted to the term's results. Safe to run again. Never in production."""
+    from syntegra.pilot import teaching_demo
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        tenant = await governance.tenant_by_code(session, tenant_code)
+        if tenant is None:
+            raise SystemExit(f"{tenant_code} not found")
+        out = await teaching_demo.load_teachers(session, tenant.id, domain)
+    await engine.dispose()
+    print(json.dumps(dataclasses.asdict(out), indent=2))
     return 0
 
 
@@ -943,6 +967,11 @@ def main() -> None:
     pd.add_argument("csv_path")
     pd.add_argument("--tenant-code", default="NG-AB")
     pd.add_argument("--learners", type=int, default=2500)
+    pd.add_argument(
+        "--only-new",
+        action="store_true",
+        help="fill only institutions that have no learners yet (added to the file since)",
+    )
     pa = sub.add_parser(
         "pilot-activity",
         help="demonstration registers, staff sign-ins and test scores for recent school days",
@@ -968,6 +997,12 @@ def main() -> None:
     )
     dl.add_argument("--tenant-code", default="NG-AB")
     dl.add_argument("--domain", default="abia.example")
+    dtc = sub.add_parser(
+        "demo-teaching",
+        help="demonstration primary and secondary teachers and a lecturer, with assignments",
+    )
+    dtc.add_argument("--tenant-code", default="NG-AB")
+    dtc.add_argument("--domain", default="abia.example")
     df = sub.add_parser(
         "demo-finance",
         help="demonstration finances for a school: fees billed and paid, spending, reconciliation",
@@ -1087,7 +1122,10 @@ def main() -> None:
         days = args.days if args.cmd == "pilot-activity" else None
         pilot_text = Path(args.csv_path).read_text(encoding="utf-8-sig")
         try:
-            raise SystemExit(asyncio.run(pilot(pilot_text, args.tenant_code, learners, days)))
+            only_new = args.cmd == "pilot-demo" and args.only_new
+            raise SystemExit(
+                asyncio.run(pilot(pilot_text, args.tenant_code, learners, days, only_new))
+            )
         except DomainError as exc:
             raise SystemExit(
                 f"{exc}\n" + "\n".join((getattr(exc, "next_action", "") or "").split(" | "))
@@ -1096,6 +1134,8 @@ def main() -> None:
         raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
     elif args.cmd == "demo-attendance":
         raise SystemExit(asyncio.run(demo_attendance(args.days)))
+    elif args.cmd == "demo-teaching":
+        raise SystemExit(asyncio.run(demo_teaching(args.tenant_code, args.domain)))
     elif args.cmd == "demo-finance":
         raise SystemExit(
             asyncio.run(
