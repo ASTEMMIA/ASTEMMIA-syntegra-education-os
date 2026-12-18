@@ -94,7 +94,10 @@ input[type="checkbox"], input[type="radio"] { width: auto; }
 .bar nav a:hover { background: #ffffff14; }
 .bar nav a.active { background: #ffffff22; color: #fff; font-weight: 600; }
 .who { order: 2; margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: .85rem; }
-.who-row { display: flex; align-items: center; gap: 10px; }
+.who-row { display: flex; align-items: center; justify-content: flex-end; gap: 6px 10px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.who { min-width: 0; max-width: 100%; }
+.me-menu { min-width: 0; max-width: 100%; }
+.me-menu > summary { overflow-wrap: anywhere; }
 .who select { width: auto; max-width: 360px; background: #ffffff10; color: #e8efec; border-color: #ffffff30; padding: 4px 8px; }
 .who select option { color: #111; }
 .who .link { color: #cfe7dd; }
