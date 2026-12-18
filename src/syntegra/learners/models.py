@@ -10,19 +10,21 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    Boolean,
     CheckConstraint,
     ForeignKey,
     Index,
     Integer,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from syntegra.core.clock import utcnow
 from syntegra.core.ids import uuid7
-from syntegra.platform.db import Base, Evidential, TenantScoped
+from syntegra.platform.db import Base, BigInt, Evidential, TenantScoped
 
 S = "acad"
 
@@ -275,3 +277,302 @@ class LearnerTransferRecord(Base, Evidential):
     content_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     compiled_by: Mapped[uuid.UUID | None]
     compiled_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+
+
+# --------------------------------------------------------------------------- admissions pipeline
+# Enquiry → visit → application → interview → offer → acceptance → enrolment (ADR-061). Every
+# row sits at the school's scope node, so the tenant and scope filter keeps one school's
+# families out of another's reach.
+
+SOURCE_KINDS = ("advert", "referral", "website", "social", "event", "agent", "press", "other")
+ENQUIRY_CHANNELS = ("phone", "walk_in", "email", "website", "event", "referral", "other")
+ENQUIRY_STATUSES = ("new", "contacted", "visit_booked", "visited", "applied", "closed")
+EVENT_KINDS = ("open_day", "tour", "taster_day", "information_evening", "meeting")
+EVENT_STATUSES = ("scheduled", "held", "cancelled")
+VISIT_KINDS = ("event", "tour", "meeting")
+VISIT_STATUSES = ("booked", "attended", "no_show", "cancelled")
+INTERVIEW_KINDS = ("interview", "assessment")
+INTERVIEW_STATUSES = ("scheduled", "completed", "no_show", "cancelled")
+TEMPLATE_KINDS = (
+    "acknowledgement",
+    "prospectus",
+    "invitation",
+    "interview",
+    "offer",
+    "waitlist",
+    "regret",
+    "custom",
+)
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN (" + ",".join(f"'{v}'" for v in values) + ")"
+
+
+class AdmissionSource(Base, TenantScoped):
+    """Where families heard of the school (a campaign, a referral, the website), with what it
+    cost, so marketing can be judged by the places it filled."""
+
+    __tablename__ = "admission_source"
+    __audit_entity__ = "admission_source"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "name"),
+        CheckConstraint(_in("kind", SOURCE_KINDS), name="kind"),
+        CheckConstraint("cost_minor >= 0", name="cost"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)
+    cost_minor: Mapped[int] = mapped_column(BigInt, nullable=False, default=0)  # kobo
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class AdmissionEnquiry(Base, TenantScoped):
+    """A family's first contact. Held at the school; it becomes an application (never a person
+    or learner) when the family applies, so enquiries that go nowhere leave no master records."""
+
+    __tablename__ = "admission_enquiry"
+    __audit_entity__ = "admission_enquiry"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "reference"),
+        CheckConstraint(_in("channel", ENQUIRY_CHANNELS), name="channel"),
+        CheckConstraint(_in("status", ENQUIRY_STATUSES), name="status"),
+        CheckConstraint(
+            "prospectus_method IS NULL OR prospectus_method IN ('email','post','in_person')",
+            name="prospectus",
+        ),
+        Index(None, "tenant_id", "institution_id", "status"),
+        Index(None, "institution_id", "created_at"),
+        {"schema": S},
+    )
+
+    reference: Mapped[str] = mapped_column(String(20), nullable=False)  # ENQ-2026-000001
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.academic_period.id"))
+    year_code: Mapped[str] = mapped_column(String(8), nullable=False)
+    channel: Mapped[str] = mapped_column(String(8), nullable=False)
+    source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.admission_source.id"))
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="new")
+    child_given_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    child_family_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    child_date_of_birth: Mapped[date | None]
+    child_sex: Mapped[str | None] = mapped_column(String(1))
+    guardian_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    guardian_phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    guardian_email: Mapped[str | None] = mapped_column(String(254))
+    notes: Mapped[str | None] = mapped_column(String(1000))
+    follow_up_on: Mapped[date | None]
+    assigned_to: Mapped[uuid.UUID | None]
+    prospectus_requested: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    prospectus_sent_on: Mapped[date | None]
+    prospectus_method: Mapped[str | None] = mapped_column(String(9))
+    application_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("acad.admission_application.id")
+    )
+    closed_reason: Mapped[str | None] = mapped_column(String(255))
+    history: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
+
+
+class AdmissionEvent(Base, TenantScoped):
+    """An open day, tour, taster day, information evening or meeting families book onto."""
+
+    __tablename__ = "admission_event"
+    __audit_entity__ = "admission_event"
+    __table_args__ = (
+        CheckConstraint(_in("kind", EVENT_KINDS), name="kind"),
+        CheckConstraint(_in("status", EVENT_STATUSES), name="status"),
+        CheckConstraint("capacity BETWEEN 1 AND 5000", name="capacity"),
+        CheckConstraint("ends_at > starts_at", name="times"),
+        Index(None, "institution_id", "starts_at"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(nullable=False)
+    ends_at: Mapped[datetime] = mapped_column(nullable=False)
+    location: Mapped[str] = mapped_column(String(200), nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="scheduled")
+    notes: Mapped[str | None] = mapped_column(String(1000))
+
+
+class AdmissionVisit(Base, TenantScoped):
+    """A family's place at an event, or a private tour or meeting, and whether they came."""
+
+    __tablename__ = "admission_visit"
+    __audit_entity__ = "admission_visit"
+    __table_args__ = (
+        CheckConstraint(_in("kind", VISIT_KINDS), name="kind"),
+        CheckConstraint(_in("status", VISIT_STATUSES), name="status"),
+        CheckConstraint("party_size BETWEEN 1 AND 10", name="party"),
+        CheckConstraint("(kind = 'event') = (event_id IS NOT NULL)", name="event"),
+        Index(None, "enquiry_id"),
+        Index(None, "event_id", "status"),
+        Index(None, "institution_id", "scheduled_at"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    enquiry_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.admission_enquiry.id"), nullable=False
+    )
+    event_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.admission_event.id"))
+    kind: Mapped[str] = mapped_column(String(6), nullable=False)
+    scheduled_at: Mapped[datetime] = mapped_column(nullable=False)
+    party_size: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    host_user_id: Mapped[uuid.UUID | None]
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="booked")
+    outcome: Mapped[str | None] = mapped_column(String(500))
+
+
+class AdmissionInterview(Base, TenantScoped):
+    """An interview or assessment of an applicant: when, where, by whom, and the outcome."""
+
+    __tablename__ = "admission_interview"
+    __audit_entity__ = "admission_interview"
+    __table_args__ = (
+        CheckConstraint(_in("kind", INTERVIEW_KINDS), name="kind"),
+        CheckConstraint(_in("status", INTERVIEW_STATUSES), name="status"),
+        CheckConstraint("score IS NULL OR score BETWEEN 0 AND 100", name="score"),
+        Index(None, "application_id"),
+        Index(None, "institution_id", "scheduled_at"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.admission_application.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    scheduled_at: Mapped[datetime] = mapped_column(nullable=False)
+    location: Mapped[str] = mapped_column(String(200), nullable=False)
+    interviewer_user_id: Mapped[uuid.UUID | None]
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="scheduled")
+    score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    outcome: Mapped[str | None] = mapped_column(String(500))
+
+
+class AdmissionPlace(Base, TenantScoped):
+    """How many places a school has in a year group for a session (its planned admission
+    number). Offers stop when every place is committed; families go on the waiting list."""
+
+    __tablename__ = "admission_place"
+    __audit_entity__ = "admission_place"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "session_id", "year_code"),
+        CheckConstraint("places BETWEEN 0 AND 5000", name="places"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.academic_period.id"), nullable=False
+    )
+    year_code: Mapped[str] = mapped_column(String(8), nullable=False)
+    places: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class AdmissionCriterion(Base, TenantScoped):
+    """A published waiting-list criterion (a sibling at the school, lives in the catchment) and
+    the points it carries."""
+
+    __tablename__ = "admission_criterion"
+    __audit_entity__ = "admission_criterion"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "code"),
+        CheckConstraint("points BETWEEN 0 AND 100", name="points"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    code: Mapped[str] = mapped_column(String(20), nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    points: Mapped[int] = mapped_column(Integer, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class AdmissionApplicationCriterion(Base, TenantScoped):
+    """A criterion an applicant meets, with the evidence the school saw."""
+
+    __tablename__ = "admission_application_criterion"
+    __audit_entity__ = "admission_application_criterion"
+    __table_args__ = (UniqueConstraint("application_id", "criterion_id"), {"schema": S})
+
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.admission_application.id"), nullable=False
+    )
+    criterion_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.admission_criterion.id"), nullable=False
+    )
+    evidence: Mapped[str] = mapped_column(String(255), nullable=False)
+
+
+class AdmissionTemplate(Base, TenantScoped):
+    """A standard letter or email with merge fields ({{child_first_name}}), checked against the
+    published list when saved."""
+
+    __tablename__ = "admission_template"
+    __audit_entity__ = "admission_template"
+    __table_args__ = (
+        UniqueConstraint("institution_id", "name"),
+        CheckConstraint(_in("kind", TEMPLATE_KINDS), name="kind"),
+        Index(None, "institution_id", "kind", "active"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class AdmissionLetter(Base, TenantScoped):
+    """A letter or email sent to a family from a template, as it was sent."""
+
+    __tablename__ = "admission_letter"
+    __audit_entity__ = "admission_letter"
+    __table_args__ = (
+        CheckConstraint("channel IN ('email','print')", name="channel"),
+        CheckConstraint("enquiry_id IS NOT NULL OR application_id IS NOT NULL", name="about"),
+        Index(None, "enquiry_id"),
+        Index(None, "application_id"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    template_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.admission_template.id"), nullable=False
+    )
+    enquiry_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.admission_enquiry.id"))
+    application_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("acad.admission_application.id")
+    )
+    channel: Mapped[str] = mapped_column(String(5), nullable=False)
+    to_address: Mapped[str | None] = mapped_column(String(254))
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    sent_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)

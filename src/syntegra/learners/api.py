@@ -1178,6 +1178,9 @@ async def move_application(
     if action == "offer":
         if not 1 <= offer_days <= 60:
             raise ValidationFailed("an offer stays open 1-60 days")
+        from syntegra.learners.pipeline import check_place_free  # places (ADR-061)
+
+        await check_place_free(session, a)
         a.offer_expires_on = today() + timedelta(days=offer_days)
     if decision:
         ctx = current_context()

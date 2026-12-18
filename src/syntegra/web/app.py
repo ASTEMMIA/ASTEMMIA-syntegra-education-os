@@ -49,6 +49,7 @@ from syntegra.web.routers import (
     academic,
     access,
     addresses,
+    admissions,
     army,
     assessment,
     attendance,
@@ -190,6 +191,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(academic.router)
     app.include_router(learners.router)
     app.include_router(learners.public)
+    app.include_router(admissions.router)  # the admissions pipeline (ADR-061)
+    app.include_router(admissions.public)
     app.include_router(messaging.router)
     app.include_router(notifications.router)
     app.include_router(monitoring.router)

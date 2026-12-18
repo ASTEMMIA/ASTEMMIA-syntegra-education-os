@@ -18,6 +18,7 @@ from syntegra.iam import api as iam
 from syntegra.learners import api as lrn
 from syntegra.platform.crypto import FieldCrypto
 from syntegra.web.deps import UowDep, remember, replay
+from syntegra.web.ratelimit import limit
 from syntegra.web.routers.common import dump, require_any
 from syntegra.web.schemas import Model
 
@@ -183,6 +184,7 @@ async def move(
 async def apply_online(
     jurisdiction: str, institution_id: uuid.UUID, body: PublicApplicationBody, request: Request
 ) -> JSONResponse:
+    limit(request, "admission-application", per_minute=6, email=body.guardian_email)
     ip = request.client.host if request.client else None
     if not await request.app.state.captcha.verify(body.captcha_token, ip):
         raise ValidationFailed(
