@@ -128,3 +128,47 @@ jobs:
           for i in $(seq 1 30); do curl -fs localhost:8000/healthz && break; sleep 1; done
           docker exec api sh -c 'cat /etc/redhat-release && python3.14 --version'
           curl -fs localhost:8000/app/ | grep -q '<div id="root">'
+
+  # Every green push to the test server's branch updates it (deploy/aws-free-tier, README "Deploy
+  # from CI"): the commit's source bundle goes to the server's bucket and the server runs
+  # syntegra-update. AWS trusts this repository and branch only, through GitHub's OIDC: no keys
+  # are stored. Off until the repository variable AWS_DEPLOY_ROLE_ARN is set.
+  deploy-test-server:
+    needs: [static, mysql, enterprise-runtime, web, web-e2e, image]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/feat/private-providers-portal'
+      && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    concurrency: { group: deploy-test-server, cancel-in-progress: false }
+    permissions: { id-token: write, contents: read }
+    env: { AWS_REGION: eu-north-1, NAME: syntegra-test }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-north-1
+          role-session-name: ci-${{ github.run_id }}
+      - name: Upload the source bundle
+        run: |
+          git archive --format=tar.gz -o syntegra.tar.gz HEAD
+          bucket=$(aws s3api list-buckets --query "Buckets[?starts_with(Name, '$NAME-source-')].Name" --output text)
+          [ "$(wc -w <<<"$bucket")" -eq 1 ] || { echo "expected one $NAME-source-* bucket, found: $bucket"; exit 1; }
+          aws s3 cp syntegra.tar.gz "s3://$bucket/source/syntegra.tar.gz" --only-show-errors
+      - name: Update the server and wait for it
+        run: |
+          instance=$(aws ec2 describe-instances \
+            --filters "Name=tag:Name,Values=$NAME-server" "Name=instance-state-name,Values=running" \
+            --query "Reservations[].Instances[].InstanceId" --output text)
+          [ "$(wc -w <<<"$instance")" -eq 1 ] || { echo "expected one running $NAME-server, found: $instance"; exit 1; }
+          cmd=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
+            --parameters commands=/usr/local/sbin/syntegra-update --query Command.CommandId --output text)
+          for _ in $(seq 1 80); do
+            sleep 30
+            status=$(aws ssm get-command-invocation --instance-id "$instance" --command-id "$cmd" \
+              --query Status --output text 2>/dev/null || echo Pending)
+            case "$status" in Pending|InProgress|Delayed) continue;; *) break;; esac
+          done
+          aws ssm get-command-invocation --instance-id "$instance" --command-id "$cmd" \
+            --query StandardOutputContent --output text | tail -20
+          [ "$status" = Success ] || { echo "the update ended with status $status"; exit 1; }

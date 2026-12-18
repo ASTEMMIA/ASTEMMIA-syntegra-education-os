@@ -216,6 +216,23 @@ aws s3api put-bucket-encryption --bucket "$B" --server-side-encryption-configura
 
 `terraform destroy` leaves this bucket; delete it by hand when you no longer need it.
 
+## Deploy from CI
+
+Once set up, every push to `feat/private-providers-portal` whose CI is green updates this server
+by itself: the CI job `deploy-test-server` uploads that commit's source bundle and runs
+`syntegra-update` on the server, then fails the run if the update fails. Set it up once:
+
+1. With the AWS CLI signed in to the project (CloudShell works): `bash setup-github-deploy.sh`.
+   It creates GitHub's OIDC identity provider (if the account has none) and the role
+   `syntegra-test-github-deploy`, which only this repository's CI on this branch can assume and
+   which may only upload the bundle, find the server and run `syntegra-update` on it. No access
+   key is created.
+2. In GitHub: Settings, Secrets and variables, Actions, Variables: add `AWS_DEPLOY_ROLE_ARN` with
+   the role's ARN the script prints. Without it the job is skipped.
+
+The server's site password, database passwords and signing key stay on the server; CI never sees
+them.
+
 ## Update to a newer commit
 
 The simplest way, from any computer (or AWS CloudShell) signed in to the project, with no
@@ -300,5 +317,6 @@ This deletes the server, its disk and data, the address, the bucket, the budget 
 | Setup stopped | `/var/log/syntegra-setup.log`; run `sudo /usr/local/sbin/syntegra-update` to try again |
 | `429 Too Many Requests` pulling images | Docker Hub's limit for anonymous pulls; wait an hour and run `syntegra-update` again |
 | Signed out again and again after signing in | Before 15 December 2026 each web worker signed sign-in tokens with its own random key, so a token from one worker was refused by the other. `setup.sh` now makes one key (`/opt/syntegra/token-key.pem`, readable only by the app) for every worker: run `sudo /usr/local/sbin/syntegra-update`, then sign in again |
+| The CI job `deploy-test-server` fails | Its log shows the update's last lines; on the server, `/var/log/syntegra-setup.log`. "Not authorized to perform sts:AssumeRoleWithWebIdentity": run `setup-github-deploy.sh` again and check `AWS_DEPLOY_ROLE_ARN` |
 | Emails (such as parent sign-in codes) | `sudo docker compose -p syntegra logs send-email` |
 | Budget email | Stop the server, or `terraform destroy` |

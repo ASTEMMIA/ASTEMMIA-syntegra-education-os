@@ -199,6 +199,7 @@ async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
         return back.get(inst_id, inst_id)
 
     ids = [i.id for i in insts] + list(back) or [uuid.UUID(int=0)]
+    tenants = {ctx.tenant_id} | {i.own_tenant_id for i in insts if i.own_tenant_id}
     stats = {
         i.id: InstitutionStat(
             i.id,
@@ -312,9 +313,10 @@ async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
         s.results = n
         s.average_score = str(round2(pts / n)) if n else None
         s.pass_rate = round(ok / n, 3) if n else None
-    for inst_id, cf in (await compliance.latest_by_institution(session, list(stats))).items():
-        stats[inst_id].compliance_score = cf.score
-        stats[inst_id].compliance_status = cf.status
+    # A private school's compliance is measured in its own tenant, on its working record.
+    for inst_id, cf in (await compliance.latest_by_institution(session, ids)).items():
+        stats[key(inst_id)].compliance_score = cf.score
+        stats[key(inst_id)].compliance_status = cf.status
         stats[inst_id].topic_coverage = cf.coverage
     today_regs = (
         await session.execute(
@@ -424,9 +426,10 @@ async def overview(session: AsyncSession, ownership: str = "all") -> Overview:
         schools=schools,
         infrastructure=await infra.summary(session, insts),
         inspection=await inspection.summary(session, [s.id for s in schools]),
-        safeguarding=await safeguarding.summary(session, [s.id for s in schools]),
-        behaviour=await wellbeing.summary(session, [s.id for s in schools]),
-        send=await inclusion.summary(session, [s.id for s in schools]),
+        # Private schools counted through their working records, in their own tenants.
+        safeguarding=await safeguarding.summary(session, ids, tenants),
+        behaviour=await wellbeing.summary(session, ids, tenants),
+        send=await inclusion.summary(session, ids),
         compliance=await compliance.summary(session, ctx.scope_node_id),
         ownership=ownership if ownership in OWNERSHIP else "all",
         institutions_by_ownership=by_owner,

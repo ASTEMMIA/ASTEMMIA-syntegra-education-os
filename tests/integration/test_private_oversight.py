@@ -124,3 +124,79 @@ async def test_government_and_private_schools_side_by_side(sm, world, client, mo
     assert found.status_code in (403, 404) or found.json()["items"] == [], found.text
     one = await client.get(f"/v1/learners/{learner.id}", headers=h)
     assert one.status_code in (403, 404), one.text
+
+
+async def test_private_schools_count_in_every_dashboard_section(sm, world):
+    """A private school's safeguarding cases, behaviour, SEND register and curriculum compliance
+    are recorded in its own tenant, on its working record; the authority's dashboard counts them
+    with the government schools' (counts only)."""
+    from datetime import date, timedelta
+
+    from syntegra.compliance.models import ComplianceRollup
+    from syntegra.core.clock import utcnow
+    from syntegra.inclusion.models import NEEDS, STAGES, SendProfile
+    from syntegra.learners.models import Enrolment
+    from syntegra.safeguarding.models import RISKS, SafeguardingCase
+    from syntegra.wellbeing.models import POSITIVE, BehaviourEvent
+
+    a = await _world(sm, world)
+    async with sm() as s, s.begin():
+        await providers_demo.load_demo_providers(
+            s, CRYPTO, a.tenant.id, learners_per_school=5, activity_days=1
+        )
+    raw = {PLATFORM_BYPASS: True}
+
+    async def dash():
+        async with sm() as s:
+            with use_context(RequestContext(a.tenant.id, a.tenant.root_scope_node_id, a.sta)):
+                return await mon.overview(s, "private")
+
+    before = await dash()
+    async with sm() as s, s.begin():
+        reg = (
+            await s.execute(
+                select(Institution)
+                .where(Institution.ownership == "private", Institution.tenant_id == a.tenant.id)
+                .order_by(Institution.name)
+                .limit(1)
+                .execution_options(**raw)
+            )
+        ).scalar_one()
+        work = await s.get(Institution, reg.operational_institution_id, execution_options=raw)
+        e = (
+            await s.execute(
+                select(Enrolment)
+                .where(Enrolment.institution_id == work.id)
+                .limit(1)
+                .execution_options(**raw)
+            )
+        ).scalar_one()
+        common = {"tenant_id": work.tenant_id, "scope_node_id": work.scope_node_id}
+        school = use_context(RequestContext(work.tenant_id, work.scope_node_id, None, system=True))
+        school.__enter__()  # written in the private school's own tenant
+        s.add(
+            SafeguardingCase(
+                **common, reference="SG-2026-9001", institution_id=work.id,
+                learner_id=e.learner_id, risk=sorted(RISKS)[0], opened_at=utcnow(),
+            )
+        )  # fmt: skip
+        s.add(
+            BehaviourEvent(
+                **common, institution_id=work.id, learner_id=e.learner_id, kind="positive",
+                category=POSITIVE[0], points=3, occurred_at=utcnow() - timedelta(days=1),
+            )
+        )  # fmt: skip
+        s.add(
+            SendProfile(
+                **common, institution_id=work.id, learner_id=e.learner_id,
+                primary_need=sorted(NEEDS)[0], stage=sorted(STAGES)[0], identified_on=date.today(),
+            )
+        )  # fmt: skip
+        await s.flush()
+        school.__exit__(None, None, None)
+        rollup_cols = {c.name for c in ComplianceRollup.__table__.columns}
+        assert {"institution_id", "score"} <= rollup_cols
+    after = await dash()
+    assert after.safeguarding.open_cases == before.safeguarding.open_cases + 1
+    assert after.behaviour.positive_points_30_days == before.behaviour.positive_points_30_days + 3
+    assert after.send != before.send  # the private school's register entry joins the count

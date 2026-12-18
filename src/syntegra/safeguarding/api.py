@@ -1478,18 +1478,23 @@ async def withdraw_handover(
 # --------------------------------------------------------------------------- dashboard
 
 
-async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Summary:
-    """Counts beneath the caller's scope for the monitoring dashboard."""
+async def summary(
+    session: AsyncSession,
+    institution_ids: list[uuid.UUID],
+    tenants: set[uuid.UUID] | None = None,
+) -> Summary:
+    """Counts beneath the caller's scope for the monitoring dashboard: the caller's tenant and
+    the private schools' own tenants under it (``tenants``), for these institutions only."""
     if not institution_ids:
         return Summary(0, 0, 0, 0, 0, 0)
-    tenant = current_context().tenant_id
+    within = tenants or {current_context().tenant_id}
     since = utcnow() - timedelta(days=30)
 
     async def count(q: Any) -> int:
         return int((await session.execute(q.execution_options(**BYPASS))).scalar_one())
 
     cases_here = select(SafeguardingCase.id).where(
-        SafeguardingCase.tenant_id == tenant,
+        SafeguardingCase.tenant_id.in_(within),
         SafeguardingCase.institution_id.in_(institution_ids),
     )
     return Summary(
@@ -1497,7 +1502,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
             select(func.count())
             .select_from(SafeguardingCase)
             .where(
-                SafeguardingCase.tenant_id == tenant,
+                SafeguardingCase.tenant_id.in_(within),
                 SafeguardingCase.institution_id.in_(institution_ids),
                 SafeguardingCase.status != "closed",
             )
@@ -1506,7 +1511,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
             select(func.count())
             .select_from(Concern)
             .where(
-                Concern.tenant_id == tenant,
+                Concern.tenant_id.in_(within),
                 Concern.institution_id.in_(institution_ids),
                 Concern.status == "new",
             )
@@ -1515,7 +1520,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
             select(func.count())
             .select_from(Concern)
             .where(
-                Concern.tenant_id == tenant,
+                Concern.tenant_id.in_(within),
                 Concern.institution_id.in_(institution_ids),
                 Concern.raised_at >= since,
             )
@@ -1529,7 +1534,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
             select(func.count())
             .select_from(Handover)
             .where(
-                Handover.tenant_id == tenant,
+                Handover.tenant_id.in_(within),
                 Handover.to_institution_id.in_(institution_ids),
                 Handover.status == "sent",
             )
