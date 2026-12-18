@@ -95,7 +95,7 @@ await byCode(
     await p.getByRole("heading", { name: "My subjects" }).waitFor();
     await p.getByText("Biology").first().waitFor();
     await p.getByText(/SSS 1 Science|SSS1 Science/).first().waitFor();
-    await p.getByRole("heading", { name: "Attendance" }).waitFor();
+    await p.getByRole("heading", { name: "Attendance", exact: true }).waitFor();
     await p.getByRole("region", { name: "Lessons this term" }).waitFor();
     assert.equal(await p.getByRole("link", { name: "Records" }).count(), 0, "students see the portal, not the records");
     assert.equal(await p.getByRole("link", { name: "Learners" }).count(), 0, "students see the portal, not the school's screens");
