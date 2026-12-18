@@ -189,10 +189,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(records_capture.router)
     app.include_router(records_capture.public)
     app.include_router(academic.router)
+    # The admissions pipeline (ADR-061) before learners: its /applications/{id}/interviews and
+    # /criteria must not be taken for learners' /applications/{id}/{action}.
+    app.include_router(admissions.router)
+    app.include_router(admissions.public)
     app.include_router(learners.router)
     app.include_router(learners.public)
-    app.include_router(admissions.router)  # the admissions pipeline (ADR-061)
-    app.include_router(admissions.public)
     app.include_router(messaging.router)
     app.include_router(notifications.router)
     app.include_router(monitoring.router)

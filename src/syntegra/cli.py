@@ -282,6 +282,59 @@ async def pilot(
     return 0
 
 
+async def demo_admissions(tenant_code: str, enquiries: int) -> int:
+    """Demonstration admissions (ADR-061) for every school holding demonstration learners.
+    Never in production."""
+    from sqlalchemy import select
+
+    from syntegra.academic import api as academic
+    from syntegra.learners import pipeline_demo
+    from syntegra.learners.models import Enrolment
+
+    settings = get_settings()
+    if settings.env == "prod":
+        raise SystemExit("demonstration data is never loaded in production (SYNTEGRA_ENV=prod)")
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        state = await governance.tenant_by_code(session, tenant_code)
+        if state is None:
+            raise SystemExit(f"{tenant_code} not found: run seed-structure first")
+        with use_context(
+            RequestContext(state.id, state.root_scope_node_id, None, system=True, purpose="demo")
+        ):
+            rows = (
+                await session.execute(
+                    select(Enrolment.institution_id, Enrolment.session_id)
+                    .where(
+                        Enrolment.tenant_id == state.id,
+                        Enrolment.admission_number.like("DEMO/%"),
+                        Enrolment.status == "active",
+                    )
+                    .distinct()
+                )
+            ).all()
+            for institution_id, session_id in rows:
+                school = await academic.institution(session, institution_id)
+                with use_context(
+                    RequestContext(
+                        state.id, school.scope_node_id, None, system=True, purpose="demo"
+                    )
+                ):
+                    out = await pipeline_demo.load_demo(
+                        session,
+                        institution_id,
+                        session_id,
+                        enquiries=enquiries,
+                        crypto=_crypto(settings),
+                    )
+                print(
+                    f"demo admissions: {out.institution}: {out.enquiries} enquiries, "
+                    f"{out.applications} applications, {out.events} events"
+                )
+    await engine.dispose()
+    return 0
+
+
 async def demo_providers(tenant_code: str, learners: int, days: int | None) -> int:
     """Demonstration private providers and their schools (ADR-054). Never in production."""
     from syntegra.pilot import providers_demo
@@ -904,6 +957,12 @@ def main() -> None:
     dp.add_argument("--tenant-code", default="NG-AB")
     dp.add_argument("--learners", type=int, default=30, help="per school")
     dp.add_argument("--days", type=int, default=None, help="days of registers and tests")
+    dad = sub.add_parser(
+        "demo-admissions",
+        help="demonstration enquiries, events and applications for the demonstration schools",
+    )
+    dad.add_argument("--tenant-code", default="NG-AB")
+    dad.add_argument("--enquiries", type=int, default=60, help="per school")
     da = sub.add_parser(
         "demo-attendance",
         help="add the missing demonstration registers for recent school days, in every tenant",
@@ -1028,6 +1087,8 @@ def main() -> None:
             ) from None
     elif args.cmd == "demo-providers":
         raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
+    elif args.cmd == "demo-admissions":
+        raise SystemExit(asyncio.run(demo_admissions(args.tenant_code, args.enquiries)))
     elif args.cmd == "demo-attendance":
         raise SystemExit(asyncio.run(demo_attendance(args.days)))
     elif args.cmd == "demo-logins":

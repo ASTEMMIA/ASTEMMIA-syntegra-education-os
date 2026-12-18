@@ -893,6 +893,7 @@ class ApplicationView:
     age_note: str | None
     enrolment_id: uuid.UUID | None
     history: list[dict[str, Any]] = field(default_factory=list)
+    guardian_email: str | None = None
 
 
 OPEN = ("submitted", "under_review", "assessment", "offered", "waitlisted", "accepted")
@@ -927,6 +928,7 @@ async def _aview(session: AsyncSession, a: AdmissionApplication) -> ApplicationV
         age_problem(a.date_of_birth, y, sess.starts_on),
         a.enrolment_id,
         list(a.history or []),
+        a.guardian_email,
     )
 
 
@@ -1227,6 +1229,7 @@ async def enrol_applicant(
         person_id=data.person_id,
         not_duplicate_of=data.not_duplicate_of,
         override_reason=data.override_reason,
+        demo=mdm.is_demo(a.source_system),  # a demonstration application enrols a demo learner
     )
     e = await _enrol(
         session,

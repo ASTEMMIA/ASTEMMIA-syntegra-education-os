@@ -27,7 +27,6 @@ Every row sits at the school's scope node.
 
 from __future__ import annotations
 
-import itertools
 import re
 import uuid
 from collections import Counter, defaultdict
@@ -1645,15 +1644,18 @@ STAGES = ("enquiries", "visited", "applied", "offered", "accepted", "enrolled")
 @dataclass(frozen=True, slots=True)
 class Funnel:
     counts: dict[str, int]
-    ratios: dict[str, float | None]  # each stage over the one before
+    ratios: dict[str, float | None]  # each stage as a share of enquiries
     conversion: float | None  # enrolled over enquiries
 
 
 def _funnel(counts: dict[str, int]) -> Funnel:
-    ratios: dict[str, float | None] = {}
-    for prev, cur in itertools.pairwise(STAGES):
-        ratios[cur] = round(counts[cur] / counts[prev], 3) if counts[prev] else None
-    conv = round(counts["enrolled"] / counts["enquiries"], 3) if counts["enquiries"] else None
+    # Each stage as a share of enquiries: a family may apply without visiting, so a ratio to
+    # the stage before could pass 100% and mislead.
+    total = counts["enquiries"]
+    ratios: dict[str, float | None] = {
+        k: (round(counts[k] / total, 3) if total else None) for k in STAGES[1:]
+    }
+    conv = round(counts["enrolled"] / total, 3) if total else None
     return Funnel(counts, ratios, conv)
 
 

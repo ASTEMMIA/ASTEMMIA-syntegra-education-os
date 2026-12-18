@@ -550,3 +550,34 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
 .snippet { margin: 0.3rem 0 0; font-size: 0.92rem; }
 .snippet mark { background: #fde68a; color: inherit; padding: 0 0.1em; border-radius: 2px; }
 .break { overflow-wrap: anywhere; word-break: break-all; }
+
+/* Admissions pipeline (ADR-061) */
+.stat-warn { border-color: var(--warn, #b7791f); }
+.stat-warn b { color: var(--warn, #b7791f); }
+.trend { margin: 0; display: grid; gap: 6px; }
+.trend svg { width: 100%; height: auto; }
+.trend-a { fill: var(--accent); }
+.trend-b { fill: #4c7fd1; }
+.trend-c { fill: #c4892a; }
+.trend-label { font-size: 11px; fill: var(--muted); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: middle; }
+.key.trend-a { background: var(--accent); }
+.key.trend-b { background: #4c7fd1; }
+.key.trend-c { background: #c4892a; }
+.funnel .hbar-value { min-width: 10ch; }
+.letter { white-space: pre-wrap; font-family: var(--f-body, inherit); background: var(--soft); padding: 12px; border-radius: 8px; max-width: 70ch; }
+.inline-actions { display: inline-flex; gap: 6px; margin-left: 8px; }
+.enquire { min-height: 100vh; background: var(--soft); padding: 24px 16px; }
+.enquire main { max-width: 720px; margin: 0 auto; }
+.enquire h1 { color: var(--accent); margin-top: 0; }
+.enquire label { display: grid; gap: 4px; font-size: .92rem; }
+.enquire label.check { display: flex; align-items: center; gap: 8px; }
+.enquire .wide { grid-column: 1 / -1; }
+.enquire .cbt-btn { background: var(--accent); }
+@media print {
+  body * { visibility: hidden; }
+  .print-letter, .print-letter * { visibility: visible; }
+  .print-letter { position: absolute; inset: 0; }
+  .print-letter button { display: none; }
+}
+.break { overflow-wrap: anywhere; }

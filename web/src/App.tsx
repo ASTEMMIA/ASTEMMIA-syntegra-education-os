@@ -15,6 +15,7 @@ import { ArchivesPage, BillingPage, OcrQueuePage, TransferPage } from "./pages/R
 import { OversightPage } from "./pages/Oversight";
 import { ClassPage, ClassesPage, MyClassesPage } from "./pages/Classes";
 import { AdmissionsPage } from "./pages/Admissions";
+import { EnquirePage } from "./pages/Enquire";
 import { ImportPage, LearnerPage, LearnersPage } from "./pages/Learners";
 import { LearnerRecordPage, MyRecordPage } from "./pages/LearnerRecord";
 import { CalendarPage } from "./pages/Calendar";
@@ -265,6 +266,7 @@ export function App() {
   if (loc.pathname === "/cbt") return <CbtKiosk />;
   if (loc.pathname === "/verify") return <VerifyPage />;
   if (loc.pathname === "/certificates/reissue") return <ReissuePage />;
+  if (loc.pathname === "/enquire") return <EnquirePage />;
   if (loc.pathname === "/providers" || loc.pathname.startsWith("/providers/"))
     return (
       <Routes>

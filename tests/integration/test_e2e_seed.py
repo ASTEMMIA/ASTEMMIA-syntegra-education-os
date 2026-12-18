@@ -627,6 +627,26 @@ async def test_seed_for_browser_run(sm, world, engine):
     async with sm() as s, s.begin():
         pilots = await pilot.load_institutions(s, a.tenant.id, PILOT)
         await pilot.load_demo(s, CRYPTO, a.tenant.id, pilots, learners_total=60)
+        # Demonstration admissions at the first pilot school, with its head (ADR-061).
+        from sqlalchemy import select
+
+        from syntegra.learners import pipeline_demo
+        from syntegra.learners.models import Enrolment
+
+        demo_school = pilots[0]
+        with as_(a, scope=a.tenant.root_scope_node_id):
+            await _user(s, a, "admissions@demo.example", "HEAD", demo_school.scope_node_id)
+        with as_(a, scope=demo_school.scope_node_id):
+            demo_session = (
+                await s.execute(
+                    select(Enrolment.session_id)
+                    .where(Enrolment.institution_id == demo_school.id)
+                    .limit(1)
+                )
+            ).scalar_one()
+            await pipeline_demo.load_demo(
+                s, demo_school.id, demo_session, enquiries=80, crypto=CRYPTO
+            )
         # Demonstration private providers and schools (ADR-054), for the providers portal and
         # the dashboard's government / private view.
         from syntegra.pilot import providers_demo

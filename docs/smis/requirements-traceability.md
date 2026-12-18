@@ -29,24 +29,24 @@ attendance are built first, as the owner asked.
 
 | ID | Capability | Status | Where today / gap |
 |----|------------|--------|-------------------|
-| SMIS-ADM-001 | Record enquiries from every channel (phone, walk-in, email, website, event, referral) with the child, family contact and year of entry | Missing | No enquiry record; the pipeline starts at the application (ADR-029) |
-| SMIS-ADM-002 | Track the marketing source of each enquiry (campaign, referral, advert, website, social, agent) | Missing | — |
-| SMIS-ADM-003 | Website admissions: a public enquiry form the school embeds in its own site, entered straight into the system, branded colours | Partial | Public online application with CAPTCHA (ADR-029, ADR-015); no enquiry form, no embed or branding |
-| SMIS-ADM-004 | Prospectus requests: record and fulfil (sent by email or post) with date sent | Missing | — |
-| SMIS-ADM-005 | Plan open days, tours, taster days and meetings with capacity; book families on; record attendance | Missing | — |
-| SMIS-ADM-006 | Individual visits and tours booked against an enquiry, with the member of staff and outcome | Missing | — |
-| SMIS-ADM-007 | Convert an enquiry into an application without retyping | Missing | — |
+| SMIS-ADM-001 | Record enquiries from every channel (phone, walk-in, email, website, event, referral) with the child, family contact and year of entry | Covered | ADR-061 enquiries, all channels |
+| SMIS-ADM-002 | Track the marketing source of each enquiry (campaign, referral, advert, website, social, agent) | Covered | ADR-061 marketing sources with cost |
+| SMIS-ADM-003 | Website admissions: a public enquiry form the school embeds in its own site, entered straight into the system, branded colours | Covered | ADR-061 website enquiry form `/app/enquire` (CAPTCHA, rate limit, school colour); linked, not framed (CSP) |
+| SMIS-ADM-004 | Prospectus requests: record and fulfil (sent by email or post) with date sent | Covered | ADR-061 prospectus requested and sent (email, post, in person) |
+| SMIS-ADM-005 | Plan open days, tours, taster days and meetings with capacity; book families on; record attendance | Covered | ADR-061 events with capacity, bookings and attendance |
+| SMIS-ADM-006 | Individual visits and tours booked against an enquiry, with the member of staff and outcome | Covered | ADR-061 private tours and meetings against the enquiry |
+| SMIS-ADM-007 | Convert an enquiry into an application without retyping | Covered | ADR-061 enquiry → application |
 | SMIS-ADM-008 | Applications through a customisable workflow with stages, history and decision deadline | Covered | ADR-029 application states, 10-working-day SLA, history |
-| SMIS-ADM-009 | Assessments and interviews scheduled with date, time, interviewer and outcome, alongside entrance tests | Partial | Assessment score on the application; entrance examinations (ADR-045); no interview scheduling |
+| SMIS-ADM-009 | Assessments and interviews scheduled with date, time, interviewer and outcome, alongside entrance tests | Covered | ADR-061 interviews and assessments with interviewer, score and outcome; ADR-045 entrance tests |
 | SMIS-ADM-010 | Offers with an expiry; acceptance and decline recorded | Covered | ADR-029 offer, accept, decline, expiry |
-| SMIS-ADM-011 | Automated, points-based waiting list ranked fairly (criteria such as sibling, catchment, staff child, assessment, date) | Partial | `waitlisted` status exists; no points or ranking, no automatic offer when a place frees |
-| SMIS-ADM-012 | Places per year group (planned admission number) so offers respect capacity | Missing | — |
-| SMIS-ADM-013 | Standardised letters and emails from templates with merge fields (acknowledgement, invitation, offer, regret), each send logged | Missing | Email outbox exists (ADR-015/017); no templates |
+| SMIS-ADM-011 | Automated, points-based waiting list ranked fairly (criteria such as sibling, catchment, staff child, assessment, date) | Covered | ADR-061 points from published criteria and the assessment; offer-next by the head |
+| SMIS-ADM-012 | Places per year group (planned admission number) so offers respect capacity | Covered | ADR-061 places per year; offers stop when committed |
+| SMIS-ADM-013 | Standardised letters and emails from templates with merge fields (acknowledgement, invitation, offer, regret), each send logged | Covered | ADR-061 templates with checked merge fields; emailed or printed, kept as sent |
 | SMIS-ADM-014 | Enrol an accepted applicant into a learner record and class | Covered | ADR-029 `enrol_applicant` |
-| SMIS-ADM-015 | Conversion ratios: enquiry → visit → application → offer → acceptance → enrolment, by source, year and period | Missing | — |
-| SMIS-ADM-016 | Marketing reports: enquiries and enrolments by source, cost per enrolment where costs are known | Missing | — |
-| SMIS-ADM-017 | Admissions dashboard with visuals for leaders (funnel, trend, sources, upcoming events, overdue decisions) | Missing | — |
-| SMIS-ADM-018 | Pupil planning lists: projected numbers per year group for the next session | Missing | — |
+| SMIS-ADM-015 | Conversion ratios: enquiry → visit → application → offer → acceptance → enrolment, by source, year and period | Covered | ADR-061 funnel by period and year |
+| SMIS-ADM-016 | Marketing reports: enquiries and enrolments by source, cost per enrolment where costs are known | Covered | ADR-061 marketing return per source, cost per enrolment, CSV |
+| SMIS-ADM-017 | Admissions dashboard with visuals for leaders (funnel, trend, sources, upcoming events, overdue decisions) | Covered | ADR-061 admissions dashboard |
+| SMIS-ADM-018 | Pupil planning lists: projected numbers per year group for the next session | Covered | ADR-061 planning list per year, CSV |
 | SMIS-ADM-019 | Private registration of schools, providers and their admissions counted by the regulator | Partial | ADR-014/054; counting admissions across the regulatory link open in STATUS |
 | SMIS-ADM-020 | Entrance examinations and placement offered through admissions | Covered | ADR-045 |
 
@@ -335,7 +335,7 @@ attendance are built first, as the owner asked.
 
 | Area | Covered | Partial | Missing | Out of scope | Total |
 |------|---|---|---|---|---|
-| ADM | 4 | 4 | 12 | 0 | 20 |
+| ADM | 19 | 1 | 0 | 0 | 20 |
 | ATT | 6 | 10 | 6 | 0 | 22 |
 | PLT | 5 | 1 | 4 | 1 | 11 |
 | SIS | 4 | 4 | 3 | 0 | 11 |
@@ -356,7 +356,7 @@ attendance are built first, as the owner asked.
 | FIN | 4 | 3 | 2 | 1 | 10 |
 | HR | 3 | 3 | 2 | 0 | 8 |
 | EST | 0 | 5 | 9 | 0 | 14 |
-| **All** | **51** | **63** | **82** | **5** | **201** |
+| **All** | **66** | **60** | **70** | **5** | **201** |
 
 ## Phased build plan
 

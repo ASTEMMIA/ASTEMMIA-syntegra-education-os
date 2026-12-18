@@ -442,3 +442,80 @@ async def test_api(client, sm, world):
         headers=head,
     )
     assert r.status_code == 200 and r.json()["items"][0]["free"] == 30
+    # An application's interview and criteria (not taken for an application move).
+    r = await client.post(
+        f"/v1/enquiries/{enq['id']}/application",
+        json={
+            "session_id": str(a.s1.id),
+            "date_of_birth": "2020-07-07",
+            "sex": "F",
+            "guardian_relationship": "mother",
+        },
+        headers=k(reg),
+    )
+    assert r.status_code == 201, r.text
+    app_id = r.json()["id"]
+    r = await client.post(
+        f"/v1/applications/{app_id}/interviews",
+        json={"scheduled_at": (start - timedelta(days=1)).isoformat() + "Z", "location": "Office"},
+        headers=k(reg),
+    )
+    assert r.status_code == 201 and r.json()["status"] == "scheduled", r.text
+    r = await client.post(
+        f"/v1/interviews/{r.json()['id']}/outcome",
+        json={"status": "completed", "score": 66},
+        headers=k(reg),
+    )
+    assert r.status_code == 200 and r.json()["score"] == "66.00", r.text
+    r = await client.post(
+        f"{base}/admission-criteria",
+        json={"code": "sibling", "label": "A sibling here", "points": 30},
+        headers=k(head),
+    )
+    assert r.status_code == 200, r.text
+    r = await client.post(
+        f"/v1/applications/{app_id}/criteria",
+        json={"criterion_id": r.json()["id"], "evidence": "Sister in P3"},
+        headers=k(reg),
+    )
+    assert r.status_code == 200 and r.json() == {"met": True}, r.text
+    r = await client.post(
+        f"/v1/applications/{app_id}/interviews",
+        json={"scheduled_at": (start + timedelta(days=1)).isoformat() + "Z", "location": "Office"},
+        headers=k(other),
+    )
+    assert r.status_code == 404  # another school's registrar cannot reach this applicant
+
+
+async def test_demonstration_admissions_are_marked(sm, world):
+    from syntegra.learners import pipeline_demo
+
+    a = await _setup(sm, world)
+    async with sm() as s, s.begin(), as_(a, a.head, a.school):
+        out = await pipeline_demo.load_demo(s, a.aba.id, a.s1.id, enquiries=40, crypto=CRYPTO)
+        assert out.enquiries == 40 and out.applications > 5 and out.events == 4
+        again = await pipeline_demo.load_demo(s, a.aba.id, a.s1.id)
+        assert again.enquiries == 0  # loaded once per school
+        rows = await pl.enquiries(s, a.aba.id, status=None)
+        assert len(rows) == 40 and all(r.demo for r in rows)
+        assert all(
+            r.guardian_phone.startswith("+234700") and r.guardian_email is None for r in rows
+        )
+        d = await pl.dashboard(s, a.aba.id, session_id=a.s1.id)
+        assert d.demo and d.funnel.counts["applied"] == out.applications
+        assert sum(m.enquiries for m in d.trend) == 40
+        assert all(x.demo for x in await pl.sources(s, a.aba.id))
+        assert any(e.demo and e.starts_at > utcnow() for e in await pl.events(s, a.aba.id))
+        enrolled = [r for r in rows if r.application_id]
+        statuses = [(await lrn.get_application(s, r.application_id)).status for r in enrolled]
+        assert "enrolled" in statuses
+        assert all(m.demo for m in await lrn.class_list(s, a.p4a.id))  # demo learners only
+        for r in enrolled:
+            app = await lrn.get_application(s, r.application_id)
+            if app.enrolment_id:
+                learner = await lrn.get_learner(
+                    s, (await lrn.get_enrolment(s, app.enrolment_id)).learner_id
+                )
+                assert learner.demo
+        emails = (await s.execute(select(OutboundEmail))).scalars().all()
+        assert emails == []  # nothing is sent to a made-up family

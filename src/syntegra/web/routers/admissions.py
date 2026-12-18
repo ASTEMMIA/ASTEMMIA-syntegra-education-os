@@ -801,7 +801,17 @@ async def enquiry_form(
             RequestContext(tenant.id, school.scope_node_id, None, system=True, purpose="enquiry")
         ):
             form = await pl.public_form(session, school.id)
-    return JSONResponse(dump(form))
+    settings = request.app.state.settings
+    return JSONResponse(
+        dump(form)
+        | {
+            "captcha": {
+                "captcha_provider": settings.captcha_provider,
+                "captcha_site_key": settings.captcha_site_key,
+                "captcha_script_url": settings.captcha_script_url,
+            }
+        }
+    )
 
 
 @public.post(

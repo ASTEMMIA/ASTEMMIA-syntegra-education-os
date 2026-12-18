@@ -60,6 +60,7 @@ await as("head@central.example", async (p) => {
 // 2. The registrar records an application; the head offers a place; the registrar enrols.
 await as("registrar@central.example", async (p) => {
   await p.getByRole("link", { name: "Admissions" }).click();
+  await p.getByRole("tab", { name: "Applications" }).click();
   await p.getByText("Record an application").click();
   await p.getByLabel(/Class wanted/).selectOption({ label: "Primary 5" });
   await p.getByLabel("First name").fill("Amara");
@@ -76,6 +77,7 @@ await as("registrar@central.example", async (p) => {
 });
 await as("head@central.example", async (p) => {
   await p.getByRole("link", { name: "Admissions" }).click();
+  await p.getByRole("tab", { name: "Applications" }).click();
   await p.getByRole("button", { name: /ADM-/ }).click();
   await p.getByRole("button", { name: "Offer a place" }).click();
   await p.getByRole("button", { name: "Family accepted" }).waitFor();
@@ -83,6 +85,7 @@ await as("head@central.example", async (p) => {
 });
 await as("registrar@central.example", async (p) => {
   await p.getByRole("link", { name: "Admissions" }).click();
+  await p.getByRole("tab", { name: "Applications" }).click();
   await p.getByRole("button", { name: /ADM-/ }).click();
   await p.getByRole("button", { name: "Family accepted" }).click();
   await p.getByLabel("Class", { exact: true }).selectOption({ label: "Primary 5A (35 places)" });

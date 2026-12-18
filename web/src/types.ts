@@ -373,6 +373,7 @@ export interface Application {
   age_note: string | null;
   enrolment_id: string | null;
   history: { at: string; status: string; by: string | null; note: string | null }[];
+  guardian_email?: string | null;
 }
 
 export interface Transfer {

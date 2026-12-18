@@ -7,18 +7,34 @@ import { Button, Dl, Empty, ErrorNote, Field, Loading, PageHead, Status, useActi
 import { NeedInstitution } from "../App";
 import type { Application, EnrolmentRef, Items, Transfer } from "../types";
 import { date, dateTime, words } from "../format";
+import { AdmissionSettings, AdmissionsDashboard, ApplicationExtras, Enquiries, Events, WaitingList } from "./AdmissionsPipeline";
+
+type Tab = "overview" | "enquiries" | "events" | "applications" | "waiting" | "settings" | "transfers";
+const TABS: [Tab, string][] = [
+  ["overview", "Overview"],
+  ["enquiries", "Enquiries"],
+  ["events", "Open days and tours"],
+  ["applications", "Applications"],
+  ["waiting", "Waiting list"],
+  ["settings", "Places and letters"],
+  ["transfers", "Transfers"],
+];
 
 const RELATIONSHIPS = ["mother", "father", "guardian", "grandparent", "sibling", "aunt_uncle", "foster_carer", "sponsor", "other"];
 
-/** The admission pipeline: application → review → assessment → offer → acceptance → enrolment. */
+/** The admission pipeline (ADR-029, ADR-061): enquiry → visit → application → review →
+ * interview → offer → acceptance → enrolment, with the waiting list, letters and reports. */
 export function AdmissionsPage() {
   const s = useSession();
   const inst = s.institution;
   const [show, setShow] = useState("open");
-  const [tab, setTab] = useState<"applications" | "transfers">("applications");
+  const [tab, setTab] = useState<Tab>("overview");
   const apps = useLoad(
-    () => (inst ? api<Items<Application>>(`/v1/institutions/${inst.id}/applications`, { query: { status: show === "all" ? "" : show } }) : Promise.resolve(null)),
-    [inst?.id, show],
+    () =>
+      inst && tab === "applications"
+        ? api<Items<Application>>(`/v1/institutions/${inst.id}/applications`, { query: { status: show === "all" ? "" : show } })
+        : Promise.resolve(null),
+    [inst?.id, show, tab],
   );
   const [open, setOpen] = useState<string | null>(null);
   const [enrolled, setEnrolled] = useState<EnrolmentRef | null>(null);
@@ -34,16 +50,19 @@ export function AdmissionsPage() {
         </p>
       )}
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === "applications"} onClick={() => setTab("applications")}>
-          Applications
-        </button>
-        <button role="tab" aria-selected={tab === "transfers"} onClick={() => setTab("transfers")}>
-          Transfers
-        </button>
+        {TABS.map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
       </div>
-      {tab === "transfers" ? (
-        <Transfers institutionId={inst.id} />
-      ) : (
+      {tab === "overview" && <AdmissionsDashboard institutionId={inst.id} />}
+      {tab === "enquiries" && <Enquiries institutionId={inst.id} />}
+      {tab === "events" && <Events institutionId={inst.id} />}
+      {tab === "waiting" && <WaitingList institutionId={inst.id} />}
+      {tab === "settings" && <AdmissionSettings institutionId={inst.id} />}
+      {tab === "transfers" && <Transfers institutionId={inst.id} />}
+      {tab === "applications" && (
         <>
           {s.can("learner:register") && <NewApplication institutionId={inst.id} done={apps.reload} />}
           <div className="filters">
@@ -254,6 +273,7 @@ function ApplicationPanel({ a, done, onEnrolled }: { a: Application; done: () =>
           <div className="row wrap">{actions}</div>
         </div>
       )}
+      <ApplicationExtras a={a} done={done} />
       {reg && a.status === "accepted" && <Enrol a={a} done={onEnrolled} />}
       {a.enrolment_id && <p className="good">Enrolled.</p>}
     </section>
