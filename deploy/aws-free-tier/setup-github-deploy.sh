@@ -13,6 +13,10 @@ set -euo pipefail
 # GitHub puts the exact owner/repo name (case-sensitive) in the token's sub claim.
 REPO=${REPO:-ASTEMMIA/ASTEMMIA-syntegra-education-os}
 BRANCH=${BRANCH:-feat/private-providers-portal}
+# GitHub may also send the owner's and repository's permanent ID numbers in the sub claim
+# (repo:OWNER@OWNER_ID/NAME@REPO_ID:...). The role trusts both forms, for this repository only.
+OWNER_ID=${OWNER_ID:-359313415}
+REPO_ID=${REPO_ID:-1466964693}
 REGION=${REGION:-eu-north-1}
 NAME=${NAME:-syntegra-test}
 ROLE=${ROLE:-$NAME-github-deploy}
@@ -30,7 +34,8 @@ trust=$(cat <<EOF
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow",
  "Principal":{"Federated":"$provider"},"Action":"sts:AssumeRoleWithWebIdentity",
  "Condition":{"StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com",
-  "token.actions.githubusercontent.com:sub":"repo:$REPO:ref:refs/heads/$BRANCH"}}}]}
+  "token.actions.githubusercontent.com:sub":["repo:$REPO:ref:refs/heads/$BRANCH",
+   "repo:${REPO%%/*}@$OWNER_ID/${REPO#*/}@$REPO_ID:ref:refs/heads/$BRANCH"]}}}]}
 EOF
 )
 policy=$(cat <<EOF
