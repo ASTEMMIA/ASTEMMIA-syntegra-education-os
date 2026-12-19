@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 WORK=$(mktemp -d)
 PORT=${PORT:-8077}
-SYNTEGRA_E2E_SEED_TO=$WORK/e2e.db uv run pytest -q tests/integration/test_e2e_seed.py >/dev/null
+SYNTEGRA_E2E_SEED_TO=$WORK/e2e.db SYNTEGRA_DOCUMENT_DIR=$WORK/blobs uv run pytest -q tests/integration/test_e2e_seed.py >/dev/null
 (cd web && npx vite build >/dev/null)
 SYNTEGRA_ENV=dev SYNTEGRA_DATABASE_URL=sqlite+aiosqlite:///$WORK/e2e.db SYNTEGRA_DOCUMENT_DIR=$WORK/blobs \
   SYNTEGRA_WEB_DIR=web/dist uv run uvicorn syntegra.web.app:create_app --factory --port "$PORT" > "$WORK/server.log" 2>&1 &
@@ -42,5 +42,6 @@ BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/repairs node web/e2e/rep
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/access node web/e2e/access.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db SHOTS=${SHOTS:-$WORK/shots}/reissue node web/e2e/reissue.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/catalogue node web/e2e/catalogue.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
-BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/admissions node web/e2e/admissions.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT FIXTURES=web/e2e/fixtures SHOTS=${SHOTS:-$WORK/shots}/admissions node web/e2e/admissions.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db FIXTURES=web/e2e/fixtures SHOTS=${SHOTS:-$WORK/shots}/apply node web/e2e/apply.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/attendance-office node web/e2e/attendance-office.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }

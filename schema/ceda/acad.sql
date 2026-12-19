@@ -30,6 +30,24 @@ CREATE TABLE acad.academic_period (
 
 CREATE INDEX ix_academic_period_tenant_id_parent_id ON acad.academic_period (tenant_id, parent_id);
 
+CREATE TABLE acad.applicant_account (
+	email VARCHAR(254) NOT NULL, 
+	phone VARCHAR(20), 
+	last_sign_in_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_applicant_account PRIMARY KEY (id), 
+	CONSTRAINT uq_applicant_account_tenant_id_email UNIQUE (tenant_id, email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE acad.appraisal_cycle (
 	name VARCHAR(100) NOT NULL, 
 	period_start DATE NOT NULL, 
@@ -255,6 +273,48 @@ CREATE INDEX ix_reissue_application_tenant_id_nin_hmac ON acad.reissue_applicati
 
 CREATE INDEX ix_reissue_application_tenant_id_status ON acad.reissue_application (tenant_id, status);
 
+CREATE TABLE acad.applicant_code (
+	account_id BINARY(16) NOT NULL, 
+	code_hash VARCHAR(64) NOT NULL, 
+	expires_at DATETIME(6) NOT NULL, 
+	attempts INTEGER NOT NULL, 
+	used_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_applicant_code PRIMARY KEY (id), 
+	CONSTRAINT fk_applicant_code_account_id_applicant_account FOREIGN KEY(account_id) REFERENCES acad.applicant_account (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_applicant_code_account_id_expires_at ON acad.applicant_code (account_id, expires_at);
+
+CREATE TABLE acad.applicant_session (
+	account_id BINARY(16) NOT NULL, 
+	token_hash VARCHAR(64) NOT NULL, 
+	expires_at DATETIME(6) NOT NULL, 
+	revoked_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_applicant_session PRIMARY KEY (id), 
+	CONSTRAINT uq_applicant_session_token_hash UNIQUE (token_hash), 
+	CONSTRAINT fk_applicant_session_account_id_applicant_account FOREIGN KEY(account_id) REFERENCES acad.applicant_account (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE acad.curriculum_version (
 	curriculum_id BINARY(16) NOT NULL, 
 	version INTEGER NOT NULL, 
@@ -431,6 +491,37 @@ CREATE TABLE acad.admission_event (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_admission_event_institution_id_starts_at ON acad.admission_event (institution_id, starts_at);
+
+CREATE TABLE acad.admission_intake (
+	institution_id BINARY(16) NOT NULL, 
+	session_id BINARY(16) NOT NULL, 
+	title VARCHAR(150) NOT NULL, 
+	year_codes JSON NOT NULL, 
+	opens_on DATE NOT NULL, 
+	closes_on DATE NOT NULL, 
+	fee_minor BIGINT NOT NULL, 
+	status VARCHAR(6) NOT NULL, 
+	form JSON NOT NULL, 
+	welcome VARCHAR(2000), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_admission_intake PRIMARY KEY (id), 
+	CONSTRAINT ck_admission_intake_status CHECK (status IN ('draft','open','closed')), 
+	CONSTRAINT ck_admission_intake_dates CHECK (closes_on >= opens_on), 
+	CONSTRAINT ck_admission_intake_fee CHECK (fee_minor >= 0), 
+	CONSTRAINT fk_admission_intake_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_admission_intake_session_id_academic_period FOREIGN KEY(session_id) REFERENCES acad.academic_period (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_admission_intake_institution_id_status ON acad.admission_intake (institution_id, status);
 
 CREATE TABLE acad.admission_place (
 	institution_id BINARY(16) NOT NULL, 
@@ -1402,6 +1493,64 @@ CREATE TABLE acad.exam_series (
 
 CREATE INDEX ix_exam_series_tenant_id_institution_id_year ON acad.exam_series (tenant_id, institution_id, year);
 
+CREATE TABLE acad.intake_slot (
+	intake_id BINARY(16) NOT NULL, 
+	kind VARCHAR(10) NOT NULL, 
+	starts_at DATETIME(6) NOT NULL, 
+	location VARCHAR(200) NOT NULL, 
+	capacity INTEGER NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_intake_slot PRIMARY KEY (id), 
+	CONSTRAINT ck_intake_slot_kind CHECK (kind IN ('interview','assessment')), 
+	CONSTRAINT ck_intake_slot_capacity CHECK (capacity BETWEEN 1 AND 500), 
+	CONSTRAINT fk_intake_slot_intake_id_admission_intake FOREIGN KEY(intake_id) REFERENCES acad.admission_intake (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_intake_slot_intake_id_starts_at ON acad.intake_slot (intake_id, starts_at);
+
+CREATE TABLE acad.online_application (
+	account_id BINARY(16) NOT NULL, 
+	intake_id BINARY(16) NOT NULL, 
+	institution_id BINARY(16) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	draft JSON NOT NULL, 
+	consent_at DATETIME(6), 
+	fee_minor BIGINT NOT NULL, 
+	payment_ref VARCHAR(40), 
+	fee_paid_at DATETIME(6), 
+	application_id BINARY(16), 
+	submitted_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_online_application PRIMARY KEY (id), 
+	CONSTRAINT ck_online_application_status CHECK (status IN ('draft','submitted','withdrawn')), 
+	CONSTRAINT fk_online_application_account_id_applicant_account FOREIGN KEY(account_id) REFERENCES acad.applicant_account (id), 
+	CONSTRAINT fk_online_application_intake_id_admission_intake FOREIGN KEY(intake_id) REFERENCES acad.admission_intake (id), 
+	CONSTRAINT fk_online_application_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id), 
+	CONSTRAINT fk_online_application_application_id_admission_application FOREIGN KEY(application_id) REFERENCES acad.admission_application (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_online_application_account_id ON acad.online_application (account_id);
+
+CREATE INDEX ix_online_application_intake_id_status ON acad.online_application (intake_id, status);
+
 CREATE TABLE acad.admission_letter (
 	institution_id BINARY(16) NOT NULL, 
 	template_id BINARY(16) NOT NULL, 
@@ -1470,6 +1619,34 @@ CREATE INDEX ix_admission_visit_enquiry_id ON acad.admission_visit (enquiry_id);
 CREATE INDEX ix_admission_visit_event_id_status ON acad.admission_visit (event_id, status);
 
 CREATE INDEX ix_admission_visit_institution_id_scheduled_at ON acad.admission_visit (institution_id, scheduled_at);
+
+CREATE TABLE acad.applicant_document (
+	online_application_id BINARY(16) NOT NULL, 
+	kind VARCHAR(18) NOT NULL, 
+	filename VARCHAR(120) NOT NULL, 
+	mime VARCHAR(40) NOT NULL, 
+	size INTEGER NOT NULL, 
+	sha256 VARCHAR(64) NOT NULL, 
+	blob_key VARCHAR(200) NOT NULL, 
+	scan_status VARCHAR(8) NOT NULL, 
+	deleted_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_applicant_document PRIMARY KEY (id), 
+	CONSTRAINT ck_applicant_document_kind CHECK (kind IN ('birth_certificate','report','other')), 
+	CONSTRAINT ck_applicant_document_scan_status CHECK (scan_status IN ('clean','pending','infected')), 
+	CONSTRAINT fk_applicant_document_online_application_id_online_application FOREIGN KEY(online_application_id) REFERENCES acad.online_application (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_applicant_document_online_application_id ON acad.applicant_document (online_application_id);
 
 CREATE TABLE acad.certificate_event (
 	certificate_id BINARY(16) NOT NULL, 

@@ -13,6 +13,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
 const BASE = process.env.BASE ?? "http://127.0.0.1:8077";
 const SHOTS = process.env.SHOTS ?? "/tmp/admissions-shots";
+const FIXTURES = process.env.FIXTURES ?? "web/e2e/fixtures";
 mkdirSync(SHOTS, { recursive: true });
 const browser = await chromium.launch();
 const errors = [];
@@ -144,6 +145,9 @@ await as("registrar@central.example", async (p) => {
   await p.getByRole("button", { name: /ADM-/ }).last().click();
   const app = p.getByRole("region", { name: /Application ADM-/ });
   await app.getByRole("heading", { name: /Kosi Nwankwo/ }).waitFor();
+  await app.getByLabel("Add the photo").setInputFiles(`${FIXTURES}/passport-demo.jpg`);
+  await app.getByRole("img", { name: "Passport photo of Kosi Nwankwo" }).waitFor();
+  await shot(p, "registrar-application-photo");
   await app.getByText("Schedule an interview or assessment").click();
   await app.getByLabel("When").fill(localIn(1));
   await app.getByLabel("Where").fill("Head's office");

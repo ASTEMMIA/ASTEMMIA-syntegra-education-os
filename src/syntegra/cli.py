@@ -328,6 +328,7 @@ async def demo_admissions(tenant_code: str, enquiries: int) -> int:
     from syntegra.academic import api as academic
     from syntegra.learners import pipeline_demo
     from syntegra.learners.models import Enrolment
+    from syntegra.platform.blobstore import build_blob_store
 
     settings = get_settings()
     if settings.env == "prod":
@@ -364,6 +365,7 @@ async def demo_admissions(tenant_code: str, enquiries: int) -> int:
                         session_id,
                         enquiries=enquiries,
                         crypto=_crypto(settings),
+                        blobs=build_blob_store(settings),
                     )
                 print(
                     f"demo admissions: {out.institution}: {out.enquiries} enquiries, "

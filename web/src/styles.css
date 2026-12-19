@@ -596,3 +596,16 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
 @media print {
   .print-area, .print-area * { visibility: visible; }
 }
+
+/* Online applications and passport photos (ADR-064) */
+.apply .steps { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; padding: 0; margin: 0; font-size: .9rem; }
+.apply .steps li[aria-current="step"] button { font-weight: 700; text-decoration: underline; }
+.apply fieldset { border: 1px solid var(--line, #d7dce2); border-radius: 8px; padding: 12px; }
+.apply .wide { grid-column: 1 / -1; }
+.photo-pick { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.photo-guide { position: relative; width: 150px; aspect-ratio: 35 / 45; border: 1px dashed var(--muted, #6b7280); border-radius: 6px; background: var(--soft, #f3f5f7); display: grid; place-items: center; overflow: hidden; font-size: .8rem; color: var(--muted, #6b7280); }
+.photo-guide img { width: 100%; height: 100%; object-fit: cover; }
+.photo-guide i { position: absolute; left: 22%; top: 12%; width: 56%; height: 58%; border: 2px solid rgb(255 255 255 / .85); border-radius: 50%; box-shadow: 0 0 0 1px rgb(0 0 0 / .25); pointer-events: none; }
+.danger-link { color: var(--bad); }
+.apply label.check { align-items: flex-start; }
+.apply label.check input { flex: none; width: 18px; height: 18px; margin-top: 3px; }

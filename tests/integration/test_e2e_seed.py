@@ -644,8 +644,17 @@ async def test_seed_for_browser_run(sm, world, engine):
                     .limit(1)
                 )
             ).scalar_one()
+            from syntegra.platform.blobstore import build_blob_store
+            from syntegra.platform.settings import get_settings
+
+            # The applicants' placeholder photos go where the e2e server reads documents.
             await pipeline_demo.load_demo(
-                s, demo_school.id, demo_session, enquiries=80, crypto=CRYPTO
+                s,
+                demo_school.id,
+                demo_session,
+                enquiries=80,
+                crypto=CRYPTO,
+                blobs=build_blob_store(get_settings()),
             )
         # Twenty school days of demonstration registers there, then attendance, complete:
         # codes, lateness, an early leaver, a fixture, follow-ups, interventions (ADR-063).

@@ -50,6 +50,7 @@ from syntegra.web.routers import (
     access,
     addresses,
     admissions,
+    applicant_portal,
     army,
     assessment,
     attendance,
@@ -193,6 +194,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(academic.router)
     # The admissions pipeline (ADR-062) before learners: its /applications/{id}/interviews and
     # /criteria must not be taken for learners' /applications/{id}/{action}.
+    app.include_router(applicant_portal.public)
+    app.include_router(applicant_portal.staff)
+    app.include_router(applicant_portal.files)
     app.include_router(admissions.router)
     app.include_router(admissions.public)
     app.include_router(learners.router)

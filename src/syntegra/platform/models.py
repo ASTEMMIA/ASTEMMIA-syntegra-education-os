@@ -313,3 +313,54 @@ class VideoEvidence(Base, TenantScoped):
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     blob_key: Mapped[str] = mapped_column(String(200), nullable=False)
     scan_status: Mapped[str] = mapped_column(String(8), nullable=False)
+
+
+class Photo(Base, TenantScoped):
+    """A passport photograph (ADR-064): of an applicant, a learner or a member of staff. The file
+    is re-encoded (no EXIF, no location), hashed, scanned and kept under a server-made key; it is
+    valid for two years from upload. A new photo waits for an authorised user who did not
+    upload it (maker-checker) unless the upload was itself the school's own check (an
+    application accepted at enrolment). Approving one supersedes the one before; history stays."""
+
+    __tablename__ = "photo"
+    __audit_entity__ = "photo"
+    __table_args__ = (
+        CheckConstraint("subject_type IN ('application','learner','staff')", name="subject"),
+        CheckConstraint("status IN ('pending','approved','rejected','superseded')", name="status"),
+        CheckConstraint("scan_status IN ('clean','pending','infected')", name="scan_status"),
+        Index(None, "tenant_id", "subject_type", "subject_id", "status"),
+        Index(None, "status", "valid_until"),
+        {"schema": "ops"},
+    )
+
+    subject_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    subject_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    width: Mapped[int] = mapped_column(Integer, nullable=False)
+    height: Mapped[int] = mapped_column(Integer, nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    blob_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    scan_status: Mapped[str] = mapped_column(String(8), nullable=False)
+    taken_on: Mapped[date | None]
+    uploaded_on: Mapped[date] = mapped_column(nullable=False)
+    valid_until: Mapped[date] = mapped_column(nullable=False)
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_reason: Mapped[str | None] = mapped_column(String(255))
+    reminded_on: Mapped[date | None]  # the last renewal reminder (S1c)
+    deleted_at: Mapped[datetime | None]  # file removed under the retention rule
+
+
+class PhotoView(Base, Evidential):
+    """Who looked at a photograph, and when (ADR-064). Never edited."""
+
+    __tablename__ = "photo_view"
+    __table_args__ = (Index(None, "tenant_id", "photo_id"), {"schema": "ops"})
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid7)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    photo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ops.photo.id"), nullable=False)
+    viewer_user_id: Mapped[uuid.UUID | None]
+    purpose: Mapped[str] = mapped_column(String(40), nullable=False)
+    at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)

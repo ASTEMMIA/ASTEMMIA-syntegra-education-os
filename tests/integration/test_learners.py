@@ -1,6 +1,6 @@
 """Registration, classes, curriculum and teaching staff (ADR-029)."""
 
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -15,12 +15,26 @@ from syntegra.learners import api as lrn
 from syntegra.mdm.api import DuplicateBlocked
 from tests.audit_helpers import verify_all_days
 from tests.integration.test_staff import CRYPTO, _teacher, _world, as_
+from tests.photo_helpers import add_photo, jpeg
 
-S1 = (
-    (date(2026, 9, 14), date(2026, 12, 18)),
-    (date(2027, 1, 11), date(2027, 4, 9)),
-    (date(2027, 4, 26), date(2027, 7, 23)),
-)
+
+def _session_one() -> tuple[tuple[date, date], ...]:
+    """The 2026/2027 session used by the tests. Tests enrol learners "today" and expect them in
+    the first term, so the first term runs at least three weeks past today (it was fixed to end
+    on 18 December 2026, and every such test began failing the day after). The later terms
+    follow it, and stay clear of 2027/2028 (S2)."""
+    end1 = max(date(2026, 12, 18), today() + timedelta(days=21))
+    start2 = end1 + timedelta(days=10)
+    end2 = start2 + timedelta(weeks=12)
+    start3 = end2 + timedelta(days=10)
+    return (
+        (date(2026, 9, 14), end1),
+        (start2, end2),
+        (start3, start3 + timedelta(weeks=12)),
+    )
+
+
+S1 = _session_one()
 S2 = (
     (date(2027, 9, 13), date(2027, 12, 17)),
     (date(2028, 1, 10), date(2028, 4, 7)),
@@ -233,6 +247,9 @@ async def test_admission_application_to_enrolment(sm, world):
         assert app.guardian_phone == "+2348037654321"
         with pytest.raises(Conflict, match="cannot be offered now"):
             await lrn.move_application(s, app.id, "offer")
+        with pytest.raises(Conflict, match="passport photograph"):
+            await lrn.move_application(s, app.id, "review")
+        await add_photo(s, app.id, a.aba.scope_node_id)
         await lrn.move_application(s, app.id, "review")
         assessed = await lrn.move_application(
             s, app.id, "assess", score="72.5", note="Good reading"
@@ -630,6 +647,14 @@ async def test_api(client, sm, world):
         "items"
     ]
     assert (app["channel"], app["status"]) == ("online", "submitted")
+    r = await client.post(f"/v1/applications/{app['id']}/review", json={}, headers=k(reg))
+    assert r.status_code == 409 and "passport photograph" in r.text
+    r = await client.post(
+        f"/v1/applications/{app['id']}/photo",
+        files={"file": ("me.jpg", jpeg(), "image/jpeg")},
+        headers=reg,
+    )
+    assert r.status_code == 201 and r.json()["status"] == "pending", r.text
     assert (
         await client.post(f"/v1/applications/{app['id']}/review", json={}, headers=k(reg))
     ).status_code == 200

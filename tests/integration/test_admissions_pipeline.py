@@ -16,6 +16,7 @@ from syntegra.platform.models import OutboundEmail
 from tests.audit_helpers import verify_all_days
 from tests.integration.test_learners import CRYPTO, _setup
 from tests.integration.test_staff import as_
+from tests.photo_helpers import BLOBS, add_photo, jpeg
 
 
 def _enquiry(given="Amara", family="Okafor", **kw):
@@ -45,6 +46,7 @@ async def _apply(s, a, given, family, score=None):
             guardian_relationship="mother",
         ),
     )
+    await add_photo(s, app.id, a.aba.scope_node_id)
     await lrn.move_application(s, app.id, "review")
     if score is not None:
         await lrn.move_application(s, app.id, "assess", score=score)
@@ -168,6 +170,13 @@ async def test_enquiry_to_enrolment(sm, world):
             await pl.convert_to_application(
                 s, e.id, pl.ConvertIn(a.s1.id, date(2017, 6, 2), "F", "father")
             )
+        # No interview without the passport photo (ADR-064).
+        with pytest.raises(Conflict, match="passport photograph"):
+            await pl.schedule_interview(
+                s, app.id, kind="interview", scheduled_at=utcnow() + timedelta(hours=1),
+                location="Head's office", interviewer_user_id=a.head,
+            )  # fmt: skip
+        await add_photo(s, app.id, a.aba.scope_node_id)
         # An interview, then its outcome becomes the assessment score.
         when = utcnow() + timedelta(minutes=30)
         i = await pl.schedule_interview(
@@ -455,6 +464,27 @@ async def test_api(client, sm, world):
     )
     assert r.status_code == 201, r.text
     app_id = r.json()["id"]
+    # The passport photo first (ADR-064): the registrar adds it; the head, not the registrar,
+    # approves it; the file is served only through a signed, short-lived link.
+    r = await client.post(
+        f"/v1/applications/{app_id}/photo",
+        files={"file": ("p.jpg", jpeg(), "image/jpeg")},
+        headers=reg,
+    )
+    assert r.status_code == 201, r.text
+    photo_id = r.json()["id"]
+    r = await client.post(f"/v1/photos/{photo_id}/decision", json={"approve": True}, headers=k(reg))
+    assert r.status_code == 403, r.text
+    r = await client.post(
+        f"/v1/photos/{photo_id}/decision", json={"approve": True}, headers=k(head)
+    )
+    assert r.json()["status"] == "approved", r.text
+    url = (await client.get(f"/v1/photos/{photo_id}/url", headers=reg)).json()["url"]
+    got = await client.get(url)
+    assert got.status_code == 200 and got.content[:3] == b"\xff\xd8\xff"
+    assert got.headers["cache-control"] == "private, no-store"
+    bad = await client.get(url.replace("sig=", "sig=0"))
+    assert bad.status_code == 422
     r = await client.post(
         f"/v1/applications/{app_id}/interviews",
         json={"scheduled_at": (start - timedelta(days=1)).isoformat() + "Z", "location": "Office"},
@@ -492,7 +522,9 @@ async def test_demonstration_admissions_are_marked(sm, world):
 
     a = await _setup(sm, world)
     async with sm() as s, s.begin(), as_(a, a.head, a.school):
-        out = await pipeline_demo.load_demo(s, a.aba.id, a.s1.id, enquiries=40, crypto=CRYPTO)
+        out = await pipeline_demo.load_demo(
+            s, a.aba.id, a.s1.id, enquiries=40, crypto=CRYPTO, blobs=BLOBS
+        )
         assert out.enquiries == 40 and out.applications > 5 and out.events == 4
         again = await pipeline_demo.load_demo(s, a.aba.id, a.s1.id)
         assert again.enquiries == 0  # loaded once per school

@@ -159,6 +159,44 @@ CREATE INDEX ix_outbox_event_aggregate_type_aggregate_id ON ops.outbox_event (ag
 
 CREATE INDEX ix_outbox_event_published_at_id ON ops.outbox_event (published_at, id);
 
+CREATE TABLE ops.photo (
+	subject_type VARCHAR(12) NOT NULL, 
+	subject_id BINARY(16) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	width INTEGER NOT NULL, 
+	height INTEGER NOT NULL, 
+	size INTEGER NOT NULL, 
+	sha256 VARCHAR(64) NOT NULL, 
+	blob_key VARCHAR(200) NOT NULL, 
+	scan_status VARCHAR(8) NOT NULL, 
+	taken_on DATE, 
+	uploaded_on DATE NOT NULL, 
+	valid_until DATE NOT NULL, 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_reason VARCHAR(255), 
+	reminded_on DATE, 
+	deleted_at DATETIME(6), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_photo PRIMARY KEY (id), 
+	CONSTRAINT ck_photo_subject CHECK (subject_type IN ('application','learner','staff')), 
+	CONSTRAINT ck_photo_status CHECK (status IN ('pending','approved','rejected','superseded')), 
+	CONSTRAINT ck_photo_scan_status CHECK (scan_status IN ('clean','pending','infected'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_photo_status_valid_until ON ops.photo (status, valid_until);
+
+CREATE INDEX ix_photo_tenant_id_subject_type_subject_id_status ON ops.photo (tenant_id, subject_type, subject_id, status);
+
 CREATE TABLE ops.video_evidence (
 	subject_type VARCHAR(12) NOT NULL, 
 	subject_id BINARY(16) NOT NULL, 
@@ -220,3 +258,16 @@ CREATE TABLE ops.email_event (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_email_event_outbound_email_id ON ops.email_event (outbound_email_id);
+
+CREATE TABLE ops.photo_view (
+	id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	photo_id BINARY(16) NOT NULL, 
+	viewer_user_id BINARY(16), 
+	purpose VARCHAR(40) NOT NULL, 
+	at DATETIME(6) NOT NULL, 
+	CONSTRAINT pk_photo_view PRIMARY KEY (id), 
+	CONSTRAINT fk_photo_view_photo_id_photo FOREIGN KEY(photo_id) REFERENCES ops.photo (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_photo_view_tenant_id_photo_id ON ops.photo_view (tenant_id, photo_id);

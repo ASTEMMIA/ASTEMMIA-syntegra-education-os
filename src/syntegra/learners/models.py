@@ -576,3 +576,167 @@ class AdmissionLetter(Base, TenantScoped):
     subject: Mapped[str] = mapped_column(String(200), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     sent_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+
+
+# --------------------------------------------------------------------------- the applicant portal
+# Families apply online (ADR-064): an applicant account by emailed code, drafts saved and
+# resumed, a form set per intake, documents and a passport photo, the fee, then an ordinary
+# ADR-029 application the school reviews. Accounts and sessions belong to the tenant; everything
+# about one application sits at its school's scope node.
+
+
+class ApplicantAccount(Base, TenantScoped):
+    """A parent or applicant who applies online. Not a staff or parent account: it reaches only
+    its own online applications."""
+
+    __tablename__ = "applicant_account"
+    __audit_entity__ = "applicant_account"
+    __table_args__ = (UniqueConstraint("tenant_id", "email"), {"schema": S})
+
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(20))
+    last_sign_in_at: Mapped[datetime | None]
+
+
+class ApplicantCode(Base, TenantScoped):
+    """A one-time sign-in code, kept only as a hash, ten minutes, five tries."""
+
+    __tablename__ = "applicant_code"
+    __audit_entity__ = "applicant_code"
+    __table_args__ = (Index(None, "account_id", "expires_at"), {"schema": S})
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.applicant_account.id"), nullable=False
+    )
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    used_at: Mapped[datetime | None]
+
+
+class ApplicantSession(Base, TenantScoped):
+    """A signed-in applicant: an opaque token, kept only as a hash, for eight hours."""
+
+    __tablename__ = "applicant_session"
+    __audit_entity__ = "applicant_session"
+    __table_args__ = (UniqueConstraint("token_hash"), {"schema": S})
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.applicant_account.id"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(nullable=False)
+    revoked_at: Mapped[datetime | None]
+
+
+class AdmissionIntake(Base, TenantScoped):
+    """An intake a school opens for online applications: the session, the years, the dates, the
+    fee, and the form's optional sections and the school's own questions."""
+
+    __tablename__ = "admission_intake"
+    __audit_entity__ = "admission_intake"
+    __table_args__ = (
+        CheckConstraint("status IN ('draft','open','closed')", name="status"),
+        CheckConstraint("closes_on >= opens_on", name="dates"),
+        CheckConstraint("fee_minor >= 0", name="fee"),
+        Index(None, "institution_id", "status"),
+        {"schema": S},
+    )
+
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    session_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.academic_period.id"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    year_codes: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    opens_on: Mapped[date] = mapped_column(nullable=False)
+    closes_on: Mapped[date] = mapped_column(nullable=False)
+    fee_minor: Mapped[int] = mapped_column(BigInt, nullable=False, default=0)
+    status: Mapped[str] = mapped_column(String(6), nullable=False, default="draft")
+    # {"sections": {"medical": true, "send": true, "previous_school": true,
+    #   "second_guardian": true}, "documents": ["birth_certificate", "report"],
+    #   "questions": [{"key": "q1", "label": "...", "required": false}]}
+    form: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    welcome: Mapped[str | None] = mapped_column(String(2000))
+
+
+class IntakeSlot(Base, TenantScoped):
+    """An interview or entrance-test time an applicant can book."""
+
+    __tablename__ = "intake_slot"
+    __audit_entity__ = "intake_slot"
+    __table_args__ = (
+        CheckConstraint("kind IN ('interview','assessment')", name="kind"),
+        CheckConstraint("capacity BETWEEN 1 AND 500", name="capacity"),
+        Index(None, "intake_id", "starts_at"),
+        {"schema": S},
+    )
+
+    intake_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.admission_intake.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(nullable=False)
+    location: Mapped[str] = mapped_column(String(200), nullable=False)
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class OnlineApplication(Base, TenantScoped):
+    """One family's application through the portal: the draft as they fill it in, then the
+    ADR-029 application it became on submission."""
+
+    __tablename__ = "online_application"
+    __audit_entity__ = "online_application"
+    __table_args__ = (
+        CheckConstraint("status IN ('draft','submitted','withdrawn')", name="status"),
+        Index(None, "account_id"),
+        Index(None, "intake_id", "status"),
+        {"schema": S},
+    )
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.applicant_account.id"), nullable=False
+    )
+    intake_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.admission_intake.id"), nullable=False
+    )
+    institution_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.institution.id"), nullable=False
+    )
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="draft")
+    draft: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    consent_at: Mapped[datetime | None]
+    fee_minor: Mapped[int] = mapped_column(BigInt, nullable=False, default=0)
+    payment_ref: Mapped[str | None] = mapped_column(String(40))
+    fee_paid_at: Mapped[datetime | None]
+    application_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("acad.admission_application.id")
+    )
+    submitted_at: Mapped[datetime | None]
+
+
+class ApplicantDocument(Base, TenantScoped):
+    """A document a family uploaded: sniffed, capped, scanned, stored under a server-made key."""
+
+    __tablename__ = "applicant_document"
+    __audit_entity__ = "applicant_document"
+    __table_args__ = (
+        CheckConstraint("kind IN ('birth_certificate','report','other')", name="kind"),
+        CheckConstraint("scan_status IN ('clean','pending','infected')", name="scan_status"),
+        Index(None, "online_application_id"),
+        {"schema": S},
+    )
+
+    online_application_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("acad.online_application.id"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(18), nullable=False)
+    filename: Mapped[str] = mapped_column(String(120), nullable=False)
+    mime: Mapped[str] = mapped_column(String(40), nullable=False)
+    size: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    blob_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    scan_status: Mapped[str] = mapped_column(String(8), nullable=False)
+    deleted_at: Mapped[datetime | None]

@@ -869,6 +869,9 @@ async def schedule_interview(
     a = await _application(session, application_id)
     if a.status not in ("submitted", "under_review", "assessment", "waitlisted"):
         raise Conflict(f"this application is {a.status.replace('_', ' ')}; it is not interviewed")
+    from syntegra.learners.portal_apply import require_photo  # ADR-064
+
+    await require_photo(session, a)
     if kind not in INTERVIEW_KINDS:
         raise ValidationFailed(f"the kind is one of {', '.join(INTERVIEW_KINDS)}")
     loc = _text(location, 200)

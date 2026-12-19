@@ -30,7 +30,10 @@ from syntegra.learners.models import (
 )
 from syntegra.mdm.api import DEMO_SOURCE
 from syntegra.pilot.names import BOYS, FAMILY, GIRLS, PHONE_PREFIX
+from syntegra.platform import photos
+from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.crypto import FieldCrypto
+from syntegra.platform.scanning import DevScanner
 
 SOURCES = (
     ("DEMO Radio advert, Flo FM", "advert", 15_000_000),
@@ -100,6 +103,7 @@ async def load_demo(
     session_id: uuid.UUID,
     *,
     crypto: FieldCrypto | None = None,
+    blobs: BlobStore | None = None,
     enquiries: int = 60,
     seed: int = 2026,
 ) -> DemoAdmissions:
@@ -223,8 +227,17 @@ async def load_demo(
         a.source_system = DEMO_SOURCE
         a.created_at = created + timedelta(days=rnd.randint(3, 10))
         stage = rnd.random()
-        if stage < 0.15:
-            continue
+        if stage < 0.15 or blobs is None:
+            continue  # without a store for the photo, applications stay submitted (ADR-064)
+        await photos.store(
+            session,
+            blobs,
+            DevScanner(),
+            subject_type="application",
+            subject_id=a.id,
+            scope_node_id=inst.scope_node_id,
+            data=photos.demo_jpeg(),
+        )
         await lrn.move_application(session, a.id, "review")
         if stage < 0.3:
             continue

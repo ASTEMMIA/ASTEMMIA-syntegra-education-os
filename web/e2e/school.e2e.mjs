@@ -70,7 +70,10 @@ await as("registrar@central.example", async (p) => {
   await p.getByLabel("Their phone").fill("0803 765 4321");
   await p.getByLabel("Relationship").selectOption("father");
   await p.getByRole("button", { name: "Record the application" }).click();
-  await p.getByRole("button", { name: /ADM-\d{4}-\d{6}/ }).click();
+  await p.getByRole("row", { name: /Amara Okafor/ }).getByRole("button", { name: /ADM-\d{4}-\d{6}/ }).click();
+  // The passport photo first (ADR-064): no review without it.
+  await p.getByLabel("Add the photo").setInputFiles(`${FIXTURES}/passport-demo.jpg`);
+  await p.getByRole("img", { name: "Passport photo of Amara Okafor" }).waitFor();
   await p.getByRole("button", { name: "Start the review" }).click();
   await p.getByText("Under review").first().waitFor();
   assert.equal(await p.getByRole("button", { name: "Offer a place" }).count(), 0, "registrars do not decide");
@@ -78,7 +81,7 @@ await as("registrar@central.example", async (p) => {
 await as("head@central.example", async (p) => {
   await p.getByRole("link", { name: "Admissions" }).click();
   await p.getByRole("tab", { name: "Applications" }).click();
-  await p.getByRole("button", { name: /ADM-/ }).click();
+  await p.getByRole("row", { name: /Amara Okafor/ }).getByRole("button", { name: /ADM-/ }).click();
   await p.getByRole("button", { name: "Offer a place" }).click();
   await p.getByRole("button", { name: "Family accepted" }).waitFor();
   await shot(p, "head-offered");
@@ -86,7 +89,7 @@ await as("head@central.example", async (p) => {
 await as("registrar@central.example", async (p) => {
   await p.getByRole("link", { name: "Admissions" }).click();
   await p.getByRole("tab", { name: "Applications" }).click();
-  await p.getByRole("button", { name: /ADM-/ }).click();
+  await p.getByRole("row", { name: /Amara Okafor/ }).getByRole("button", { name: /ADM-/ }).click();
   await p.getByRole("button", { name: "Family accepted" }).click();
   await p.getByLabel("Class", { exact: true }).selectOption({ label: "Primary 5A (35 places)" });
   await p.getByLabel("Admission number").fill("2026/0201");

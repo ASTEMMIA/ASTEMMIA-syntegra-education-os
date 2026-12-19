@@ -1106,6 +1106,20 @@ async def _application(session: AsyncSession, application_id: uuid.UUID) -> Admi
     return a
 
 
+async def get_application_row(
+    session: AsyncSession, application_id: uuid.UUID
+) -> AdmissionApplication:
+    """The application, found through the caller's scope and checked against its school."""
+    a = await _application(session, application_id)
+    await academic.institution(session, a.institution_id)
+    return a
+
+
+async def application_scope(session: AsyncSession, a: AdmissionApplication) -> uuid.UUID:
+    """The scope the application's school sits at (where its photo is kept)."""
+    return (await academic.institution(session, a.institution_id)).scope_node_id
+
+
 async def get_application(session: AsyncSession, application_id: uuid.UUID) -> ApplicationView:
     return await _aview(session, await _application(session, application_id))
 
@@ -1156,6 +1170,10 @@ async def move_application(
             f"it cannot be {to.replace('_', ' ')} now"
         )
     text = " ".join((note or "").split()) or None
+    if action in ("review", "assess", "offer", "waitlist"):
+        from syntegra.learners.portal_apply import require_photo  # ADR-064
+
+        await require_photo(session, a)
     if action == "assess":
         if score is None:
             raise ValidationFailed("give the assessment score (0-100)")
@@ -1190,6 +1208,11 @@ async def move_application(
     a.status = to
     _log(a, to, text)
     await session.flush()
+    if to in ("rejected", "withdrawn"):
+        # Retention (ADR-064): the photo and documents of an application that goes no further.
+        from syntegra.learners import portal_apply
+
+        await portal_apply.erase_for(session, a)
     if decision:
         _publish(session, a, "admission_application", events.APPLICATION_DECIDED, decision=to)
     return await _aview(session, a)
@@ -1252,6 +1275,9 @@ async def enrol_applicant(
     a.status, a.person_id, a.enrolment_id = "enrolled", learner.person_id, e.id
     _log(a, "enrolled")
     await session.flush()
+    from syntegra.learners import portal_apply  # the photo carries to the learner (ADR-064)
+
+    await portal_apply.carry_photo(session, a, learner.id, learner.scope_node_id)
     return await _eview(session, e)
 
 

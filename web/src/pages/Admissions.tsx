@@ -8,6 +8,7 @@ import { NeedInstitution } from "../App";
 import type { Application, EnrolmentRef, Items, Transfer } from "../types";
 import { date, dateTime, words } from "../format";
 import { AdmissionSettings, AdmissionsDashboard, ApplicationExtras, Enquiries, Events, WaitingList } from "./AdmissionsPipeline";
+import { ApplicationPhoto, OnlineForm, OnlineIntakes } from "./AdmissionsOnline";
 
 type Tab = "overview" | "enquiries" | "events" | "applications" | "waiting" | "settings" | "transfers";
 const TABS: [Tab, string][] = [
@@ -60,7 +61,12 @@ export function AdmissionsPage() {
       {tab === "enquiries" && <Enquiries institutionId={inst.id} />}
       {tab === "events" && <Events institutionId={inst.id} />}
       {tab === "waiting" && <WaitingList institutionId={inst.id} />}
-      {tab === "settings" && <AdmissionSettings institutionId={inst.id} />}
+      {tab === "settings" && (
+        <div className="stack">
+          <OnlineIntakes institutionId={inst.id} />
+          <AdmissionSettings institutionId={inst.id} />
+        </div>
+      )}
       {tab === "transfers" && <Transfers institutionId={inst.id} />}
       {tab === "applications" && (
         <>
@@ -273,6 +279,8 @@ function ApplicationPanel({ a, done, onEnrolled }: { a: Application; done: () =>
           <div className="row wrap">{actions}</div>
         </div>
       )}
+      <ApplicationPhoto a={a} done={done} />
+      <OnlineForm a={a} />
       <ApplicationExtras a={a} done={done} />
       {reg && a.status === "accepted" && <Enrol a={a} done={onEnrolled} />}
       {a.enrolment_id && <p className="good">Enrolled.</p>}
