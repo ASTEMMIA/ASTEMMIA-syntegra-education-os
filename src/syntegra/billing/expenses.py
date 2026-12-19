@@ -23,7 +23,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from syntegra.billing.api import A_BANK, _institution, _number, _post, naira
+from syntegra.billing.api import A_BANK, _institution, _number, _post, ensure_books_open, naira
 from syntegra.billing.models import BankReconciliation, Expense, Invoice, LedgerEntry
 from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
@@ -137,6 +137,7 @@ async def record_expense(
         raise ValidationFailed("the date it was spent cannot be in the future")
     if data.spent_on < today() - timedelta(days=366):
         raise ValidationFailed("spending more than a year old is recorded by the auditor")
+    await ensure_books_open(session, inst.scope_node_id, data.spent_on)
     ref = " ".join((data.reference or "").split()) or None
     if data.method in ("bank_transfer", "cheque") and not ref:
         raise ValidationFailed("give the transfer or cheque reference")
@@ -192,6 +193,8 @@ async def decide_expense(
     why = " ".join((note or "").split()) or None
     if not approve and (why is None or len(why) < 5):
         raise ValidationFailed("say why the spending is rejected")
+    if approve:  # its month may have been reconciled while it waited
+        await ensure_books_open(session, e.scope_node_id, e.spent_on)
     e.status = "approved" if approve else "rejected"
     e.decided_by, e.decided_at, e.decision_note = ctx.user_id, utcnow(), (why or None)
     if approve:

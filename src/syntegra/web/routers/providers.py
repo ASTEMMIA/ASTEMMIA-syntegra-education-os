@@ -31,6 +31,7 @@ from syntegra.web.deps import Uow, UowDep, remember, replay
 from syntegra.web.problems import problem
 from syntegra.web.ratelimit import limit
 from syntegra.web.routers.auth import NO_STORE, PolicyDep, _challenge_response
+from syntegra.web.routers.common import dump
 from syntegra.web.routers.private_schools import (
     _base_url,
     _human,
@@ -240,6 +241,7 @@ async def application(reference: Reference, p: PortalDep) -> JSONResponse:
 
 @portal.post("/applications", status_code=201, summary="Apply to register another school")
 async def add_school(body: SchoolForm, request: Request, p: PortalDep) -> JSONResponse:
+    limit(request, "provider-apply", per_minute=PER_MINUTE)
     payload = body.model_dump(mode="json")
     key, digest, done = await replay(p.uow, request, payload)
     if done:
@@ -273,6 +275,7 @@ async def upload(
     kind: Annotated[Literal["cac_certificate", "premises", "safety", "other"], Form()],
     file: Annotated[UploadFile, File()],
 ) -> JSONResponse:
+    limit(request, "provider-upload", per_minute=PER_MINUTE * 2)
     data = await file.read(providers.MAX_DOC_BYTES + 1)
     key, digest, done = await replay(
         p.uow,
@@ -348,6 +351,7 @@ async def download(
 async def answer(
     reference: Reference, body: Answer, request: Request, p: PortalDep
 ) -> JSONResponse:
+    limit(request, "provider-answer", per_minute=PER_MINUTE)
     key, digest, done = await replay(p.uow, request, {"reference": reference, **body.model_dump()})
     if done:
         return done
@@ -355,6 +359,61 @@ async def answer(
     await providers.answer(p.uow.session, app, body.answer)
     view = await providers.application_view(p.uow.session, app)
     return remember(p.uow, key, digest, 200, _application(view))
+
+
+@portal.get("/administrators", summary="Your provider's administrators")
+async def list_administrators(p: PortalDep) -> JSONResponse:
+    rows = await providers.administrators(p.uow.session, p.provider)
+    return _no_store({"items": dump(rows)})
+
+
+class AdministratorInvite(Model):
+    name: str = Field(min_length=3, max_length=200)
+    email: EmailStr
+
+
+@portal.post(
+    "/administrators",
+    status_code=201,
+    summary="Invite another administrator (they confirm by email, then sign in with MFA)",
+)
+async def invite_administrator(
+    body: AdministratorInvite, request: Request, p: PortalDep
+) -> JSONResponse:
+    limit(request, "provider-admin-invite", per_minute=PER_MINUTE)
+    key, digest, done = await replay(p.uow, request, body.model_dump(mode="json"))
+    if done:
+        return done
+    v = await providers.invite_administrator(
+        p.uow.session,
+        p.provider,
+        name=body.name,
+        email=str(body.email),
+        public_base_url=_base_url(request),
+    )
+    return remember(p.uow, key, digest, 201, dump(v))
+
+
+class AdministratorRemoval(Model):
+    reason: str = Field(min_length=5, max_length=300)
+
+
+@portal.post(
+    "/administrators/{administrator_id}/remove",
+    summary="Remove an administrator or withdraw an invitation (never yourself)",
+)
+async def remove_administrator(
+    administrator_id: uuid.UUID, body: AdministratorRemoval, request: Request, p: PortalDep
+) -> JSONResponse:
+    key, digest, done = await replay(
+        p.uow, request, {"a": str(administrator_id)} | body.model_dump()
+    )
+    if done:
+        return done
+    v = await providers.remove_administrator(
+        p.uow.session, p.provider, administrator_id, body.reason
+    )
+    return remember(p.uow, key, digest, 200, dump(v))
 
 
 @portal.get("/schools", summary="Your approved schools")
@@ -385,6 +444,8 @@ async def workspace(
     institution_id: uuid.UUID, request: Request, policy: PolicyDep, p: PortalDep
 ) -> JSONResponse:
     from syntegra.web.routers.auth import _token_body
+
+    limit(request, "provider-workspace", per_minute=PER_MINUTE)
 
     user_id = await providers.workspace_account(p.uow.session, p.provider, institution_id)
     ip, ua = (request.client.host if request.client else None, request.headers.get("User-Agent"))
@@ -434,6 +495,8 @@ async def pay_fee(reference: Reference, request: Request, p: PortalDep) -> JSONR
     from syntegra.billing import api as bil
     from syntegra.billing import channels as ch
     from syntegra.core.errors import Conflict
+
+    limit(request, "provider-fee", per_minute=PER_MINUTE)
     from syntegra.institutions import registration
     from syntegra.platform.payments import PaystackGateway
 

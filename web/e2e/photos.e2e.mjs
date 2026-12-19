@@ -1,4 +1,4 @@
-// Passport photos after registration (ADR-065): the registrar sees learners with no photo,
+// Passport photos after registration (ADR-066): the registrar sees learners with no photo,
 // adds one; the head (not the uploader) approves it and it becomes current. Desktop and phone.
 //   BASE=http://127.0.0.1:8077 FIXTURES=web/e2e/fixtures SHOTS=/tmp/shots node web/e2e/photos.e2e.mjs
 import { createRequire } from "node:module";

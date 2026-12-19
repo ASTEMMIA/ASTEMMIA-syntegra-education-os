@@ -409,7 +409,7 @@ async def appoint(
     session: AsyncSession, data: AppointmentIn, photo: photos.Upload | None = None
 ) -> StaffView:
     """Make a Person 360 record a staff member of this employer, in a first post. The passport
-    photo comes with the registration (ADR-065): the HTTP route requires it; only bulk loading
+    photo comes with the registration (ADR-066): the HTTP route requires it; only bulk loading
     (demonstration data, migrations) appoints without one, and those staff show as "photo
     missing" until the office adds it. The photo waits for someone other than the uploader to
     approve it."""

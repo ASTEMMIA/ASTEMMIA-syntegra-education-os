@@ -4,7 +4,7 @@ import { useLoad, useSession } from "../session";
 import { Button, ErrorNote, Field, Loading, PageHead, Status, useAction } from "../components/ui";
 import { date } from "../format";
 
-/* Passport photos at a school (ADR-065): how many learners and staff have a current photo,
+/* Passport photos at a school (ADR-066): how many learners and staff have a current photo,
  * which are missing, waiting for approval, due for renewal (within 60 days) or expired; and
  * adding, renewing and approving them. A photo is approved by someone other than the person who
  * uploaded it. An expired photo never blocks anyone's access; ID cards and exam uses need a

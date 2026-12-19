@@ -158,6 +158,9 @@ class AuthSession(Base, Audited):
     revoke_reason: Mapped[str | None] = mapped_column(String(32))
     ip: Mapped[str | None] = mapped_column(String(45))
     user_agent: Mapped[str | None] = mapped_column(String(255))
+    # The session this one was opened from (ADR-054: a provider's school workspace), so it ends
+    # when that one does, and the audit trail shows which provider administrator acted (ADR-062).
+    parent_session_id: Mapped[uuid.UUID | None]
 
     def audit_scope_node_id(self) -> uuid.UUID | None:
         return None

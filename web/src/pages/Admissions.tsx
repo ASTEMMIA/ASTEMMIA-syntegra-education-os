@@ -23,7 +23,7 @@ const TABS: [Tab, string][] = [
 
 const RELATIONSHIPS = ["mother", "father", "guardian", "grandparent", "sibling", "aunt_uncle", "foster_carer", "sponsor", "other"];
 
-/** The admission pipeline (ADR-029, ADR-062): enquiry → visit → application → review →
+/** The admission pipeline (ADR-029, ADR-063): enquiry → visit → application → review →
  * interview → offer → acceptance → enrolment, with the waiting list, letters and reports. */
 export function AdmissionsPage() {
   const s = useSession();

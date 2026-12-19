@@ -316,7 +316,7 @@ class VideoEvidence(Base, TenantScoped):
 
 
 class Photo(Base, TenantScoped):
-    """A passport photograph (ADR-064): of an applicant, a learner or a member of staff. The file
+    """A passport photograph (ADR-065): of an applicant, a learner or a member of staff. The file
     is re-encoded (no EXIF, no location), hashed, scanned and kept under a server-made key; it is
     valid for two years from upload. A new photo waits for an authorised user who did not
     upload it (maker-checker) unless the upload was itself the school's own check (an
@@ -353,7 +353,7 @@ class Photo(Base, TenantScoped):
 
 
 class PhotoView(Base, Evidential):
-    """Who looked at a photograph, and when (ADR-064). Never edited."""
+    """Who looked at a photograph, and when (ADR-065). Never edited."""
 
     __tablename__ = "photo_view"
     __table_args__ = (Index(None, "tenant_id", "photo_id"), {"schema": "ops"})

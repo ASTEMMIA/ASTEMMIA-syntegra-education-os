@@ -6,7 +6,7 @@ import { Button, DemoBadge, Dl, Empty, ErrorNote, Field, Loading, Status, useAct
 import type { Application, Items } from "../types";
 import { date, dateTime, words } from "../format";
 
-/* The admissions pipeline around the application (ADR-062): the dashboard, enquiries, events
+/* The admissions pipeline around the application (ADR-063): the dashboard, enquiries, events
  * and visits, the waiting list, settings (sources, places, criteria, templates), and an
  * application's interviews, criteria and letters. */
 

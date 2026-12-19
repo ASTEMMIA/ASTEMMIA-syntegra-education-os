@@ -138,7 +138,22 @@ the regulator's ledger. An annual licence fee would use the same path; it is not
 * **Uploads:** proofs are type-checked, size-capped (and refused with 413 before the body is read
   when too large) and scanned; one with malware is refused.
 
+## Amendments (19 December 2026, ADR-062)
+* **Where the money goes needs two people.** A new secret, a new bank account or the first
+  set-up of a payment account is a proposal until an officer holding `finance:approve` who did not
+  propose it approves it. A sole proprietor confirms their own after 24 hours. A new secret gets a
+  new webhook address.
+* **Write-offs** (credit notes) are requests approved by a second officer.
+* **Allocation and results:**
+  * A payment settles only its own school's invoices.
+  * Refund approval locks the refund.
+  * A card success after a failure on the same reference is receipted.
+  * A signed webhook with a malformed amount is ignored.
+* **Dates and amounts:** nothing is dated into a reconciled month, and every amount has a
+  ceiling of ₦100 billion.
+
 ## Open
+* Verifying a school's Paystack key with Paystack before its approval.
 * The rest of the owner's second message, which was cut off.
 * Fee amounts (registration, any annual licence fee) for the State to set.
 * Flutterwave, Remita and Monnify; bank statement file matching; virtual-account creation from the

@@ -187,10 +187,16 @@ async def test_public_and_regulator_api(client, sm, world):
     r = await client.post("/v1/public/ng-ab/private-school-applications", json=body)  # no sign-in
     assert r.status_code == 201 and r.headers["cache-control"] == "no-store"
     ref = r.json()["reference"]
-    st = await client.get(
-        f"/v1/public/NG-AB/private-school-applications/{ref}?email=ada.okeke@example.ng"
+    st = await client.post(
+        f"/v1/public/NG-AB/private-school-applications/{ref}/status",
+        json={"email": "ada.okeke@example.ng"},
     )
     assert st.status_code == 200 and st.json()["status"] == "awaiting_email_verification"
+    # The address is never taken from the URL (ADR-062): the old query-string form is gone.
+    old = await client.get(
+        f"/v1/public/NG-AB/private-school-applications/{ref}?email=ada.okeke@example.ng"
+    )
+    assert old.status_code in (404, 405)
     assert (
         await client.post("/v1/public/XX-NOPE/private-school-applications", json=body)
     ).status_code == 404

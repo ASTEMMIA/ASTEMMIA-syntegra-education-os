@@ -403,6 +403,61 @@ class PaymentAccount(Base, TenantScoped):
     instructions: Mapped[str | None] = mapped_column(String(500))
 
 
+class PaymentAccountChange(Base, TenantScoped):
+    """A proposed change to where a school's money goes (ADR-062): a new gateway secret, a new
+    bank account, or the account's first set-up. It takes effect only when an officer other than
+    the one who proposed it approves it, so no single insider can redirect the school's money.
+    The proposed secret is field-encrypted here too, and dropped once decided."""
+
+    __tablename__ = "payment_account_change"
+    __audit_entity__ = "payment_account_change"
+    __audit_exclude__ = frozenset({"secret_enc"})
+    __table_args__ = (
+        CheckConstraint("status IN ('pending','approved','rejected')", name="status"),
+        Index(None, "tenant_id", "scope_node_id", "status"),
+        {"schema": S},
+    )
+
+    channels: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    secret_enc: Mapped[bytes | None] = mapped_column(_varbinary(512))
+    secret_hint: Mapped[str | None] = mapped_column(String(8))
+    bank_name: Mapped[str | None] = mapped_column(String(80))
+    account_name: Mapped[str | None] = mapped_column(String(120))
+    account_number: Mapped[str | None] = mapped_column(String(10))
+    instructions: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
+    requested_by: Mapped[uuid.UUID | None]
+    requested_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(300))
+
+
+class CreditNoteRequest(Base, TenantScoped):
+    """A write-off waiting for a second officer (ADR-062). Approved, it becomes a credit note on
+    the invoice; rejected, nothing changes. The officer who asked never approves."""
+
+    __tablename__ = "credit_note_request"
+    __audit_entity__ = "credit_note_request"
+    __table_args__ = (
+        CheckConstraint("status IN ('pending','approved','rejected')", name="status"),
+        CheckConstraint("amount_minor > 0", name="amount"),
+        Index(None, "tenant_id", "invoice_id", "status"),
+        {"schema": S},
+    )
+
+    invoice_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("fin.invoice.id"), nullable=False)
+    amount_minor: Mapped[int] = mapped_column(BigInt, nullable=False)
+    reason: Mapped[str] = mapped_column(String(200), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
+    requested_by: Mapped[uuid.UUID | None]
+    requested_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
+    decided_by: Mapped[uuid.UUID | None]
+    decided_at: Mapped[datetime | None]
+    decision_note: Mapped[str | None] = mapped_column(String(300))
+    credit_note_id: Mapped[uuid.UUID | None]
+
+
 class DepositClaim(Base, TenantScoped):
     """A transfer or teller deposit into the school's own bank account that no gateway confirmed
     (ADR-055). Pending until a finance officer who did not record it authorises it; only then is

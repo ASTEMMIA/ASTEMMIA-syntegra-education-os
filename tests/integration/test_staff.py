@@ -393,7 +393,7 @@ async def test_api(client, sm, world):
         "step": 2,
         "salary_structure": "conpss",
     }
-    # Registration needs the passport photo (ADR-065): JSON alone, or no photo, is refused.
+    # Registration needs the passport photo (ADR-066): JSON alone, or no photo, is refused.
     r = await client.post("/v1/staff", json=body, headers=hro | {"Idempotency-Key": "s0"})
     assert r.status_code == 422, r.text
     r = await client.post(

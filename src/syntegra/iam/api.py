@@ -413,15 +413,20 @@ async def users_with(
     session: AsyncSession, permission: str, scope_id: uuid.UUID, on: date | None = None
 ) -> set[uuid.UUID]:
     """The users holding a permission (fully or partly) through a live grant at the scope or
-    above it: who to tell that something waits for them, e.g. a lesson plan to approve."""
+    above it: who to tell that something waits for them, e.g. a lesson plan to approve.
+
+    Only users of the scope's own tenant: a private school's root sits under its LGEA, but the
+    State's officers are not told about the school's own business (ADR-062)."""
     if permission not in PERMISSIONS:
         raise ValueError(f"unknown permission {permission}")
     d = on or today()
     chain = await governance.ancestor_ids(session, scope_id) | {scope_id}
+    tenant = (await governance.get_scope_node(session, scope_id)).tenant_id
     rows = await session.execute(
         select(AccessGrant.user_id)
         .join(RolePermission, RolePermission.role_id == AccessGrant.role_id)
         .where(
+            AccessGrant.tenant_id == tenant,
             RolePermission.permission == permission,
             RolePermission.cell.in_((Cell.YES.value, Cell.PARTIAL.value)),
             AccessGrant.scope_node_id.in_(chain),

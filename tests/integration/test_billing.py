@@ -200,10 +200,28 @@ async def test_term_billing_end_to_end(sm, world):
         assert [r.id for r in await bil.refunds(s)] == [ref.id]
         chidi_now = await bil.get_invoice(s, chidi.id)
         assert chidi_now.balance_minor == 800_000 and len(chidi_now.payments) == 2
-        cn = await bil.credit_note(s, chidi.id, 100_000, "Uniform returned unused")
-        assert cn.balance_minor == 700_000 and cn.credit_notes[0]["number"].startswith("CRN-")
+        # A write-off waits for a second officer (ADR-062); what waits counts against the balance.
+        ask = await bil.request_credit_note(s, chidi.id, 100_000, "Uniform returned unused")
+        assert ask.status == "pending" and ask.invoice_number == chidi.number
+        waiting = await bil.get_invoice(s, chidi.id)
+        assert waiting.balance_minor == 800_000 and waiting.credit_requests[0]["id"] == str(ask.id)
         with pytest.raises(ValidationFailed, match="up to the balance"):
-            await bil.credit_note(s, chidi.id, 700_001, "Too much credit")
+            await bil.request_credit_note(s, chidi.id, 700_001, "Too much credit")
+        with pytest.raises(ValidationFailed, match="say why"):
+            await bil.request_credit_note(s, chidi.id, 1, "no")
+        assert [r.id for r in await bil.credit_requests(s, a.aba.id)] == [ask.id]
+    async with sm() as s, s.begin(), as_(a, a.head, a.school):
+        cn = await bil.decide_credit_note(s, ask.id, True)
+        assert cn.status == "approved" and cn.credit_note_id
+        with pytest.raises(Conflict, match="already decided"):
+            await bil.decide_credit_note(s, ask.id, True)
+        with pytest.raises(NotFound):
+            await bil.decide_credit_note(s, ref.id, True)  # not a write-off
+        after = await bil.get_invoice(s, chidi.id)
+        assert after.balance_minor == 700_000 and after.credit_notes[0]["number"].startswith("CRN-")
+        assert after.credit_requests == [] and await bil.credit_requests(s, a.aba.id) == []
+        assert len(await bil.credit_requests(s, a.aba.id, waiting_only=False)) == 1
+    async with sm() as s, s.begin(), as_(a, a.fino, a.school):
         planned = await bil.set_instalments(
             s, chidi.id, [(date(2026, 10, 15), 400_000), (date(2026, 11, 15), 300_000)]
         )
@@ -493,7 +511,24 @@ async def test_http(client, sm, world, app):
         json={"amount_minor": 100_000, "reason": "Books returned"},
         headers=k(fino),
     )
-    assert r.json()["balance_minor"] == 1_900_000, r.text
+    assert r.status_code == 202 and r.json()["status"] == "pending", r.text
+    ask = r.json()["id"]
+    waiting = await client.get(f"/v1/institutions/{a.aba.id}/credit-requests", headers=fino)
+    assert [x["id"] for x in waiting.json()["items"]] == [ask]
+    mine = await client.post(
+        f"/v1/credit-requests/{ask}/decide", json={"approve": True}, headers=k(fino)
+    )
+    assert mine.status_code == 403  # the bursar holds no approval
+    once = k(head)
+    r = await client.post(f"/v1/credit-requests/{ask}/decide", json={"approve": True}, headers=once)
+    assert r.json()["status"] == "approved", r.text
+    twice = await client.post(
+        f"/v1/credit-requests/{ask}/decide", json={"approve": True}, headers=once
+    )
+    assert twice.json() == r.json()  # replayed, not decided twice
+    assert (await client.get(f"/v1/invoices/{chidi['id']}", headers=fino)).json()[
+        "balance_minor"
+    ] == 1_900_000
     r = await client.put(
         f"/v1/invoices/{chidi['id']}/instalments",
         json={"instalments": [{"due_on": "2026-10-15", "amount_minor": 1_000_000},

@@ -30,6 +30,8 @@ chmod 400 "$STATE/token-key.pem"
   echo "PUBLIC_BASE_URL=https://$SITE_HOSTNAME"
   echo "CADDYFILE=$STATE/Caddyfile"
   echo "WEB_WORKERS=${WEB_WORKERS:-2}"
+  # The proxy addresses the API trusts for X-Forwarded-For (Docker's private range by default).
+  [ -n "${FORWARDED_ALLOW_IPS:-}" ] && echo "FORWARDED_ALLOW_IPS=$FORWARDED_ALLOW_IPS"
   # Real email (optional): an SMTP account such as Gmail, written on the server by the operator.
   if [ -f "$STATE/email.env" ]; then
     grep -E '^(EMAIL_SENDER|EMAIL_FROM|SMTP_HOST|SMTP_PORT|SMTP_USERNAME|SMTP_PASSWORD)=' \

@@ -1,6 +1,6 @@
 # Development status
 
-Where the education platform stands on 18 December 2026. This mirrors CEDA §34.11 (v1.42). Every
+Where the education platform stands on 19 December 2026. This mirrors CEDA §34.11 (v1.43). Every
 row marked built has its ADR, a database migration, tests on MySQL that cover its new code and,
 where it has screens, a browser walk-through.
 
@@ -18,21 +18,27 @@ where it has screens, a browser walk-through.
 | Staff access and privileges | Built (same branch) | Accounts from HR records for teaching and non-teaching staff and education administrators, roles at a place with a delegation list and clearance limit, second-administrator approval for administrator roles, suspension, access withdrawn when employment ends; new roles NTS and EDA (ADR-057, migration 0046) |
 | Certificate reissue portal | Built (same branch) | Past students apply without an account (NIN, BVN from 16, affidavit, police report), email confirmed, identity and record checks with review by the certificate authority, online fee, new certificate emailed, statutory authorities told with the payment details, signed QR codes (ADR-058, migration 0047) |
 | Curriculum catalogue | Built (same branch) | Every year from Creche to doctorate has a framework: NERDC 2025 subject offerings, 219 NUC CCMAS programmes with course structures, placeholders where the source is not yet obtained, and 12 military institutions; source register with licences; topic templates and permission-gated loads with a record of each (ADR-059, migration 0048) |
-| SMIS admissions | Built (branch `feat/smis`) | Enquiries and marketing sources, the website enquiry form (CAPTCHA, rate limit), prospectus, open days, tours and visits, interviews, places per year, the points-based waiting list, letter templates, the conversion funnel, marketing return, planning list and admissions dashboard; SMIS gap analysis in `docs/smis/requirements-traceability.md` (ADR-062, migration 0050) |
-| SMIS attendance | Built (branch `feat/smis`) | The school day and periods, school codes, arrival times and lateness, early leavers, follow-up of unexplained absences, persistent-absence thresholds and interventions, missing-register reminders, the fire roll, analytics with CSV and print, the State's attendance return, trips and fixtures, the family's attendance view (ADR-063, migration 0051) |
-| SMIS online applications and photos | Built (branch `feat/smis`) | Public intakes, applicant accounts by emailed code, saved multi-step drafts, scanned documents, the fee online or at the office, reference with email and text, status, slot booking, answering an offer, enrolment without re-keying; mandatory passport photos (checked, stripped of metadata, two years, maker-checker, carried to the learner, signed short-lived links, viewings logged, erased on rejection or withdrawal) (ADR-064, migration 0052) |
-| SMIS staff photos and renewal | Built (branch `feat/smis`) | Staff registration requires the passport photo; maker-checker approval; each school's photo status and the Photos screen; the learner's photo panel; daily renewal reminders to parents, staff and HR (`syntegra photo-renewals`); ID cards and exam uses need a current photo (ADR-065, migration 0053) |
+| SMIS admissions | Built (branch `feat/smis`) | Enquiries and marketing sources, the website enquiry form (CAPTCHA, rate limit), prospectus, open days, tours and visits, interviews, places per year, the points-based waiting list, letter templates, the conversion funnel, marketing return, planning list and admissions dashboard; SMIS gap analysis in `docs/smis/requirements-traceability.md` (ADR-063, migration 0052) |
+| SMIS attendance | Built (branch `feat/smis`) | The school day and periods, school codes, arrival times and lateness, early leavers, follow-up of unexplained absences, persistent-absence thresholds and interventions, missing-register reminders, the fire roll, analytics with CSV and print, the State's attendance return, trips and fixtures, the family's attendance view (ADR-064, migration 0053) |
+| SMIS online applications and photos | Built (branch `feat/smis`) | Public intakes, applicant accounts by emailed code, saved multi-step drafts, scanned documents, the fee online or at the office, reference with email and text, status, slot booking, answering an offer, enrolment without re-keying; mandatory passport photos (checked, stripped of metadata, two years, maker-checker, carried to the learner, signed short-lived links, viewings logged, erased on rejection or withdrawal) (ADR-065, migration 0054) |
+| SMIS staff photos and renewal | Built (branch `feat/smis`) | Staff registration requires the passport photo; maker-checker approval; each school's photo status and the Photos screen; the learner's photo panel; daily renewal reminders to parents, staff and HR (`syntegra photo-renewals`); ID cards and exam uses need a current photo (ADR-066, migration 0055) |
 | Signed-in identity and signing key | Built (same branch) | Every page shows who is signed in (name and user name) in the top-right corner; opening it shows where they are working (the school's name, code and address) and the previous sign-in; one token signing key for every web worker ends the random sign-outs on the test server (ADR-060) |
-| School finances and teaching on the head's dashboard | Built (same branch) | Spending recorded by the bursar and approved by the head, monthly bank reconciliation, ledger dated when money moved; fees, spending, reconciliation and assignments on the head's dashboard; Attendance for officers; demonstration bursars (Abia, Army Depot) and a primary teacher, secondary teacher and university lecturer with assignments to the result sheet (ADR-062, migration 0050) |
+| School finances and teaching on the head's dashboard | Built (same branch) | Spending recorded by the bursar and approved by the head, monthly bank reconciliation, ledger dated when money moved; fees, spending, reconciliation and assignments on the head's dashboard; Attendance for officers; demonstration bursars (Abia, Army Depot) and a primary teacher, secondary teacher and university lecturer with assignments to the result sheet (ADR-061, migration 0049) |
+| Portal and billing hardening | Built (same branch) | Rate limits on sign-in codes, the providers portal's writes and the payment webhooks, with forwarded addresses trusted only from the server's own network; up to five administrators per provider (migration 0050); private schools counted in every section of the authority dashboard; green builds deployed to the test server from CI (ADR-054, ADR-055) |
+| Security pass across the portal and billing | Built (same branch) | Two people for any change to where a school's money goes and for every write-off (`finance:approve`, a 24-hour wait for a sole proprietor); payments never settle another school's invoices; refunds pay out once; card retries receipted; amount ceilings; nothing dated into a reconciled month; school workspaces end with the provider session and when an administrator is removed; invitations capped and never revealing an address; status checks without the email in the URL; notices kept in the school's own tenant; security headers on every response (ADR-062, migration 0051) |
 
 ## Open for the deployment
 * The Army's crest image and records to confirm; Army C reference data (ADR-049, ADR-051).
 * The video service and recording storage; plagiarism checks; compliance thresholds (ADR-048, ADR-050, ADR-052).
 * Textract region, the records Terraform and scanning hardware (ADR-053).
-* WAF rate limits across instances on public endpoints; more than one administrator per provider;
-  counting private schools' admissions, safeguarding, behaviour, SEND and compliance across the
-  regulatory link; a HawkScan run against a deployment (ADR-054). HawkScan could not run in the
-  build environment: no API key was available there.
+* WAF rate limits across instances on public endpoints (each process limits on its own today);
+  a HawkScan run against a deployment (ADR-054, ADR-062). HawkScan could not run in the build
+  environment: no API key was available there.
+* Verifying a school's Paystack key with Paystack before its approval; maker-checker on the
+  regulator's registration decisions; a pending provider's re-sign-up replacing unconfirmed
+  details (ADR-062).
+* The one-time AWS set-up for deploys from CI: run `deploy/aws-free-tier/setup-github-deploy.sh`
+  and set the repository variable `AWS_DEPLOY_ROLE_ARN`.
 * Paystack accounts, secret keys and Dedicated Virtual Accounts for each school and the regulator;
   the registration fee amount; Flutterwave, Remita and Monnify (ADR-055).
 * Where each State's works department sits (granting WRK); ClamAV `StreamMaxLength` of at least
@@ -50,10 +56,10 @@ where it has screens, a browser walk-through.
   by amount (ADR-061).
 
 * HawkScan against a deployment for the admissions forms; SMS invitations to open days; deposits
-  on acceptance (ADR-062).
+  on acceptance (ADR-063).
 
 * Lateness alerts to parents, house registers, and the NEMIS census format for the attendance
-  return (ADR-063).
+  return (ADR-064).
 
 ## Quality gate
 CI (`.github/workflows/ci.yml`): ruff, mypy strict on the domain packages, import-linter, generated

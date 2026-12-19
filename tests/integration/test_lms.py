@@ -24,7 +24,7 @@ from syntegra.notifications.models import Notification
 from syntegra.platform.blobstore import LocalBlobStore
 from syntegra.platform.scanning import EICAR, DevScanner
 from syntegra.portal import learner360 as l360
-from tests.integration.test_learners import _user, pupil
+from tests.integration.test_learners import TERM1_START, _user, pupil
 from tests.integration.test_portal import _secondary
 from tests.integration.test_staff import CRYPTO, _teacher, as_
 
@@ -62,7 +62,7 @@ async def _world(sm, world):
                 CRYPTO,
                 a.sec.id,
                 pupil("Kene", "Obi", date(2011, 7, 7), guardian_phone="08035550003"),
-                lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id, starts_on=a.s1.starts_on),
+                lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id, starts_on=TERM1_START),
             )
         ).learner_id
         a.nn = a.nneka.learner_id

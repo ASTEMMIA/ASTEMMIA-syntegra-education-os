@@ -110,6 +110,14 @@ await pp.getByRole("button", { name: "Confirm" }).click();
 await pp.getByRole("heading", { name: "Your account is open" }).waitFor();
 await providerSignIn(pp);
 
+// 1b. A second administrator: invited by email; the invitation waits for them.
+const admins = pp.getByRole("region", { name: "Administrators" });
+await admins.getByLabel("Colleague's name").fill("Chidi Nnaji");
+await admins.getByLabel("Their email address").fill("chidi.admin@example.ng");
+await admins.getByRole("button", { name: "Invite administrator" }).click();
+await admins.getByText("Invited, not yet accepted").waitFor();
+await admins.getByText("Founding administrator").waitFor();
+
 // 2. Apply for a school and upload a supporting document.
 await pp.getByRole("link", { name: "Add a school" }).first().click();
 await pp.getByLabel("School name").fill("E2E Sunrise Academy");

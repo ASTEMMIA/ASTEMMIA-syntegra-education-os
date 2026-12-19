@@ -1,4 +1,4 @@
-"""The admissions pipeline before and around the application (ADR-062, SMIS-ADM).
+"""The admissions pipeline before and around the application (ADR-063, SMIS-ADM).
 
 * **Enquiries** from every channel (phone, walk-in, email, the school's website form, an event,
   a referral), with the marketing **source** that brought the family, a follow-up date, the
@@ -869,7 +869,7 @@ async def schedule_interview(
     a = await _application(session, application_id)
     if a.status not in ("submitted", "under_review", "assessment", "waitlisted"):
         raise Conflict(f"this application is {a.status.replace('_', ' ')}; it is not interviewed")
-    from syntegra.learners.portal_apply import require_photo  # ADR-064
+    from syntegra.learners.portal_apply import require_photo  # ADR-065
 
     await require_photo(session, a)
     if kind not in INTERVIEW_KINDS:
@@ -1049,7 +1049,7 @@ async def free_places(
 
 
 async def check_place_free(session: AsyncSession, a: AdmissionApplication) -> None:
-    """Called before an offer (ADR-062): refuse once every place is committed."""
+    """Called before an offer (ADR-063): refuse once every place is committed."""
     free = await free_places(session, a.institution_id, a.session_id, a.year_code)
     if free is not None and free <= 0:
         raise Conflict(
@@ -1315,7 +1315,7 @@ async def offer_next(
     *,
     offer_days: int = lrn.OFFER_DAYS,
 ) -> lrn.ApplicationView:
-    """Offer the free place to the top of the waiting list (the head's decision, ADR-062)."""
+    """Offer the free place to the top of the waiting list (the head's decision, ADR-063)."""
     line = await waiting_list(session, institution_id, session_id, year_code)
     if not line:
         raise Conflict("nobody is waiting for this year group")

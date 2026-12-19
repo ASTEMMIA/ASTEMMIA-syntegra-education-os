@@ -16,8 +16,11 @@ from syntegra.iam import sso as iam_sso
 from syntegra.iam.auth import TokenPair, TokenPolicy
 from syntegra.iam.sso import SsoConfig
 from syntegra.web.auth import authenticate
+from syntegra.web.ratelimit import limit
 from syntegra.web.schemas import Model
 
+# Sign-in attempts per client a minute (ADR-054); per-challenge lockouts sit in the database.
+SIGN_IN_PER_MINUTE = 20
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 # Dev login lives on its own router so the app can leave it out entirely outside dev/test.
 dev_router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -221,6 +224,7 @@ async def sso_callback(
 async def mfa_verify(
     body: MfaCodeIn, request: Request, policy: PolicyDep, sso: SsoDep
 ) -> JSONResponse:
+    limit(request, "mfa-verify", per_minute=SIGN_IN_PER_MINUTE)
     ip, ua = _client(request)
     async with request.app.state.sessionmaker() as session, session.begin():
         result = await iam_sso.verify_mfa(
@@ -256,6 +260,7 @@ async def mfa_enrol(
 async def mfa_enrol_confirm(
     body: MfaCodeIn, request: Request, policy: PolicyDep, sso: SsoDep
 ) -> JSONResponse:
+    limit(request, "mfa-enrol", per_minute=SIGN_IN_PER_MINUTE)
     ip, ua = _client(request)
     async with request.app.state.sessionmaker() as session, session.begin():
         result = await iam_sso.confirm_enrolment(
@@ -299,6 +304,7 @@ class EmailCodeVerifyIn(EmailCodeIn):
 
 @router.post("/email-code", status_code=202, summary="Parents: email me a sign-in code")
 async def email_code(body: EmailCodeIn, request: Request) -> JSONResponse:
+    limit(request, "parent-code", per_minute=SIGN_IN_PER_MINUTE)
     ip, _ = _client(request)
     async with request.app.state.sessionmaker() as session, session.begin():
         await iam_auth.request_email_code(
@@ -314,6 +320,7 @@ async def email_code(body: EmailCodeIn, request: Request) -> JSONResponse:
 async def email_code_verify(
     body: EmailCodeVerifyIn, request: Request, policy: PolicyDep
 ) -> JSONResponse:
+    limit(request, "parent-code-verify", per_minute=SIGN_IN_PER_MINUTE)
     ip, ua = _client(request)
     async with request.app.state.sessionmaker() as session, session.begin():
         result = await iam_auth.verify_email_code(
@@ -350,6 +357,7 @@ def _sms_on(request: Request) -> None:
 
 @router.post("/sms-code", status_code=202, summary="Parents: text me a sign-in code")
 async def sms_code(body: SmsCodeIn, request: Request) -> JSONResponse:
+    limit(request, "parent-sms", per_minute=SIGN_IN_PER_MINUTE)
     _sms_on(request)
     ip, _ = _client(request)
     async with request.app.state.sessionmaker() as session, session.begin():
@@ -363,6 +371,7 @@ async def sms_code(body: SmsCodeIn, request: Request) -> JSONResponse:
 async def sms_code_verify(
     body: SmsCodeVerifyIn, request: Request, policy: PolicyDep
 ) -> JSONResponse:
+    limit(request, "parent-sms-verify", per_minute=SIGN_IN_PER_MINUTE)
     _sms_on(request)
     ip, ua = _client(request)
     async with request.app.state.sessionmaker() as session, session.begin():

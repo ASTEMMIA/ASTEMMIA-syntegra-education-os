@@ -22,6 +22,9 @@ S1 = (
     (date(2027, 1, 11), date(2027, 4, 9)),
     (date(2027, 4, 26), date(2027, 7, 23)),
 )
+# Pupils in fixtures join on the first day of term, not "today": the tests must not depend on
+# the date they run (the first term ends 18 December 2026).
+TERM1_START = S1[0][0]
 S2 = (
     (date(2027, 9, 13), date(2027, 12, 17)),
     (date(2028, 1, 10), date(2028, 4, 7)),

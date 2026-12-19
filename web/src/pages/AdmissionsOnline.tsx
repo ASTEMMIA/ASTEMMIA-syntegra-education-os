@@ -7,7 +7,7 @@ import type { Application, Items } from "../types";
 import { date, dateTime } from "../format";
 import { instant, naira } from "./AdmissionsPipeline";
 
-/* The school's side of online applications and passport photographs (ADR-064): intakes and
+/* The school's side of online applications and passport photographs (ADR-065): intakes and
  * their interview slots, fees paid at the office, and on an application the family's online
  * form, its documents and the photo (upload at the office; approve or reject by someone other
  * than the uploader; shown only through a five-minute link, each viewing logged). */

@@ -351,6 +351,41 @@ CREATE TABLE org.posting_order (
 
 CREATE INDEX ix_posting_order_tenant_id_sponsor_id ON org.posting_order (tenant_id, sponsor_id);
 
+CREATE TABLE org.provider_administrator (
+	provider_id BINARY(16) NOT NULL, 
+	name VARCHAR(200) NOT NULL, 
+	email VARCHAR(254) NOT NULL, 
+	status VARCHAR(8) NOT NULL, 
+	user_id BINARY(16), 
+	invited_by BINARY(16), 
+	invited_at DATETIME(6) NOT NULL, 
+	invite_token_hash BINARY(32), 
+	invite_expires_at DATETIME(6), 
+	accepted_at DATETIME(6), 
+	removed_by BINARY(16), 
+	removed_at DATETIME(6), 
+	removal_reason VARCHAR(300), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_provider_administrator PRIMARY KEY (id), 
+	CONSTRAINT uq_provider_administrator_invite_token_hash UNIQUE (invite_token_hash), 
+	CONSTRAINT ck_provider_administrator_status CHECK (status IN ('invited','active','removed')), 
+	CONSTRAINT fk_provider_administrator_provider_id_private_provider FOREIGN KEY(provider_id) REFERENCES org.private_provider (id), 
+	CONSTRAINT fk_provider_administrator_user_id_app_user FOREIGN KEY(user_id) REFERENCES iam.app_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_provider_administrator_tenant_id_email ON org.provider_administrator (tenant_id, email);
+
+CREATE INDEX ix_provider_administrator_tenant_id_provider_id_status ON org.provider_administrator (tenant_id, provider_id, status);
+
 CREATE TABLE org.registration_application (
 	reference VARCHAR(20) NOT NULL, 
 	status VARCHAR(16) NOT NULL, 

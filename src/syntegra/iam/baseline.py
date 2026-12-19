@@ -232,6 +232,12 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "Finance — reconcile the books with the bank statement each month",
             T.CONFIDENTIAL,
         ),
+        # Four eyes on money (ADR-062): changing where the money goes, and writing fees off.
+        PermissionDef(
+            "finance:approve",
+            "Finance — approve a payment-account change or a write-off another officer asked for",
+            T.CONFIDENTIAL,
+        ),
         # Safeguarding (sg, CEDA §8.5, ADR-041): triage, record and decide on cases
         PermissionDef(
             "safeguarding_case:manage",
@@ -679,6 +685,11 @@ def _parse() -> dict[str, dict[str, Cell]]:
         roles[role]["finance:reconcile"] = Cell.YES
     for role in ("HEAD", "IADM"):
         roles[role]["expense:approve"] = Cell.YES
+    # Four eyes on money (ADR-062): the head (or the institution administrator) approves a
+    # change to the school's payment account or a write-off; the State's officer does so for a
+    # regulator's own account. Never the officer who asked.
+    for role in ("HEAD", "IADM", "STA"):
+        roles[role]["finance:approve"] = Cell.YES
     return roles
 
 

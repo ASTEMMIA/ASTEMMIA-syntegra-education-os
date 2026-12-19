@@ -16,6 +16,10 @@ x-app: &app
     SYNTEGRA_DOCUMENT_DIR: /data/documents
     # One sign-in signing key for every web worker (setup.sh makes it; it never leaves the server).
     SYNTEGRA_TOKEN_SIGNING_KEY_FILE: /run/secrets/token-key.pem
+    # Whose X-Forwarded-For the API believes (uvicorn reads this): only containers on this server,
+    # where Caddy is the one proxy; never "*", which would let anyone choose their own address and
+    # step around the rate limits. Override in compose.env (README, "State").
+    FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
     # Email: printed to the log unless /opt/syntegra/email.env names an SMTP account (README,
     # "Real email through Gmail"). The password lives only in that root-only file on the server.
     SYNTEGRA_EMAIL_SENDER: ${EMAIL_SENDER:-dev}
@@ -89,7 +93,7 @@ services:
     command:
       - sh
       - -c
-      - alembic upgrade head && exec uvicorn syntegra.web.app:create_app --factory --host 0.0.0.0 --port 8000 --workers ${WEB_WORKERS:-2} --proxy-headers --forwarded-allow-ips '*'
+      - alembic upgrade head && exec uvicorn syntegra.web.app:create_app --factory --host 0.0.0.0 --port 8000 --workers ${WEB_WORKERS:-2} --proxy-headers
     healthcheck:
       test: ["CMD", "python3.14", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2)"]
       interval: 10s

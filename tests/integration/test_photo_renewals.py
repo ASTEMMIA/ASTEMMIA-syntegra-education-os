@@ -1,4 +1,4 @@
-"""Passport photos after registration (ADR-065): staff photos at appointment, renewal of
+"""Passport photos after registration (ADR-066): staff photos at appointment, renewal of
 learners' and staff photos with approval by someone other than the uploader, the school's photo
 status, the daily renewal reminders, and isolation between schools."""
 

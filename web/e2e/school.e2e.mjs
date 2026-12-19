@@ -71,7 +71,7 @@ await as("registrar@central.example", async (p) => {
   await p.getByLabel("Relationship").selectOption("father");
   await p.getByRole("button", { name: "Record the application" }).click();
   await p.getByRole("row", { name: /Amara Okafor/ }).getByRole("button", { name: /ADM-\d{4}-\d{6}/ }).click();
-  // The passport photo first (ADR-064): no review without it.
+  // The passport photo first (ADR-065): no review without it.
   await p.getByLabel("Add the photo").setInputFiles(`${FIXTURES}/passport-demo.jpg`);
   await p.getByRole("img", { name: "Passport photo of Amara Okafor" }).waitFor();
   await p.getByRole("button", { name: "Start the review" }).click();

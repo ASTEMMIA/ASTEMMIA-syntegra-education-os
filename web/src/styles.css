@@ -551,7 +551,7 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
 .snippet mark { background: #fde68a; color: inherit; padding: 0 0.1em; border-radius: 2px; }
 .break { overflow-wrap: anywhere; word-break: break-all; }
 
-/* Admissions pipeline (ADR-062) */
+/* Admissions pipeline (ADR-063) */
 .stat-warn { border-color: var(--warn, #b7791f); }
 .stat-warn b { color: var(--warn, #b7791f); }
 .trend { margin: 0; display: grid; gap: 6px; }
@@ -582,7 +582,7 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
 }
 .break { overflow-wrap: anywhere; }
 
-/* Attendance, complete (ADR-063) */
+/* Attendance, complete (ADR-064) */
 .hbar-warn { background: #c4892a; }
 .pie { margin: 0; display: grid; gap: 6px; justify-items: center; }
 .pie svg { width: 160px; height: 160px; }
@@ -597,7 +597,7 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
   .print-area, .print-area * { visibility: visible; }
 }
 
-/* Online applications and passport photos (ADR-064) */
+/* Online applications and passport photos (ADR-065) */
 .apply .steps { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; padding: 0; margin: 0; font-size: .9rem; }
 .apply .steps li[aria-current="step"] button { font-weight: 700; text-decoration: underline; }
 .apply fieldset { border: 1px solid var(--line, #d7dce2); border-radius: 8px; padding: 12px; }

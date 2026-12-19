@@ -1,6 +1,6 @@
-# ADR-065: Staff passport photos, and renewal of every photo
+# ADR-066: Staff passport photos, and renewal of every photo
 
-**Status:** Accepted 2026-12-19. Extends ADR-064 (applications and the photo rule) and ADR-024
+**Status:** Accepted 2026-12-19. Extends ADR-065 (applications and the photo rule) and ADR-024
 (Staff 360). Closes SMIS-HR-009 and SMIS-HR-010.
 
 Built:
@@ -13,7 +13,7 @@ Built:
   * `GET /v1/institutions/{id}/photo-status`;
   * the decision and link routes now check permissions by whose photo it is.
 * `syntegra photo-renewals`, to run daily.
-* Migration 0053: the notification category "photos" (in-app, push, email and text). Expand-only.
+* Migration 0055: the notification category "photos" (in-app, push, email and text). Expand-only.
 * The Photos screen (`/photos`): counts, the people needing action, upload, and approve or
   reject. The photo panel on the learner's page.
 
@@ -35,7 +35,7 @@ with a reason by an authorised user who is not the uploader.
 ## Decision
 * **Registration.** `POST /v1/staff` is a form with the appointment (`data`, JSON) and the photo
   (`photo`), which is required. A request without the photo is refused with "a passport
-  photograph is required". The same photo rule as ADR-064 applies:
+  photograph is required". The same photo rule as ADR-065 applies:
   * content sniffed, JPEG or PNG;
   * at least 600 px, portrait or square;
   * re-encoded without EXIF or GPS;

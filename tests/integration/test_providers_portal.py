@@ -1144,9 +1144,9 @@ async def test_the_public_status_page_says_when_information_is_requested(client,
         json={"message": "Please send the safety certificate."},
         headers=rh,
     )
-    st = await client.get(
-        f"/v1/public/NG-AB/private-school-applications/{ref}",
-        params={"email": SIGN_UP["email"].lower()},
+    st = await client.post(
+        f"/v1/public/NG-AB/private-school-applications/{ref}/status",
+        json={"email": SIGN_UP["email"].lower()},
     )
     assert st.json()["information_requested"] is True
     assert "providers portal" in st.json()["next_action"]

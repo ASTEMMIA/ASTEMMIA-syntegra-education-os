@@ -1,10 +1,10 @@
-"""Passport photo renewal reminders (ADR-065): a "photos" notification category.
+"""Passport photo renewal reminders (ADR-066): a "photos" notification category.
 
 Expand-only: the category check on msg.notification is widened to allow the new value; every
 existing value stays allowed. Downgrading removes the reminders first, then narrows the check.
 
-Revision ID: 0053
-Revises: 0052
+Revision ID: 0055
+Revises: 0054
 Create Date: 2026-12-19 11:00:00
 """
 
@@ -12,8 +12,8 @@ from collections.abc import Sequence
 
 from alembic import op
 
-revision: str = "0053"
-down_revision: str | None = "0052"
+revision: str = "0055"
+down_revision: str | None = "0054"
 branch_labels: Sequence[str] | None = None
 depends_on: Sequence[str] | None = None
 

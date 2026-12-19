@@ -1,4 +1,4 @@
-"""Demonstration admissions for a school (ADR-062, ADR-031): marketing sources, a year of
+"""Demonstration admissions for a school (ADR-063, ADR-031): marketing sources, a year of
 enquiries, open days and tours, applications at every stage, interviews, waiting-list criteria
 and letter templates. Everything made up is marked as demonstration data (``source_system``),
 shown with a badge on every screen, and never loaded in production. Phone numbers are
@@ -228,7 +228,7 @@ async def load_demo(
         a.created_at = created + timedelta(days=rnd.randint(3, 10))
         stage = rnd.random()
         if stage < 0.15 or blobs is None:
-            continue  # without a store for the photo, applications stay submitted (ADR-064)
+            continue  # without a store for the photo, applications stay submitted (ADR-065)
         await photos.store(
             session,
             blobs,

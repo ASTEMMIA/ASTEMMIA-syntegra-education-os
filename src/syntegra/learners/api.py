@@ -1191,7 +1191,7 @@ async def move_application(
         )
     text = " ".join((note or "").split()) or None
     if action in ("review", "assess", "offer", "waitlist"):
-        from syntegra.learners.portal_apply import require_photo  # ADR-064
+        from syntegra.learners.portal_apply import require_photo  # ADR-065
 
         await require_photo(session, a)
     if action == "assess":
@@ -1218,7 +1218,7 @@ async def move_application(
     if action == "offer":
         if not 1 <= offer_days <= 60:
             raise ValidationFailed("an offer stays open 1-60 days")
-        from syntegra.learners.pipeline import check_place_free  # places (ADR-062)
+        from syntegra.learners.pipeline import check_place_free  # places (ADR-063)
 
         await check_place_free(session, a)
         a.offer_expires_on = today() + timedelta(days=offer_days)
@@ -1229,7 +1229,7 @@ async def move_application(
     _log(a, to, text)
     await session.flush()
     if to in ("rejected", "withdrawn"):
-        # Retention (ADR-064): the photo and documents of an application that goes no further.
+        # Retention (ADR-065): the photo and documents of an application that goes no further.
         from syntegra.learners import portal_apply
 
         await portal_apply.erase_for(session, a)
@@ -1295,7 +1295,7 @@ async def enrol_applicant(
     a.status, a.person_id, a.enrolment_id = "enrolled", learner.person_id, e.id
     _log(a, "enrolled")
     await session.flush()
-    from syntegra.learners import portal_apply  # the photo carries to the learner (ADR-064)
+    from syntegra.learners import portal_apply  # the photo carries to the learner (ADR-065)
 
     await portal_apply.carry_photo(session, a, learner.id, learner.scope_node_id)
     return await _eview(session, e)

@@ -1,4 +1,4 @@
-"""Passport photos after registration (ADR-065): where each school stands, and renewal.
+"""Passport photos after registration (ADR-066): where each school stands, and renewal.
 
 * **Status:** for a school, every learner on roll and every member of staff posted there, with
   their photo's state: ``current``, ``due`` (expires within 60 days), ``overdue`` (expired),

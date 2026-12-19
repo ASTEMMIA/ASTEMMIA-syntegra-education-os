@@ -29,61 +29,61 @@ attendance are built first, as the owner asked.
 
 | ID | Capability | Status | Where today / gap |
 |----|------------|--------|-------------------|
-| SMIS-ADM-001 | Record enquiries from every channel (phone, walk-in, email, website, event, referral) with the child, family contact and year of entry | Covered | ADR-062 enquiries, all channels |
-| SMIS-ADM-002 | Track the marketing source of each enquiry (campaign, referral, advert, website, social, agent) | Covered | ADR-062 marketing sources with cost |
-| SMIS-ADM-003 | Website admissions: a public enquiry form the school embeds in its own site, entered straight into the system, branded colours | Covered | ADR-062 website enquiry form `/app/enquire` (CAPTCHA, rate limit, school colour); linked, not framed (CSP) |
-| SMIS-ADM-004 | Prospectus requests: record and fulfil (sent by email or post) with date sent | Covered | ADR-062 prospectus requested and sent (email, post, in person) |
-| SMIS-ADM-005 | Plan open days, tours, taster days and meetings with capacity; book families on; record attendance | Covered | ADR-062 events with capacity, bookings and attendance |
-| SMIS-ADM-006 | Individual visits and tours booked against an enquiry, with the member of staff and outcome | Covered | ADR-062 private tours and meetings against the enquiry |
-| SMIS-ADM-007 | Convert an enquiry into an application without retyping | Covered | ADR-062 enquiry → application |
+| SMIS-ADM-001 | Record enquiries from every channel (phone, walk-in, email, website, event, referral) with the child, family contact and year of entry | Covered | ADR-063 enquiries, all channels |
+| SMIS-ADM-002 | Track the marketing source of each enquiry (campaign, referral, advert, website, social, agent) | Covered | ADR-063 marketing sources with cost |
+| SMIS-ADM-003 | Website admissions: a public enquiry form the school embeds in its own site, entered straight into the system, branded colours | Covered | ADR-063 website enquiry form `/app/enquire` (CAPTCHA, rate limit, school colour); linked, not framed (CSP) |
+| SMIS-ADM-004 | Prospectus requests: record and fulfil (sent by email or post) with date sent | Covered | ADR-063 prospectus requested and sent (email, post, in person) |
+| SMIS-ADM-005 | Plan open days, tours, taster days and meetings with capacity; book families on; record attendance | Covered | ADR-063 events with capacity, bookings and attendance |
+| SMIS-ADM-006 | Individual visits and tours booked against an enquiry, with the member of staff and outcome | Covered | ADR-063 private tours and meetings against the enquiry |
+| SMIS-ADM-007 | Convert an enquiry into an application without retyping | Covered | ADR-063 enquiry → application |
 | SMIS-ADM-008 | Applications through a customisable workflow with stages, history and decision deadline | Covered | ADR-029 application states, 10-working-day SLA, history |
-| SMIS-ADM-009 | Assessments and interviews scheduled with date, time, interviewer and outcome, alongside entrance tests | Covered | ADR-062 interviews and assessments with interviewer, score and outcome; ADR-045 entrance tests |
+| SMIS-ADM-009 | Assessments and interviews scheduled with date, time, interviewer and outcome, alongside entrance tests | Covered | ADR-063 interviews and assessments with interviewer, score and outcome; ADR-045 entrance tests |
 | SMIS-ADM-010 | Offers with an expiry; acceptance and decline recorded | Covered | ADR-029 offer, accept, decline, expiry |
-| SMIS-ADM-011 | Automated, points-based waiting list ranked fairly (criteria such as sibling, catchment, staff child, assessment, date) | Covered | ADR-062 points from published criteria and the assessment; offer-next by the head |
-| SMIS-ADM-012 | Places per year group (planned admission number) so offers respect capacity | Covered | ADR-062 places per year; offers stop when committed |
-| SMIS-ADM-013 | Standardised letters and emails from templates with merge fields (acknowledgement, invitation, offer, regret), each send logged | Covered | ADR-062 templates with checked merge fields; emailed or printed, kept as sent |
+| SMIS-ADM-011 | Automated, points-based waiting list ranked fairly (criteria such as sibling, catchment, staff child, assessment, date) | Covered | ADR-063 points from published criteria and the assessment; offer-next by the head |
+| SMIS-ADM-012 | Places per year group (planned admission number) so offers respect capacity | Covered | ADR-063 places per year; offers stop when committed |
+| SMIS-ADM-013 | Standardised letters and emails from templates with merge fields (acknowledgement, invitation, offer, regret), each send logged | Covered | ADR-063 templates with checked merge fields; emailed or printed, kept as sent |
 | SMIS-ADM-014 | Enrol an accepted applicant into a learner record and class | Covered | ADR-029 `enrol_applicant` |
-| SMIS-ADM-015 | Conversion ratios: enquiry → visit → application → offer → acceptance → enrolment, by source, year and period | Covered | ADR-062 funnel by period and year |
-| SMIS-ADM-016 | Marketing reports: enquiries and enrolments by source, cost per enrolment where costs are known | Covered | ADR-062 marketing return per source, cost per enrolment, CSV |
-| SMIS-ADM-017 | Admissions dashboard with visuals for leaders (funnel, trend, sources, upcoming events, overdue decisions) | Covered | ADR-062 admissions dashboard |
-| SMIS-ADM-018 | Pupil planning lists: projected numbers per year group for the next session | Covered | ADR-062 planning list per year, CSV |
+| SMIS-ADM-015 | Conversion ratios: enquiry → visit → application → offer → acceptance → enrolment, by source, year and period | Covered | ADR-063 funnel by period and year |
+| SMIS-ADM-016 | Marketing reports: enquiries and enrolments by source, cost per enrolment where costs are known | Covered | ADR-063 marketing return per source, cost per enrolment, CSV |
+| SMIS-ADM-017 | Admissions dashboard with visuals for leaders (funnel, trend, sources, upcoming events, overdue decisions) | Covered | ADR-063 admissions dashboard |
+| SMIS-ADM-018 | Pupil planning lists: projected numbers per year group for the next session | Covered | ADR-063 planning list per year, CSV |
 | SMIS-ADM-019 | Private registration of schools, providers and their admissions counted by the regulator | Partial | ADR-014/054; counting admissions across the regulatory link open in STATUS |
 | SMIS-ADM-020 | Entrance examinations and placement offered through admissions | Covered | ADR-045 |
-| SMIS-ADM-021 | Public admissions page listing a school's open intakes (years, dates, fee) | Covered | ADR-064 `/app/apply`, `GET /v1/public/{state}/institutions/{id}/intakes` |
-| SMIS-ADM-022 | Applicant account by emailed code; drafts saved and resumed | Covered | ADR-064 hashed codes (10 min, 5 tries), token in a header, whitelisted drafts |
-| SMIS-ADM-023 | Multi-step application form configurable per school and intake (child, parents, previous school, medical, SEND, questions, consent) | Covered | ADR-064 intake sections, documents and questions |
-| SMIS-ADM-024 | Document uploads validated, scanned and stored privately | Covered | ADR-064 sniffed PDF/JPEG/PNG, 10 MB, scanned, private store |
-| SMIS-ADM-025 | Application fee through billing: card, transfer, cash | Covered | ADR-064 school's Paystack account or the office's receipt (ADR-055 billing) |
-| SMIS-ADM-026 | Reference number with email and text acknowledgement | Covered | ADR-064 on submission |
-| SMIS-ADM-027 | Family tracks status from submitted to enrolled | Covered | ADR-064 status and history in plain words |
-| SMIS-ADM-028 | Family books an interview or test slot | Covered | ADR-064 intake slots with capacity, become ADR-062 interviews |
-| SMIS-ADM-029 | Family accepts or declines an offer online; enrolment without re-keying | Covered | ADR-064 respond; ADR-029 enrolment from the application |
-| SMIS-ADM-030 | Staff inbox and review of online applications, feeding dashboard and reports | Covered | ADR-064 channel `online` in the ADR-029/062 inbox, online form and documents on the application |
-| SMIS-ADM-031 | Mandatory passport photograph on every application, renewed every two years, approved maker-checker, carried to the learner at enrolment | Covered | ADR-064 `platform.photos` |
-| SMIS-ADM-032 | Photo privacy: private storage, short-lived signed links, viewing logged, deletion on rejection or withdrawal | Covered | ADR-064 |
+| SMIS-ADM-021 | Public admissions page listing a school's open intakes (years, dates, fee) | Covered | ADR-065 `/app/apply`, `GET /v1/public/{state}/institutions/{id}/intakes` |
+| SMIS-ADM-022 | Applicant account by emailed code; drafts saved and resumed | Covered | ADR-065 hashed codes (10 min, 5 tries), token in a header, whitelisted drafts |
+| SMIS-ADM-023 | Multi-step application form configurable per school and intake (child, parents, previous school, medical, SEND, questions, consent) | Covered | ADR-065 intake sections, documents and questions |
+| SMIS-ADM-024 | Document uploads validated, scanned and stored privately | Covered | ADR-065 sniffed PDF/JPEG/PNG, 10 MB, scanned, private store |
+| SMIS-ADM-025 | Application fee through billing: card, transfer, cash | Covered | ADR-065 school's Paystack account or the office's receipt (ADR-055 billing) |
+| SMIS-ADM-026 | Reference number with email and text acknowledgement | Covered | ADR-065 on submission |
+| SMIS-ADM-027 | Family tracks status from submitted to enrolled | Covered | ADR-065 status and history in plain words |
+| SMIS-ADM-028 | Family books an interview or test slot | Covered | ADR-065 intake slots with capacity, become ADR-063 interviews |
+| SMIS-ADM-029 | Family accepts or declines an offer online; enrolment without re-keying | Covered | ADR-065 respond; ADR-029 enrolment from the application |
+| SMIS-ADM-030 | Staff inbox and review of online applications, feeding dashboard and reports | Covered | ADR-065 channel `online` in the ADR-029/062 inbox, online form and documents on the application |
+| SMIS-ADM-031 | Mandatory passport photograph on every application, renewed every two years, approved maker-checker, carried to the learner at enrolment | Covered | ADR-065 `platform.photos` |
+| SMIS-ADM-032 | Photo privacy: private storage, short-lived signed links, viewing logged, deletion on rejection or withdrawal | Covered | ADR-065 |
 
 ### ATT — Attendance (source "Teaching – Attendance" lines 595-615; "Classroom attendance tracking" lines 2902-3092; Staff app 873-895)
 
 | ID | Capability | Status | Where today / gap |
 |----|------------|--------|-------------------|
 | SMIS-ATT-001 | Take registers on any device, live | Covered | ADR-032 class registers; responsive web app and installable app (ADR-039) |
-| SMIS-ATT-002 | Configurable school day: sessions and teaching periods with times, per school | Covered | ADR-063 the school day: sessions with register closing times, periods and breaks |
-| SMIS-ATT-003 | School-defined attendance codes (types of presence and absence, authorised or not, statistical meaning) | Covered | ADR-063 school codes with meanings, counted as the four marks |
-| SMIS-ATT-004 | Form, set and class registers; Quick Mark for form, house or group registers | Partial | Class and lesson registers with Mark everyone present (ADR-063); house and group registers wait for houses (SMIS-SIS-004) |
-| SMIS-ATT-005 | Late arrivals with time and minutes late; late-after-close-of-register handling | Covered | ADR-063 arrival time, minutes late, late after closing as U |
-| SMIS-ATT-006 | Early leavers and signing out during the day, with reason and who collected | Covered | ADR-063 early leavers signed out and back, with who collected |
+| SMIS-ATT-002 | Configurable school day: sessions and teaching periods with times, per school | Covered | ADR-064 the school day: sessions with register closing times, periods and breaks |
+| SMIS-ATT-003 | School-defined attendance codes (types of presence and absence, authorised or not, statistical meaning) | Covered | ADR-064 school codes with meanings, counted as the four marks |
+| SMIS-ATT-004 | Form, set and class registers; Quick Mark for form, house or group registers | Partial | Class and lesson registers with Mark everyone present (ADR-064); house and group registers wait for houses (SMIS-SIS-004) |
+| SMIS-ATT-005 | Late arrivals with time and minutes late; late-after-close-of-register handling | Covered | ADR-064 arrival time, minutes late, late after closing as U |
+| SMIS-ATT-006 | Early leavers and signing out during the day, with reason and who collected | Covered | ADR-064 early leavers signed out and back, with who collected |
 | SMIS-ATT-007 | Parent absence reporting in advance or on the day, approved by the school | Covered | ADR-035 absence requests |
 | SMIS-ATT-008 | Automated SMS and app notifications to parents on absence | Covered | ADR-035 absence alerts (lateness alerts open) |
-| SMIS-ATT-009 | Automated follow-up: unexplained absences chased until a reason is recorded | Covered | ADR-063 follow-ups opened daily, contacts recorded, resolved with a code |
-| SMIS-ATT-010 | Persistent-absence thresholds set by the school, with interventions (letters, meetings, plans) and review | Covered | ADR-063 school thresholds and interventions reviewed against the starting rate |
-| SMIS-ATT-011 | Teachers who have not completed a register identified promptly | Covered | ADR-063 missing registers and reminders to class teachers |
-| SMIS-ATT-012 | Fire-drill / emergency roll: who is on site now, printable | Covered | ADR-063 the fire roll, printable |
-| SMIS-ATT-013 | Reports on individual and group attendance, with Excel and print export | Covered | ADR-063 analytics by class, weekday, week and code; CSV; print |
-| SMIS-ATT-014 | Visualisations: attendance pie charts, trends, heat maps | Covered | ADR-063 pie and bar charts |
-| SMIS-ATT-015 | Statutory-style returns: attendance summary per school and period for the State | Covered | ADR-063 the attendance return for every school beneath the office; CSV |
-| SMIS-ATT-016 | Parent portal and app: their child's attendance with a chart | Covered | ADR-063 attendance overview in My children |
-| SMIS-ATT-017 | Student portal: own attendance | Covered | ADR-063 attendance overview in My learning |
-| SMIS-ATT-018 | Attendance on trips and sports events (off-site registers) | Covered | ADR-063 off-site registers for trips, fixtures and events |
+| SMIS-ATT-009 | Automated follow-up: unexplained absences chased until a reason is recorded | Covered | ADR-064 follow-ups opened daily, contacts recorded, resolved with a code |
+| SMIS-ATT-010 | Persistent-absence thresholds set by the school, with interventions (letters, meetings, plans) and review | Covered | ADR-064 school thresholds and interventions reviewed against the starting rate |
+| SMIS-ATT-011 | Teachers who have not completed a register identified promptly | Covered | ADR-064 missing registers and reminders to class teachers |
+| SMIS-ATT-012 | Fire-drill / emergency roll: who is on site now, printable | Covered | ADR-064 the fire roll, printable |
+| SMIS-ATT-013 | Reports on individual and group attendance, with Excel and print export | Covered | ADR-064 analytics by class, weekday, week and code; CSV; print |
+| SMIS-ATT-014 | Visualisations: attendance pie charts, trends, heat maps | Covered | ADR-064 pie and bar charts |
+| SMIS-ATT-015 | Statutory-style returns: attendance summary per school and period for the State | Covered | ADR-064 the attendance return for every school beneath the office; CSV |
+| SMIS-ATT-016 | Parent portal and app: their child's attendance with a chart | Covered | ADR-064 attendance overview in My children |
+| SMIS-ATT-017 | Student portal: own attendance | Covered | ADR-064 attendance overview in My learning |
+| SMIS-ATT-018 | Attendance on trips and sports events (off-site registers) | Covered | ADR-064 off-site registers for trips, fixtures and events |
 | SMIS-ATT-019 | Staff attendance (sign-in and out) | Covered | ADR-032 |
 | SMIS-ATT-020 | Lesson-by-lesson registers with missed-lesson reports | Covered | ADR-035 |
 | SMIS-ATT-021 | Corrections with reasons, audited | Covered | ADR-032/035 evidential corrections |
@@ -327,8 +327,8 @@ attendance are built first, as the owner asked.
 | SMIS-HR-006 | Recruitment and applicant tracking | Missing | — |
 | SMIS-HR-007 | Anonymous staff wellbeing surveys | Missing | — |
 | SMIS-HR-008 | Staff app: attendance, reports, medical notes, timetable, cover, notices | Partial | Installable app; no timetable or cover |
-| SMIS-HR-009 | Passport photo required at every staff registration, approved by someone other than the uploader | Covered | ADR-065 `POST /v1/staff` (photo required), maker-checker by `staff:edit` |
-| SMIS-HR-010 | Photos renewed every two years: daily reminders to the person (or parents) and HR, with due and expired counts and a profile flag | Covered | ADR-065 `syntegra photo-renewals`, Photos screen, learner page; ID cards and exam uses need a current photo |
+| SMIS-HR-009 | Passport photo required at every staff registration, approved by someone other than the uploader | Covered | ADR-066 `POST /v1/staff` (photo required), maker-checker by `staff:edit` |
+| SMIS-HR-010 | Photos renewed every two years: daily reminders to the person (or parents) and HR, with due and expired counts and a profile flag | Covered | ADR-066 `syntegra photo-renewals`, Photos screen, learner page; ID cards and exam uses need a current photo |
 
 ### EST — Estates and assets (source lines 3995-5503)
 
@@ -356,11 +356,11 @@ Requirements found by the phase-one research, each marked "research" and assesse
 | ID | Capability | Status | Where today / gap |
 |----|------------|--------|-------------------|
 | SMIS-SEC-R01 | Lawful basis recorded per data category and purpose (research) | Missing | Phase one, with consent (SEC-R02) |
-| SMIS-SEC-R02 | Guardian consent per purpose (photos, marketing, WhatsApp, SMS) with time, channel, evidence; one-click withdrawal (research) | Partial | Consent to the application recorded with its time (ADR-064); per-purpose consents open |
-| SMIS-SEC-R03 | Guardian identity and child age checked at admission (NIN or birth certificate) (research) | Partial | Birth certificate required per intake (ADR-064); age checks (ADR-029); NIN check exists for reissue (ADR-058) |
+| SMIS-SEC-R02 | Guardian consent per purpose (photos, marketing, WhatsApp, SMS) with time, channel, evidence; one-click withdrawal (research) | Partial | Consent to the application recorded with its time (ADR-065); per-purpose consents open |
+| SMIS-SEC-R03 | Guardian identity and child age checked at admission (NIN or birth certificate) (research) | Partial | Birth certificate required per intake (ADR-065); age checks (ADR-029); NIN check exists for reissue (ADR-058) |
 | SMIS-SEC-R04 | Breach workflow with the 72-hour NDPC notice and notices to people affected (research) | Missing | Phase one |
 | SMIS-SEC-R05 | Data-subject requests (access, rectify, erase, restrict, object, export) with a tracked deadline (research) | Missing | Phase one |
-| SMIS-SEC-R06 | Retention schedule per record type with review, deletion or archive; leaver and alumni rules (research) | Partial | Records retention (ADR-027); application photo and document erasure (ADR-064) |
+| SMIS-SEC-R06 | Retention schedule per record type with review, deletion or archive; leaver and alumni rules (research) | Partial | Records retention (ADR-027); application photo and document erasure (ADR-065) |
 | SMIS-SEC-R07 | DPIA register, DPO contact, DCPMI tier and CAR due date per tenant (research) | Missing | Phase one |
 | SMIS-SEC-R08 | Data-residency and sub-processor register with transfer basis (research) | Missing | Phase one |
 | SMIS-SEC-R09 | Medical and religion fields classed as sensitive, with field-level permissions and access audit (research) | Partial | SEN and safeguarding ciphers and audit; medical and religion fields open |
@@ -376,17 +376,17 @@ Requirements found by the phase-one research, each marked "research" and assesse
 | SMIS-SIS-R05 | Staff qualification, TRCN number and sex for the census (research) | Partial | TRCN registration on staff; qualification for census open |
 | SMIS-RPT-R01 | NEMIS Annual School Census export (research) | Missing | Field specification not confirmed (research note) |
 | SMIS-RPT-R02 | Reports to Excel, CSV and PDF; every chart with a data table (research) | Partial | CSV and print across admissions and attendance; Excel and PDF open |
-| SMIS-ADM-R01 | Application fee through Paystack or Flutterwave with split settlement and webhook reconciliation (research) | Partial | Paystack per school with webhook (ADR-055, ADR-064); Flutterwave and split settlement open |
+| SMIS-ADM-R01 | Application fee through Paystack or Flutterwave with split settlement and webhook reconciliation (research) | Partial | Paystack per school with webhook (ADR-055, ADR-065); Flutterwave and split settlement open |
 | SMIS-ADM-R02 | Entrance exam: centres, dates, candidate numbers, scores, offer lists (research) | Covered | ADR-045 |
-| SMIS-ADM-R03 | Passport photos validated against configurable exam-body profiles (size, format, background) (research) | Partial | Size, format and proportions (ADR-064); exam-body profiles and background open |
-| SMIS-ADM-R04 | Admissions data carried to the student record without re-entry; sibling and guardian prefill (research) | Partial | No re-entry (ADR-029, ADR-064); sibling prefill open |
+| SMIS-ADM-R03 | Passport photos validated against configurable exam-body profiles (size, format, background) (research) | Partial | Size, format and proportions (ADR-065); exam-body profiles and background open |
+| SMIS-ADM-R04 | Admissions data carried to the student record without re-entry; sibling and guardian prefill (research) | Partial | No re-entry (ADR-029, ADR-065); sibling prefill open |
 | SMIS-ASM-R01 | Configurable result computation (CA weights, exam, total, grade, position, term and cumulative average) (research) | Covered | Result sheets and computation (ADR-032) |
 | SMIS-ASM-R02 | Exam-body registry (WAEC, NECO, BECE, NABTEB) exporting entries and biodata (research) | Partial | External exams (ADR-036); NABTEB and biodata export open |
 | SMIS-ASM-R03 | Marksheets filled offline with conflict resolution on sync (research) | Missing | Phase one |
 | SMIS-CUR-R01 | Curriculum versions (old and 2025 NERDC) per year group during the phase-in (research) | Missing | Phase one, curriculum slice |
 | SMIS-CUR-R02 | Subject rules: minimum and maximum per level, CRS or IS, one trade subject, SSS core and electives (research) | Missing | Phase one, curriculum slice |
 | SMIS-CUR-R03 | Teaching assignments (teacher, class, subject, room) for timetable views (research) | Partial | Teacher per class subject; rooms open |
-| SMIS-ATT-R01 | Attendance codes versioned per year and mapped to statutory categories (research) | Partial | School codes mapped to the four marks (ADR-063); versioning per year open |
+| SMIS-ATT-R01 | Attendance codes versioned per year and mapped to statutory categories (research) | Partial | School codes mapped to the four marks (ADR-064); versioning per year open |
 | SMIS-ATT-R02 | Registers offline (IndexedDB outbox, background sync) and automatic absence SMS (research) | Partial | Absence alerts (ADR-035); offline registers open |
 | SMIS-COM-R01 | WhatsApp templates: category, approval status, cost estimate, 24-hour window check (research) | Missing | Phase one, messaging |
 | SMIS-COM-R02 | NCC sender-ID approval state; transactional versus promotional, promotional blocked at night (research) | Missing | Phase one, messaging |
@@ -394,7 +394,7 @@ Requirements found by the phase-one research, each marked "research" and assesse
 | SMIS-COM-R04 | Parents' evening slots allocated automatically, with reminders (research) | Missing | Phase one, parents' evening |
 | SMIS-BEH-R01 | Detentions and exclusions kept separately from Daybook entries (research) | Missing | Phase one, behaviour |
 | SMIS-A11Y-R01 | WCAG 2.2 AA, including 2.4.11, 2.5.7, 2.5.8, 3.2.6, 3.3.7, 3.3.8 (research) | Partial | Labels, roles and keyboard use throughout; an audit against 2.2 is open |
-| SMIS-A11Y-R02 | Code or link sign-in, paste and password managers allowed, no CAPTCHA puzzles (research) | Partial | Emailed codes for families (ADR-064, portal); the CAPTCHA provider must be a no-puzzle one |
+| SMIS-A11Y-R02 | Code or link sign-in, paste and password managers allowed, no CAPTCHA puzzles (research) | Partial | Emailed codes for families (ADR-065, portal); the CAPTCHA provider must be a no-puzzle one |
 
 ## Summary
 

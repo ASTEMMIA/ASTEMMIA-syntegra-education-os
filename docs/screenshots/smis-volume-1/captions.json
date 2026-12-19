@@ -3,20 +3,20 @@
   "subtitle": "Admissions, online applications with passport photos, and attendance (branch feat/smis)",
   "intro": [
     "Screenshots taken by the automated browser walk-throughs (web/e2e) against a seeded test database, at desktop width (1360 px) and phone width (390 px). Schools, people and figures are test or demonstration data; demonstration records carry a DEMO badge and photos are generated silhouettes, never real faces.",
-    "Decisions: ADR-062 (the admissions pipeline), ADR-063 (attendance, complete) and ADR-064 (online applications and passport photographs). Requirements: docs/smis/requirements-traceability.md, areas ADM and ATT.",
+    "Decisions: ADR-063 (the admissions pipeline), ADR-064 (attendance, complete) and ADR-065 (online applications and passport photographs). Requirements: docs/smis/requirements-traceability.md, areas ADM and ATT.",
     "Rebuild: bash web/e2e/run.sh with SHOTS set, then node scripts/snapshot_volume.mjs <shots> docs/screenshots/smis-volume-1/captions.json docs/screenshots/smis-volume-1/smis-volume-1.pdf."
   ],
   "sections": [
     {
       "dir": "admissions",
-      "title": "1. Admissions: from enquiry to offer (ADR-062)",
+      "title": "1. Admissions: from enquiry to offer (ADR-063)",
       "intro": "The head sets sources, places, criteria and letters; a family enquires from the school's website on a phone; the registrar follows up, books a visit, records the application with its photo and schedules the interview; the head reads the dashboard.",
       "shots": {
         "head-settings": "The head's admissions settings: marketing sources with cost, places per year, waiting-list criteria, letters and the website form link.",
         "family-website-form-phone": "The school's website enquiry form, in the school's colour, with the human check.",
         "family-enquiry-sent-phone": "The family's enquiry is received, with its reference.",
         "registrar-enquiry": "The registrar's enquiry panel: source, prospectus sent, contact, visit booked, letters sent.",
-        "registrar-application-photo": "The application keyed in at the office, with its passport photo added (ADR-064): review and interview need it.",
+        "registrar-application-photo": "The application keyed in at the office, with its passport photo added (ADR-065): review and interview need it.",
         "registrar-interview": "The interview scheduled and its score recorded as the assessment.",
         "head-dashboard": "The head's admissions dashboard: the funnel from enquiry to enrolment, trend, sources, decisions due.",
         "demo-dashboard": "A demonstration school's dashboard with a term of demonstration activity.",
@@ -30,7 +30,7 @@
     },
     {
       "dir": "apply",
-      "title": "2. Online applications with passport photographs (ADR-064)",
+      "title": "2. Online applications with passport photographs (ADR-065)",
       "intro": "The head opens an intake with a fee, a document, a question and an interview time. A family signs in with an emailed code and fills the form on a phone over several steps; the office records the fee paid in cash; the family submits and gets a reference; the registrar sees the online form, approves the photo and reviews; the family books the interview.",
       "shots": {
         "head-online-intake": "The school's online applications panel: the family link, the intake (years, dates, fee, sections, documents) and an interview time with its capacity.",
@@ -56,7 +56,7 @@
     },
     {
       "dir": "attendance-office",
-      "title": "4. The attendance office (ADR-063)",
+      "title": "4. The attendance office (ADR-064)",
       "intro": "The school day and its codes, lateness and early leavers, follow-up of unexplained absences, persistent absence and interventions, analytics, trips and fixtures, and the State's return.",
       "shots": {
         "today": "Today: registers taken and missing (with reminders), late arrivals, early leavers and the fire roll.",
@@ -73,7 +73,7 @@
     },
     {
       "dir": "attendance",
-      "title": "5. Absence requests and registers (ADR-035, ADR-063)",
+      "title": "5. Absence requests and registers (ADR-035, ADR-064)",
       "intro": "A parent asks for an absence; the teacher approves it; the register shows it.",
       "shots": {
         "parent-request": "A parent requests an authorised absence.",
@@ -84,7 +84,7 @@
     },
     {
       "dir": "portal",
-      "title": "6. The family's and student's attendance view (ADR-063)",
+      "title": "6. The family's and student's attendance view (ADR-064)",
       "shots": {
         "student-my-learning": "My learning: the student's own attendance over the last 90 days.",
         "parent-lessons": "My children: the child's attendance in detail (opens on demand), and absence requests with their decisions."

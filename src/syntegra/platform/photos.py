@@ -1,4 +1,4 @@
-"""Passport photographs (ADR-064): the platform's one rule for photos of applicants, learners and
+"""Passport photographs (ADR-065): the platform's one rule for photos of applicants, learners and
 staff. These are children's images and staff identities, so:
 
 * **Checked on the server:** the content is sniffed (JPEG or PNG only, whatever the name says),

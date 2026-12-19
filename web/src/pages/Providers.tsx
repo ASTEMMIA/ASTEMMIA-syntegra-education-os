@@ -15,6 +15,7 @@ import { Captcha } from "../components/Captcha";
 import { MfaStep } from "./SignIn";
 import {
   ACCEPT,
+  ADMIN_STATUS,
   DOC_KINDS,
   KINDS,
   askCode,
@@ -567,6 +568,7 @@ function Dashboard({ counts, reference }: { counts: { applications: number; open
         )}
       </section>
       <Billing />
+      <Administrators />
       <section className="panel stack" aria-label="Applications">
         <h2>Applications</h2>
         {apps.loading && !apps.data && <Loading />}
@@ -610,7 +612,9 @@ function Dashboard({ counts, reference }: { counts: { applications: number; open
 function OpenWorkspace({ id, name }: { id: string; name: string }) {
   const act = useAction(async () => {
     const t = await portal.workspace(id);
-    await signOut();
+    // Not signed out: the workspace lives only while the portal session it was opened from does,
+    // and signing out of the workspace ends both (ADR-062).
+    clearSession();
     setSession(t);
     setScope(null);
     window.location.assign("/app/");
@@ -859,3 +863,52 @@ function Fee({ app }: { app: Application }) {
     </section>
   );
 }
+
+/** The provider's administrators: invite a colleague (they confirm by email, then sign in with an
+ * emailed code and an authenticator app), remove one, never yourself. */
+function Administrators() {
+  const list = useLoad(() => portal.administrators(), []);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const invite = useAction(() => portal.invite(name.trim(), email.trim()), () => (setName(""), setEmail(""), list.reload()));
+  const remove = useAction((id: string) => portal.removeAdministrator(id, reasons[id] ?? ""), () => list.reload());
+  return (
+    <section className="panel stack" aria-label="Administrators">
+      <h2>Administrators</h2>
+      <p className="small muted">Everyone here signs in with a code sent to their address and an authenticator app. Every change is recorded.</p>
+      <ErrorNote error={list.error ?? invite.error ?? remove.error} />
+      {list.data && (
+        <ul className="list">
+          {list.data.items.map((a) => (
+            <li key={a.id ?? "founding"}>
+              <strong>{a.name}</strong> · {a.email} · {ADMIN_STATUS[a.status]}
+              {a.is_you && " (you)"}
+              {a.removal_reason && <span className="small muted"> · {a.removal_reason}</span>}
+              {a.id && !a.is_you && a.status !== "removed" && (
+                <div className="filters">
+                  <Field label={`Why remove ${a.name}`}>
+                    {(id) => <input id={id} value={reasons[a.id!] ?? ""} maxLength={300} onChange={(e) => setReasons({ ...reasons, [a.id!]: e.target.value })} />}
+                  </Field>
+                  <Button kind="danger" busy={remove.busy} disabled={(reasons[a.id] ?? "").trim().length < 5} onClick={() => remove.run(a.id!)}>
+                    {a.status === "active" ? `Remove ${a.name}` : `Withdraw the invitation to ${a.name}`}
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="filters">
+        <Field label="Colleague's name">{(id) => <input id={id} value={name} maxLength={200} onChange={(e) => setName(e.target.value)} />}</Field>
+        <Field label="Their email address">{(id) => <input id={id} type="email" value={email} maxLength={254} onChange={(e) => setEmail(e.target.value)} />}</Field>
+      </div>
+      <div>
+        <Button busy={invite.busy} disabled={name.trim().length < 3 || !email.includes("@")} onClick={() => invite.run()}>
+          Invite administrator
+        </Button>
+      </div>
+    </section>
+  );
+}
+

@@ -1,12 +1,12 @@
-"""Attendance, complete (ADR-063, SMIS-ATT): the school day and its periods, the school's
+"""Attendance, complete (ADR-064, SMIS-ATT): the school day and its periods, the school's
 codes, early leavers, follow-up of unexplained absences, persistent-absence interventions and
 off-site registers; a mark keeps its code, arrival time and minutes late.
 
 Expand-first: seven new tables in att and three nullable columns on att.learner_mark. Nothing
 existing is rewritten.
 
-Revision ID: 0051
-Revises: 0050
+Revision ID: 0053
+Revises: 0052
 Create Date: 2026-12-18 18:23:57.668109
 """
 
@@ -17,8 +17,8 @@ from alembic import op
 
 import syntegra.platform.db
 
-revision: str = "0051"
-down_revision: str | None = "0050"
+revision: str = "0053"
+down_revision: str | None = "0052"
 branch_labels: Sequence[str] | None = None
 depends_on: Sequence[str] | None = None
 

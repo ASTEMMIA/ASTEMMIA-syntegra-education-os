@@ -1,11 +1,11 @@
-"""Online applications and passport photographs (ADR-064, SMIS-ADM): applicant accounts by
+"""Online applications and passport photographs (ADR-065, SMIS-ADM): applicant accounts by
 emailed code, intakes and their interview slots, online applications with their documents, and
 passport photos (with a log of every viewing) for applications, learners and staff.
 
 Expand-only: nine new tables in acad and ops. Nothing existing is changed.
 
-Revision ID: 0052
-Revises: 0051
+Revision ID: 0054
+Revises: 0053
 Create Date: 2026-12-18 19:00:54.664108
 """
 
@@ -17,8 +17,8 @@ from sqlalchemy.dialects import mysql
 
 import syntegra.platform.db
 
-revision: str = "0052"
-down_revision: str | None = "0051"
+revision: str = "0054"
+down_revision: str | None = "0053"
 branch_labels: Sequence[str] | None = None
 depends_on: Sequence[str] | None = None
 

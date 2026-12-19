@@ -280,7 +280,7 @@ class LearnerTransferRecord(Base, Evidential):
 
 
 # --------------------------------------------------------------------------- admissions pipeline
-# Enquiry → visit → application → interview → offer → acceptance → enrolment (ADR-062). Every
+# Enquiry → visit → application → interview → offer → acceptance → enrolment (ADR-063). Every
 # row sits at the school's scope node, so the tenant and scope filter keeps one school's
 # families out of another's reach.
 
@@ -579,7 +579,7 @@ class AdmissionLetter(Base, TenantScoped):
 
 
 # --------------------------------------------------------------------------- the applicant portal
-# Families apply online (ADR-064): an applicant account by emailed code, drafts saved and
+# Families apply online (ADR-065): an applicant account by emailed code, drafts saved and
 # resumed, a form set per intake, documents and a passport photo, the fee, then an ordinary
 # ADR-029 application the school reviews. Accounts and sessions belong to the tenant; everything
 # about one application sits at its school's scope node.

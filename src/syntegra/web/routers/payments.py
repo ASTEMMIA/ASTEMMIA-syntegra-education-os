@@ -30,12 +30,15 @@ from syntegra.core.clock import today
 from syntegra.core.context import RequestContext, use_context
 from syntegra.core.errors import Forbidden, NotFound, ValidationFailed
 from syntegra.web.deps import UowDep, remember, replay
+from syntegra.web.ratelimit import limit
 from syntegra.web.routers.billing import _invoice_ctx
 from syntegra.web.routers.common import dump, require_any
 from syntegra.web.schemas import Model
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1", tags=["fees"])
+# Gateway notices a minute from one address: generous, so the gateway's retries always pass.
+WEBHOOK_PER_MINUTE = 300
 webhooks = APIRouter(prefix="/v1/payments", tags=["fees"])
 NO_STORE = {"Cache-Control": "no-store"}
 
@@ -59,7 +62,7 @@ async def get_account(uow: UowDep) -> JSONResponse:
 @router.put("/payment-account", summary="Set the gateway secret, bank account and channels")
 async def put_account(body: AccountBody, request: Request, uow: UowDep) -> JSONResponse:
     await require_any(uow, "fee_rules:publish", "payment:record")
-    v = await ch.set_account(
+    v = await ch.propose_account(
         uow.session,
         request.app.state.field_crypto.cipher,
         uow.ctx.scope_node_id,
@@ -68,7 +71,40 @@ async def put_account(body: AccountBody, request: Request, uow: UowDep) -> JSONR
             body.account_number, body.instructions,
         ),
     )  # fmt: skip
+    if isinstance(v, ch.ChangeView):  # it moves money: waiting for a second officer (ADR-062)
+        return JSONResponse({"change": dump(v)}, status_code=202, headers=NO_STORE)
     return JSONResponse({"account": dump(v)}, headers=NO_STORE)
+
+
+@router.get("/payment-account/changes", summary="Changes to the payment account (waiting first)")
+async def account_changes(uow: UowDep, waiting_only: bool = True) -> JSONResponse:
+    await require_any(uow, "fee_rules:publish", "payment:record", "finance:approve")
+    items = await ch.account_changes(uow.session, uow.ctx.scope_node_id, waiting_only=waiting_only)
+    return JSONResponse({"items": dump(items)}, headers=NO_STORE)
+
+
+class ChangeDecision(Model):
+    approve: bool
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post(
+    "/payment-account/changes/{change_id}/decide",
+    summary="Approve or reject a payment-account change (four eyes)",
+)
+async def decide_account_change(
+    change_id: uuid.UUID, body: ChangeDecision, request: Request, uow: UowDep
+) -> JSONResponse:
+    await uow.require("finance:approve")
+    key, digest, replayed = await replay(
+        uow, request, {"account_change": str(change_id), **body.model_dump()}
+    )
+    if replayed:
+        return replayed
+    v = await ch.decide_account_change(
+        uow.session, request.app.state.field_crypto.cipher, change_id, body.approve, body.note
+    )
+    return remember(uow, key, digest, 200, dump(v))
 
 
 @router.get("/invoices/{invoice_id}/payment-options", summary="How this invoice can be paid")
@@ -179,6 +215,7 @@ async def reconciliation(
     include_in_schema=False,
 )
 async def account_webhook(key: str, request: Request) -> JSONResponse:
+    limit(request, "webhook-account", per_minute=WEBHOOK_PER_MINUTE)  # before any work
     body = await request.body()
     async with request.app.state.sessionmaker() as session, session.begin():
         account = await ch.by_webhook_key(session, key[:64])
@@ -194,7 +231,11 @@ async def account_webhook(key: str, request: Request) -> JSONResponse:
         ref = str(data.get("reference") or "")[:64]
         if event.get("event") not in ("charge.success", "charge.failed") or not ref:
             return JSONResponse({"status": "ignored"})
-        amount, currency = int(data.get("amount") or 0), str(data.get("currency") or "NGN")
+        try:  # signed, but still checked: a malformed amount is ignored, not a 500 (ADR-062)
+            amount = int(data.get("amount") or 0)
+        except TypeError, ValueError:
+            return JSONResponse({"status": "ignored"})
+        currency = str(data.get("currency") or "NGN")
         ok = event["event"] == "charge.success"
         raw_meta = data.get("metadata")
         meta: dict[str, Any] = raw_meta if isinstance(raw_meta, dict) else {}

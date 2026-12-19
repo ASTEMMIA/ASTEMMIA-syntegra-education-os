@@ -1,4 +1,4 @@
-"""Demonstration attendance, complete (ADR-063, ADR-031): for a school whose demonstration
+"""Demonstration attendance, complete (ADR-064, ADR-031): for a school whose demonstration
 registers already exist (pilot activity), the school's codes on absences, arrival times on late
 marks, an early leaver, a trip, the follow-ups and an intervention for the lowest attender.
 Only demonstration learners are touched; every new row is marked ``source_system = "demo"``.

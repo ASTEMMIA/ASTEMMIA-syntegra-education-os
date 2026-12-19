@@ -8,10 +8,16 @@ from datetime import date, timedelta
 
 import orjson
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from syntegra.billing import channels as ch
-from syntegra.billing.models import DepositClaim, Invoice, Payment, PaymentAccount
+from syntegra.billing.models import (
+    DepositClaim,
+    Invoice,
+    Payment,
+    PaymentAccount,
+    PaymentAccountChange,
+)
 from syntegra.core.clock import today
 from syntegra.core.context import RequestContext, use_context
 from syntegra.governance import api as governance
@@ -52,6 +58,22 @@ def signed(secret: str, event: dict) -> tuple[bytes, dict[str, str]]:
     return body, {"x-paystack-signature": sig, "content-type": "application/json"}
 
 
+async def set_account(client, json, who, approver):
+    """Propose the account; a change that moves money is approved by a second officer
+    (ADR-062). Returns the account as it now stands."""
+    r = await client.put("/v1/payment-account", json=json, headers=who)
+    assert r.status_code in (200, 202), r.text
+    if r.status_code == 202:
+        cid = r.json()["change"]["id"]
+        d = await client.post(
+            f"/v1/payment-account/changes/{cid}/decide",
+            json={"approve": True},
+            headers=approver | _key(),
+        )
+        assert d.status_code == 200, d.text
+    return (await client.get("/v1/payment-account", headers=who)).json()["account"]
+
+
 async def _billed(client, sm, world):
     """Central School Aba, priced and billed for the first term, with a second bursar and a
     mother with a parent account. Township School is another school in the same State."""
@@ -62,6 +84,7 @@ async def _billed(client, sm, world):
     async with sm() as s, s.begin(), as_(a, scope=a.tenant.root_scope_node_id):
         a.fino2 = await _user(s, a, "bursar2@central.example", "FINO", a.school)
         a.fino_umu = await _user(s, a, "bursar@township.example", "FINO", a.umu.scope_node_id)
+        a.head_umu = await _user(s, a, "head@township.example", "HEAD", a.umu.scope_node_id)
     async with sm() as s, s.begin(), as_(a, a.reg, a.school):
         mother = (await lrn.get_learner(s, a.kids[0])).guardians[0].person_id
         await lrn.give_guardian_account(s, a.kids[0], mother, "ngozi@example.com", sign_in_url="x")
@@ -79,6 +102,7 @@ async def _billed(client, sm, world):
         "head": await login("head@central.example"),
         "mum": await login("ngozi@example.com"),
         "umu": await login("bursar@township.example", a.umu.scope_node_id),
+        "head_umu": await login("head@township.example", a.umu.scope_node_id),
     }
     r = await client.post(
         f"/v1/institutions/{a.aba.id}/billing-runs",
@@ -130,16 +154,43 @@ async def test_a_school_takes_money_into_its_own_account_by_every_channel(client
         },
         headers=a.h["fino"],
     )
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
-    account = r.json()["account"]
-    assert SECRET_A not in r.text and account["secret_hint"] == SECRET_A[-4:]
+    # Where the money goes is a two-person change (ADR-062): it waits for the head.
+    assert r.status_code == 202 and r.headers["cache-control"] == "no-store"
+    change = r.json()["change"]
+    assert SECRET_A not in r.text and change["new_secret_hint"] == SECRET_A[-4:]
+    assert change["status"] == "pending" and change["first_set_up"] is True
+    assert (await client.get("/v1/payment-account", headers=a.h["fino"])).json()["account"] is None
+    busy = await client.put(
+        "/v1/payment-account", json={"channels": ["card"], "secret_key": SECRET_B},
+        headers=a.h["fino"],
+    )  # fmt: skip
+    assert busy.status_code == 409  # one change waits at a time
+    listed = await client.get("/v1/payment-account/changes", headers=a.h["head"])
+    assert [c["id"] for c in listed.json()["items"]] == [change["id"]]
+    decide = f"/v1/payment-account/changes/{change['id']}/decide"
+    own = await client.post(decide, json={"approve": True}, headers=a.h["fino"] | _key())
+    assert own.status_code == 403  # the bursar cannot approve it
+    vague = await client.post(decide, json={"approve": False}, headers=a.h["head"] | _key())
+    assert vague.status_code == 422  # a rejection says why
+    once = a.h["head"] | _key()
+    ok = await client.post(decide, json={"approve": True}, headers=once)
+    assert ok.status_code == 200 and ok.json()["status"] == "approved"
+    assert (await client.post(decide, json={"approve": True}, headers=once)).json() == ok.json()
+    assert SECRET_A not in ok.text
+    again_decided = await client.post(decide, json={"approve": True}, headers=a.h["head"] | _key())
+    assert again_decided.status_code == 409
+    account = (await client.get("/v1/payment-account", headers=a.h["fino"])).json()["account"]
+    assert account["secret_hint"] == SECRET_A[-4:]
     assert account["has_secret"] is True and account["webhook_path"].startswith("/v1/payments/")
+    hook_before = account["webhook_path"]
     again = await client.put(
         "/v1/payment-account",
         json={"channels": ["card", "bank_transfer", "cash_deposit"], **BANK},  # keeps the secret
         headers=a.h["fino"],
     )
+    assert again.status_code == 200  # channels only, same bank: no approval needed
     assert again.json()["account"]["has_secret"] is True
+    assert again.json()["account"]["webhook_path"] == hook_before
     assert SECRET_A not in (await client.get("/v1/payment-account", headers=a.h["fino"])).text
     async with sm() as s:
         row = (await s.execute(raw(select(PaymentAccount)))).scalar_one()
@@ -205,6 +256,11 @@ async def test_a_school_takes_money_into_its_own_account_by_every_channel(client
         headers=signed(SECRET_A, {"event": "transfer.success", "data": {}})[1],
     )
     assert ignored.json() == {"status": "ignored"}
+    malformed = {"event": "charge.success", "data": {"reference": ref, "amount": "lots"}}
+    odd = await client.post(
+        hook, content=signed(SECRET_A, malformed)[0], headers=signed(SECRET_A, malformed)[1]
+    )
+    assert odd.status_code == 200 and odd.json() == {"status": "ignored"}  # not a 500
 
     # Bank transfer, matched automatically: a verified transfer into the virtual account.
     inv2 = a.invoices[a.kids[1]]
@@ -435,15 +491,11 @@ async def test_a_school_takes_money_into_its_own_account_by_every_channel(client
 async def test_one_accounts_webhook_never_credits_another(client, sm, world):
     a = await _billed(client, sm, world)
     # Township sets its own account with its own secret; Central has a pending card payment.
-    await client.put(
-        "/v1/payment-account",
-        json={"channels": ["card"], "secret_key": SECRET_B},
-        headers=a.h["umu"],
+    await set_account(
+        client, {"channels": ["card"], "secret_key": SECRET_B}, a.h["umu"], a.h["head_umu"]
     )
-    await client.put(
-        "/v1/payment-account",
-        json={"channels": ["card"], "secret_key": SECRET_A},
-        headers=a.h["fino"],
+    await set_account(
+        client, {"channels": ["card"], "secret_key": SECRET_A}, a.h["fino"], a.h["head"]
     )
     inv = a.invoices[a.kids[0]]
     pay = await client.post(f"/v1/invoices/{inv.id}/pay", json={}, headers=a.h["mum"] | _key())
@@ -571,7 +623,23 @@ async def test_a_private_school_uses_the_whole_platform_billing_included(client,
     r = await client.put(
         "/v1/payment-account", json={"channels": ["card"], "secret_key": SECRET_A}, headers=wh
     )
-    assert r.status_code == 200, r.text
+    assert r.status_code == 202, r.text
+    # The proprietor is the school's only approver: they confirm it themselves, but only once
+    # a day has passed since they proposed it (ADR-062).
+    decide = f"/v1/payment-account/changes/{r.json()['change']['id']}/decide"
+    early = await client.post(decide, json={"approve": True}, headers=wh | _key())
+    assert early.status_code == 403 and "24 hours" in early.json()["next_action"]
+    async with sm() as s, s.begin():
+        pending = (await s.execute(raw(select(PaymentAccountChange)))).scalar_one()
+        await s.execute(
+            raw(
+                update(PaymentAccountChange)
+                .where(PaymentAccountChange.id == pending.id)
+                .values(requested_at=pending.requested_at - timedelta(hours=25))
+            )
+        )
+    later = await client.post(decide, json={"approve": True}, headers=wh | _key())
+    assert later.status_code == 200, later.text
     officer = await client.get(
         "/v1/payment-account", headers=rh | {"X-Scope-Node-Id": me["active_scope_id"]}
     )
@@ -661,14 +729,11 @@ async def test_channel_edges(client, sm, world, app, monkeypatch):
     from syntegra.platform.payments import Checkout, PaystackGateway
 
     a = await _billed(client, sm, world)
-    await client.put(
-        "/v1/payment-account",
-        json={
-            "channels": ["card", "bank_transfer", "cash_deposit"],
-            "secret_key": SECRET_A,
-            **BANK,
-        },
-        headers=a.h["fino"],
+    await set_account(
+        client,
+        {"channels": ["card", "bank_transfer", "cash_deposit"], "secret_key": SECRET_A, **BANK},
+        a.h["fino"],
+        a.h["head"],
     )
     inv = a.invoices[a.kids[0]]
     # Proofs: empty, the wrong type, and held while the scanner is down.
@@ -857,10 +922,9 @@ async def test_registration_fee_goes_to_the_regulators_own_account(
                 value={"amount_minor": 100_000},
             )
     rh = await regulator(client, sm, tenant, asubeb)
-    r = await client.put(
-        "/v1/payment-account", json={"channels": ["card"], "secret_key": SECRET_B}, headers=rh
-    )
-    assert r.status_code == 200, r.text
+    rh2 = await regulator(client, sm, tenant, asubeb, login="officer2@abia.example")
+    acct = await set_account(client, {"channels": ["card"], "secret_key": SECRET_B}, rh, rh2)
+    assert acct["has_secret"] is True
     await open_account(client, sm)
     h = await portal_headers(client, sm)
     ref = (await client.post("/v1/provider/applications", json=SCHOOL, headers=h | _key())).json()[

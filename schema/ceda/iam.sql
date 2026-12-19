@@ -101,6 +101,7 @@ CREATE TABLE iam.auth_session (
 	revoke_reason VARCHAR(32), 
 	ip VARCHAR(45), 
 	user_agent VARCHAR(255), 
+	parent_session_id BINARY(16), 
 	CONSTRAINT pk_auth_session PRIMARY KEY (id), 
 	CONSTRAINT fk_auth_session_user_id_app_user FOREIGN KEY(user_id) REFERENCES iam.app_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

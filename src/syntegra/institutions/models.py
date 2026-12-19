@@ -188,6 +188,40 @@ class PrivateProvider(Base, TenantScoped):
     verified_at: Mapped[datetime | None]
 
 
+class ProviderAdministrator(Base, TenantScoped):
+    """A further administrator of a private provider (ADR-054): invited by an administrator,
+    joins by confirming the invitation sent to their address, signs in like the founding account
+    (emailed code, then an authenticator app), and is removed by another administrator. Every
+    change is audited; removed administrators are kept."""
+
+    __tablename__ = "provider_administrator"
+    __audit_entity__ = "provider_administrator"
+    __audit_exclude__ = frozenset({"invite_token_hash"})
+    __table_args__ = (
+        UniqueConstraint("invite_token_hash"),
+        CheckConstraint("status IN ('invited','active','removed')", name="status"),
+        Index(None, "tenant_id", "provider_id", "status"),
+        Index(None, "tenant_id", "email"),
+        {"schema": "org"},
+    )
+
+    provider_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("org.private_provider.id"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    email: Mapped[str] = mapped_column(String(254), nullable=False)
+    status: Mapped[str] = mapped_column(String(8), nullable=False, default="invited")
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("iam.app_user.id"))
+    invited_by: Mapped[uuid.UUID | None]
+    invited_at: Mapped[datetime] = mapped_column(nullable=False)
+    invite_token_hash: Mapped[bytes | None] = mapped_column(Hash32())
+    invite_expires_at: Mapped[datetime | None]
+    accepted_at: Mapped[datetime | None]
+    removed_by: Mapped[uuid.UUID | None]
+    removed_at: Mapped[datetime | None]
+    removal_reason: Mapped[str | None] = mapped_column(String(300))
+
+
 class ApplicationDocument(Base, TenantScoped):
     """A supporting document for a registration application (ADR-054): CAC certificate,
     premises, safety. Stored encrypted under a server-made key, released only once scanned

@@ -24,7 +24,7 @@ CATEGORIES: dict[str, frozenset[str]] = {
     "behaviour": frozenset({IN_APP, PUSH}),  # rewards, sanctions, wellbeing (ADR-042)
     "send": frozenset({IN_APP, PUSH}),  # support plans and reviews (ADR-043)
     "system": frozenset({IN_APP, EMAIL}),
-    "photos": frozenset({IN_APP, PUSH, EMAIL, SMS}),  # passport photo renewal (ADR-065)
+    "photos": frozenset({IN_APP, PUSH, EMAIL, SMS}),  # passport photo renewal (ADR-066)
 }
 # Nobody can turn these off: an emergency reaches everyone by every channel they have.
 LOCKED: dict[str, frozenset[str]] = {"emergency": CATEGORIES["emergency"]}

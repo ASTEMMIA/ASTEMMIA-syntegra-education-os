@@ -1,4 +1,4 @@
-"""The admissions pipeline (ADR-062): enquiry → visit → application → interview → offer →
+"""The admissions pipeline (ADR-063): enquiry → visit → application → interview → offer →
 acceptance → enrolment, places, the waiting list, letters, reports, the website form, and
 isolation between schools."""
 
@@ -170,7 +170,7 @@ async def test_enquiry_to_enrolment(sm, world):
             await pl.convert_to_application(
                 s, e.id, pl.ConvertIn(a.s1.id, date(2017, 6, 2), "F", "father")
             )
-        # No interview without the passport photo (ADR-064).
+        # No interview without the passport photo (ADR-065).
         with pytest.raises(Conflict, match="passport photograph"):
             await pl.schedule_interview(
                 s, app.id, kind="interview", scheduled_at=utcnow() + timedelta(hours=1),
@@ -464,7 +464,7 @@ async def test_api(client, sm, world):
     )
     assert r.status_code == 201, r.text
     app_id = r.json()["id"]
-    # The passport photo first (ADR-064): the registrar adds it; the head, not the registrar,
+    # The passport photo first (ADR-065): the registrar adds it; the head, not the registrar,
     # approves it; the file is served only through a signed, short-lived link.
     r = await client.post(
         f"/v1/applications/{app_id}/photo",

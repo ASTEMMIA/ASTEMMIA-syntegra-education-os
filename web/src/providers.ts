@@ -246,14 +246,35 @@ export interface PublicStatus {
   information_requested?: boolean;
 }
 
+// The address goes in the body, never the URL, so it stays out of proxy and access logs.
 export async function publicStatus(jurisdiction: string, reference: string, email: string): Promise<PublicStatus> {
-  const q = new URLSearchParams({ email: email.trim() });
-  const r = await fetch(`/v1/public/${J(jurisdiction)}/private-school-applications/${encodeURIComponent(reference.trim().toUpperCase())}?${q}`);
-  if (!r.ok) throw await toError(r);
-  return (await r.json()) as PublicStatus;
+  return post<PublicStatus>(
+    `/v1/public/${J(jurisdiction)}/private-school-applications/${encodeURIComponent(reference.trim().toUpperCase())}/status`,
+    { email: email.trim() },
+  );
 }
 
 // --------------------------------------------------------------------------- portal calls
+
+export interface Administrator {
+  id: string | null;
+  name: string;
+  email: string;
+  status: "founding" | "invited" | "expired" | "active" | "removed";
+  invited_at: string | null;
+  accepted_at: string | null;
+  removed_at: string | null;
+  removal_reason: string | null;
+  is_you: boolean;
+}
+
+export const ADMIN_STATUS: Record<Administrator["status"], string> = {
+  founding: "Founding administrator",
+  invited: "Invited, not yet accepted",
+  expired: "Invitation expired",
+  active: "Administrator",
+  removed: "Removed",
+};
 
 export const portal = {
   me: () => api<{ provider: ProviderInfo; counts: { applications: number; open: number; information_requested: number; schools: number } }>("/v1/provider/me"),
@@ -275,6 +296,9 @@ export const portal = {
   },
   answer: (ref: string, answer: string) => api<Application>(`/v1/provider/applications/${encodeURIComponent(ref)}/answer`, { json: { answer } }),
   schools: () => api<{ items: School[] }>("/v1/provider/schools"),
+  administrators: () => api<{ items: Administrator[] }>("/v1/provider/administrators"),
+  invite: (name: string, email: string) => api<Administrator>("/v1/provider/administrators", { json: { name, email } }),
+  removeAdministrator: (id: string, reason: string) => api<Administrator>(`/v1/provider/administrators/${encodeURIComponent(id)}/remove`, { json: { reason } }),
   billing: () => api<{ items: BillingRow[]; total: Record<string, number> }>("/v1/provider/billing"),
   payFee: (ref: string) =>
     api<{ payment_reference: string; authorization_url: string }>(`/v1/provider/applications/${encodeURIComponent(ref)}/fee`, { method: "POST" }),

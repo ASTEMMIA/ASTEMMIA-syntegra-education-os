@@ -5,7 +5,7 @@ import type { FormConfig } from "../providers";
 import { date, dateTime } from "../format";
 import { accentOf } from "./Enquire";
 
-/* The online application portal for families (ADR-064, SMIS-ADM-021..030). A school links to
+/* The online application portal for families (ADR-065, SMIS-ADM-021..030). A school links to
  * /app/apply?school=<id>&state=NG-AB. The family signs in with a code emailed to them, fills the
  * school's form over as many visits as they like (it saves as they go), uploads the documents and
  * the child's passport photograph, pays the fee, submits, then follows the application: books an

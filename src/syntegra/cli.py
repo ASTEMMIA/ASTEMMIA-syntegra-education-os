@@ -288,7 +288,7 @@ async def pilot(
 
 async def photo_renewals() -> int:
     """Remind about passport photos due for renewal within 60 days or expired, in every State
-    (ADR-065): parents for a learner; the member of staff and their HR office for staff. Each
+    (ADR-066): parents for a learner; the member of staff and their HR office for staff. Each
     photo is reminded at most once every 30 days, so it is safe to run daily."""
     from sqlalchemy import select
 
@@ -318,7 +318,7 @@ async def photo_renewals() -> int:
 
 async def attendance_followup() -> int:
     """Open follow-ups for unexplained absences of the last five school days, at every school
-    with registers (ADR-063). Safe to run again."""
+    with registers (ADR-064). Safe to run again."""
     from sqlalchemy import select
 
     from syntegra.attendance import smis
@@ -351,7 +351,7 @@ async def attendance_followup() -> int:
 
 
 async def demo_admissions(tenant_code: str, enquiries: int) -> int:
-    """Demonstration admissions (ADR-062) for every school holding demonstration learners.
+    """Demonstration admissions (ADR-063) for every school holding demonstration learners.
     Never in production."""
     from sqlalchemy import select
 

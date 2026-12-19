@@ -15,7 +15,7 @@ from syntegra.billing import expenses as exp
 from syntegra.core.errors import Forbidden
 from syntegra.web.deps import UowDep, remember, replay
 from syntegra.web.routers.common import dump
-from syntegra.web.schemas import Model
+from syntegra.web.schemas import MAX_MINOR, Model
 
 router = APIRouter(prefix="/v1", tags=["finance"])
 READ = ("expense:record", "expense:approve", "finance:reconcile")
@@ -71,7 +71,7 @@ class ExpenseBody(Model):
     category: str = Field(min_length=2, max_length=24)
     payee: str = Field(min_length=2, max_length=120)
     description: str = Field(min_length=5, max_length=500)
-    amount_minor: int = Field(gt=0)
+    amount_minor: int = Field(gt=0, le=MAX_MINOR)
     method: Literal["bank_transfer", "cash", "cheque", "pos"]
     reference: str | None = Field(default=None, max_length=60)
 
@@ -135,7 +135,7 @@ async def books(
 
 class ReconcileBody(Model):
     month: str = Field(pattern=r"^\d{4}-\d{2}$")
-    statement_minor: int
+    statement_minor: int = Field(ge=-MAX_MINOR, le=MAX_MINOR)
     note: str | None = Field(default=None, max_length=500)
 
 

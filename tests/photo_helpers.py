@@ -1,4 +1,4 @@
-"""Passport photographs for tests (ADR-064): a valid portrait JPEG and a quick way to attach one
+"""Passport photographs for tests (ADR-065): a valid portrait JPEG and a quick way to attach one
 to an application so it may be reviewed, assessed, interviewed or offered."""
 
 from __future__ import annotations

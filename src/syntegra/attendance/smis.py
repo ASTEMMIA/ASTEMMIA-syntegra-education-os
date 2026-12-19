@@ -1,4 +1,4 @@
-"""Attendance, complete (ADR-063, SMIS-ATT): the school day, codes, lateness, early leavers,
+"""Attendance, complete (ADR-064, SMIS-ATT): the school day, codes, lateness, early leavers,
 follow-up, persistent absence, missing registers, the fire roll, analytics, the State's return,
 off-site registers and the family's view.
 

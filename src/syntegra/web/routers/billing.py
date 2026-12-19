@@ -22,8 +22,9 @@ from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
 from syntegra.iam import api as iam
 from syntegra.platform.payments import PaymentGateway, PaystackGateway
 from syntegra.web.deps import UowDep, remember, replay
+from syntegra.web.ratelimit import limit
 from syntegra.web.routers.common import dump, is_parent_only, may_view_learner, require_any
-from syntegra.web.schemas import Model
+from syntegra.web.schemas import MAX_MINOR, Model
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/v1", tags=["fees"])
@@ -167,7 +168,7 @@ class AwardBody(Model):
     starts_on: date
     ends_on: date | None = None
     percent_bp: int | None = Field(default=None, ge=1, le=10000)
-    amount_minor: int | None = Field(default=None, ge=1)
+    amount_minor: int | None = Field(default=None, ge=1, le=MAX_MINOR)
     charges: list[str] | None = Field(default=None, max_length=20)
 
 
@@ -308,11 +309,15 @@ async def get_invoice(invoice_id: uuid.UUID, uow: UowDep) -> JSONResponse:
 
 
 class CreditBody(Model):
-    amount_minor: int = Field(ge=1)
+    amount_minor: int = Field(ge=1, le=MAX_MINOR)
     reason: str = Field(min_length=5, max_length=200)
 
 
-@router.post("/invoices/{invoice_id}/credit-notes", summary="Reduce an invoice, with a reason")
+@router.post(
+    "/invoices/{invoice_id}/credit-notes",
+    status_code=202,
+    summary="Ask to reduce an invoice, with a reason (a second officer approves: ADR-062)",
+)
 async def credit(
     invoice_id: uuid.UUID, body: CreditBody, request: Request, uow: UowDep
 ) -> JSONResponse:
@@ -322,13 +327,43 @@ async def credit(
     )
     if replayed:
         return replayed
-    v = await bil.credit_note(uow.session, invoice_id, body.amount_minor, body.reason)
-    return remember(uow, key, digest, 201, dump(v))
+    v = await bil.request_credit_note(uow.session, invoice_id, body.amount_minor, body.reason)
+    return remember(uow, key, digest, 202, dump(v))
+
+
+@router.get(
+    "/institutions/{institution_id}/credit-requests", summary="Write-offs waiting (or decided)"
+)
+async def credit_requests(
+    institution_id: uuid.UUID, uow: UowDep, waiting_only: bool = True
+) -> JSONResponse:
+    await require_any(uow, "payment:record", "finance:approve")
+    items = await bil.credit_requests(uow.session, institution_id, waiting_only=waiting_only)
+    return JSONResponse({"items": dump(items)})
+
+
+class CreditDecision(Model):
+    approve: bool
+    note: str | None = Field(default=None, max_length=300)
+
+
+@router.post("/credit-requests/{request_id}/decide", summary="Approve or reject a write-off")
+async def decide_credit(
+    request_id: uuid.UUID, body: CreditDecision, request: Request, uow: UowDep
+) -> JSONResponse:
+    await uow.require("finance:approve")
+    key, digest, replayed = await replay(
+        uow, request, {"credit_request": str(request_id), **body.model_dump()}
+    )
+    if replayed:
+        return replayed
+    v = await bil.decide_credit_note(uow.session, request_id, body.approve, body.note)
+    return remember(uow, key, digest, 200, dump(v))
 
 
 class Instalment(Model):
     due_on: date
-    amount_minor: int = Field(ge=1)
+    amount_minor: int = Field(ge=1, le=MAX_MINOR)
 
 
 class PlanBody(Model):
@@ -345,7 +380,7 @@ async def instalments(invoice_id: uuid.UUID, body: PlanBody, uow: UowDep) -> JSO
 
 
 class PayBody(Model):
-    amount_minor: int | None = Field(default=None, ge=1)
+    amount_minor: int | None = Field(default=None, ge=1, le=MAX_MINOR)
     email: EmailStr | None = None  # the gateway sends its receipt here
 
 
@@ -414,7 +449,7 @@ async def ledger(institution_id: uuid.UUID, uow: UowDep) -> JSONResponse:
 
 class PaymentBody(Model):
     channel: Channel
-    amount_minor: int = Field(ge=1)
+    amount_minor: int = Field(ge=1, le=MAX_MINOR)
     gateway_ref: str | None = Field(default=None, max_length=64)
     reference: str | None = Field(default=None, max_length=40)
     learner_id: uuid.UUID | None = None
@@ -488,7 +523,7 @@ async def allocate(
 
 
 class RefundBody(Model):
-    amount_minor: int = Field(ge=1)
+    amount_minor: int = Field(ge=1, le=MAX_MINOR)
     reason: str = Field(min_length=5, max_length=200)
 
 
@@ -562,7 +597,7 @@ async def access_fees(uow: UowDep) -> JSONResponse:
 class AccessFeeBody(Model):
     institution_type: str = Field(max_length=24)
     ownership: Literal["public", "private"]
-    amount_minor: int = Field(ge=1)
+    amount_minor: int = Field(ge=1, le=MAX_MINOR)
     operator_share_bp: int = Field(ge=0, le=10000)
     valid_from: date
 
@@ -602,7 +637,7 @@ async def remittances(uow: UowDep) -> JSONResponse:
 
 
 class RemitBody(Model):
-    amount_minor: int = Field(ge=0)
+    amount_minor: int = Field(ge=0, le=MAX_MINOR)
     reference: str = Field(min_length=4, max_length=64)
 
 
@@ -622,6 +657,8 @@ async def remit(
 
 # --------------------------------------------------------------------------- gateway webhooks
 
+# Gateway notices a minute from one address: generous, so the gateway's retries always pass.
+WEBHOOK_PER_MINUTE = 300
 webhooks = APIRouter(prefix="/v1/payments", tags=["fees"])
 
 
@@ -647,6 +684,7 @@ async def _apply_gateway(
 
 @webhooks.post("/webhooks/paystack", summary="Paystack webhook (signed)", include_in_schema=False)
 async def paystack_webhook(request: Request) -> JSONResponse:
+    limit(request, "webhook-paystack", per_minute=WEBHOOK_PER_MINUTE)  # before any work
     body = await request.body()
     gateway = request.app.state.payment_gateway
     if not gateway.signature_ok(body, request.headers.get("x-paystack-signature")):
@@ -656,8 +694,12 @@ async def paystack_webhook(request: Request) -> JSONResponse:
     ref = str(data.get("reference") or "")
     if event.get("event") not in ("charge.success", "charge.failed") or not ref:
         return JSONResponse({"status": "ignored"})
+    try:  # signed, but still checked: a malformed amount is ignored, not a 500 (ADR-062)
+        amount = int(data.get("amount") or 0)
+    except TypeError, ValueError:
+        return JSONResponse({"status": "ignored"})
     return await _apply_gateway(
-        request, ref, int(data.get("amount") or 0), str(data.get("currency") or "NGN"),
+        request, ref[:64], amount, str(data.get("currency") or "NGN"),
         event["event"] == "charge.success",
     )  # fmt: skip
 

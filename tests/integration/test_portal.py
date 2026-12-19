@@ -21,7 +21,7 @@ from syntegra.learners.models import LearnerTransferRecord
 from syntegra.portal import api as portal
 from tests.integration.test_attendance_exams import _class, _score_all, friday, marks  # noqa: F401
 from tests.integration.test_curriculum import PLAN, _scheme
-from tests.integration.test_learners import _setup, _user, pupil
+from tests.integration.test_learners import TERM1_START, _setup, _user, pupil
 from tests.integration.test_lessons_absence import _mother_account
 from tests.integration.test_staff import CRYPTO, as_
 
@@ -220,7 +220,7 @@ async def _secondary(sm, world):
             CRYPTO,
             a.sec.id,
             pupil("Nneka", "Agu", date(2011, 4, 4), sex="F", guardian_phone="08035550001"),
-            lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id, starts_on=a.s1.starts_on),
+            lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id, starts_on=TERM1_START),
         )
         a.offered = {o.subject.code: o.id for o in await acad.class_offerings(s, a.ss1.id)}
         await lrn.register_subjects(
@@ -231,7 +231,7 @@ async def _secondary(sm, world):
             CRYPTO,
             a.sec.id,
             pupil("Obi", "Nnaji", date(2014, 2, 2), guardian_phone="08035550002"),
-            lrn.EnrolIn(a.s1.id, "JSS1", starts_on=a.s1.starts_on),
+            lrn.EnrolIn(a.s1.id, "JSS1", starts_on=TERM1_START),
         )
     return a
 

@@ -1317,11 +1317,16 @@ async def interventions(
 # --------------------------------------------------------------------------- monitoring
 
 
-async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Summary:
-    """Counts beneath the caller's scope for the monitoring dashboard."""
+async def summary(
+    session: AsyncSession,
+    institution_ids: list[uuid.UUID],
+    tenants: set[uuid.UUID] | None = None,
+) -> Summary:
+    """Counts beneath the caller's scope for the monitoring dashboard: the caller's tenant and
+    the private schools' own tenants under it (``tenants``), for these institutions only."""
     if not institution_ids:
         return Summary(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
-    tenant = current_context().tenant_id
+    within = tenants or {current_context().tenant_id}
     now = utcnow()
     since = now - timedelta(days=30)
 
@@ -1330,7 +1335,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
 
     def points(kind: str) -> Any:
         return select(func.coalesce(func.sum(BehaviourEvent.points), 0)).where(
-            BehaviourEvent.tenant_id == tenant,
+            BehaviourEvent.tenant_id.in_(within),
             BehaviourEvent.institution_id.in_(institution_ids),
             BehaviourEvent.kind == kind,
             BehaviourEvent.withdrawn_at.is_(None),
@@ -1342,7 +1347,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
             select(func.count())
             .select_from(Sanction)
             .where(
-                Sanction.tenant_id == tenant,
+                Sanction.tenant_id.in_(within),
                 Sanction.institution_id.in_(institution_ids),
                 Sanction.kind == kind,
                 Sanction.status != "cancelled",
@@ -1354,7 +1359,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
         select(func.count())
         .select_from(WellbeingCheck)
         .where(
-            WellbeingCheck.tenant_id == tenant,
+            WellbeingCheck.tenant_id.in_(within),
             WellbeingCheck.institution_id.in_(institution_ids),
         )
     )
@@ -1362,7 +1367,7 @@ async def summary(session: AsyncSession, institution_ids: list[uuid.UUID]) -> Su
         select(func.count())
         .select_from(Intervention)
         .where(
-            Intervention.tenant_id == tenant,
+            Intervention.tenant_id.in_(within),
             Intervention.institution_id.in_(institution_ids),
         )
     )

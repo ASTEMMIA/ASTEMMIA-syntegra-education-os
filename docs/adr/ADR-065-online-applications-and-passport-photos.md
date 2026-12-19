@@ -1,13 +1,13 @@
-# ADR-064: Online applications and passport photographs
+# ADR-065: Online applications and passport photographs
 
-**Status:** Accepted 2026-12-19. Extends ADR-029 (applications), ADR-062 (the admissions
+**Status:** Accepted 2026-12-19. Extends ADR-029 (applications), ADR-063 (the admissions
 pipeline) and ADR-045 (entrance tests). Closes SMIS-ADM-021 to SMIS-ADM-032. Built:
 * `syntegra.learners.portal_apply`: intakes, slots, applicant accounts, drafts, documents, fees,
   submission, status, slot booking, the family's answer to an offer, withdrawal, retention.
 * `syntegra.platform.photos`: the photo rule, storage, approval, signed links, retention.
 * `syntegra.web.routers.applicant_portal`: the family's routes, the school's routes, and the
   photo file route.
-* Migration 0052: nine new tables (`acad.applicant_account`, `applicant_code`,
+* Migration 0054: nine new tables (`acad.applicant_account`, `applicant_code`,
   `applicant_session`, `admission_intake`, `intake_slot`, `online_application`,
   `applicant_document`; `ops.photo`, `ops.photo_view`). Expand-only.
 * The family's page `/app/apply?school=<id>&state=<code>` and, in Admissions, the online
@@ -75,7 +75,7 @@ enrolment, kept private.
 
 ### After submission
 The family sees the status in plain words and the history. They can:
-* book a free slot (it becomes an ADR-062 interview);
+* book a free slot (it becomes an ADR-063 interview);
 * accept or decline an offer;
 * withdraw while the application is open.
 

@@ -420,9 +420,10 @@ async def _examinations(session: AsyncSession, classes: list[academic.ClassView]
     today = attendance.local_now().date()
     approved = 0
     for c in classes:
+        # In term time the current term; in a holiday, the term just ended.
         term = await attendance.latest_term(session, c.session_id, today)
         if term is None:
-            continue  # pragma: no cover - the demonstration runs in term time
+            continue  # pragma: no cover - the session has always begun by then
         for o in await academic.class_offerings(session, c.id):
             if o.kind != "core":
                 continue

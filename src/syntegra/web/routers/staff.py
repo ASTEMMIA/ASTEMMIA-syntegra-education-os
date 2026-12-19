@@ -311,7 +311,7 @@ async def get_one(staff_id: uuid.UUID, uow: UowDep) -> dict[str, Any]:
 @router.post(
     "/staff",
     status_code=201,
-    summary="Appoint: make a person a staff member, with their passport photo (ADR-065)",
+    summary="Appoint: make a person a staff member, with their passport photo (ADR-066)",
     description="multipart/form-data: ``data`` (the appointment as JSON) and ``photo`` (a JPEG "
     "or PNG passport photograph, required), with an optional ``photo_taken_on`` date.",
 )

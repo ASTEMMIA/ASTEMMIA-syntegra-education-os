@@ -1,4 +1,4 @@
-"""The online application portal over HTTP (ADR-064).
+"""The online application portal over HTTP (ADR-065).
 
 * ``/v1/public/{jurisdiction}/...``: the family's side. Open intakes are public; everything else
   needs the applicant token (``X-Applicant-Token``) from signing in with an emailed code. The code
@@ -559,7 +559,7 @@ async def application_photo(
     return JSONResponse(dump(v), status_code=201)
 
 
-# Who may act on a photo depends on whose it is (ADR-065): the admissions office for an
+# Who may act on a photo depends on whose it is (ADR-066): the admissions office for an
 # applicant or learner, the people who manage staff for a member of staff.
 DECIDE = {"application": ("learner:register",), "learner": ("learner:register",),
           "staff": ("staff:edit",)}  # fmt: skip

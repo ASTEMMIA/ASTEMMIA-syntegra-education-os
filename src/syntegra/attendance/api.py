@@ -95,21 +95,16 @@ async def term_on(session: AsyncSession, session_id: uuid.UUID, on: date) -> Aca
 async def latest_term(
     session: AsyncSession, session_id: uuid.UUID, on: date
 ) -> AcademicPeriod | None:
-    """The term containing the date, or in a holiday the most recent term already begun: the
-    term whose work is current (demonstration data loaded over Christmas belongs to the first
-    term, not to none)."""
+    """The term containing the date or, in a holiday, the one that ended last before it."""
     return (
-        await term_on(session, session_id, on)
-        or (
-            await session.execute(
-                select(AcademicPeriod)
-                .where(AcademicPeriod.parent_id == session_id, AcademicPeriod.starts_on <= on)
-                .order_by(AcademicPeriod.starts_on.desc())
-                .limit(1)
-                .execution_options(**BYPASS)
-            )
-        ).scalar_one_or_none()
-    )
+        await session.execute(
+            select(AcademicPeriod)
+            .where(AcademicPeriod.parent_id == session_id, AcademicPeriod.starts_on <= on)
+            .order_by(AcademicPeriod.starts_on.desc())
+            .limit(1)
+            .execution_options(**BYPASS)
+        )
+    ).scalar_one_or_none()
 
 
 async def closure_on(session: AsyncSession, scope_id: uuid.UUID, on: date) -> str | None:
@@ -220,7 +215,7 @@ class MarkView:
     reason: str | None
     demo: bool
     request: str | None = None  # an absence request covering the day: "Illness (approved)"
-    code: str | None = None  # the school's code (ADR-063)
+    code: str | None = None  # the school's code (ADR-064)
     minutes_late: int | None = None
 
 
@@ -300,8 +295,8 @@ class MarkIn:
     learner_id: uuid.UUID
     status: str
     reason: str | None = None
-    code: str | None = None  # the school's code (ADR-063)
-    arrived_at: time | None = None  # a late arrival's time (ADR-063)
+    code: str | None = None  # the school's code (ADR-064)
+    arrived_at: time | None = None  # a late arrival's time (ADR-064)
 
 
 async def take_register(

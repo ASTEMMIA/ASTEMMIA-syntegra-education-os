@@ -1,4 +1,4 @@
-"""The online application portal (ADR-064): families apply to a school's open intake from the web.
+"""The online application portal (ADR-065): families apply to a school's open intake from the web.
 
 * **Intakes:** a school opens an intake (the session, the years, the dates, the fee, which
   optional sections the form has: medical, SEND, previous school, a second parent or guardian;
@@ -8,13 +8,13 @@
   kept only as a hash, for eight hours. The account reaches only its own applications.
 * **Drafts** are saved and resumed. **Documents** (birth certificate, reports) are sniffed, capped
   at 10 MB, scanned and stored privately; a **passport photo** goes through the platform's photo
-  rule (ADR-064, ``platform.photos``).
+  rule (ADR-065, ``platform.photos``).
 * **Submission** needs the child's and parent's details, the required sections and documents,
   the photo, consent to the school's use of the data, and the fee when the intake has one (paid
   through the school's own account, ADR-055). It becomes an ordinary ADR-029 application (the
   school's inbox, the dashboard, the funnel), acknowledged by email and text.
 * **After submitting** the family sees the status, books an interview or test slot, and accepts
-  or declines an offer. Withdrawing deletes the photo and documents (retention, ADR-064).
+  or declines an offer. Withdrawing deletes the photo and documents (retention, ADR-065).
 
 Every family-side call runs as the platform at the school's scope, after the account's own
 ownership of the application has been checked: the school's applications are never reachable by
@@ -1160,7 +1160,7 @@ async def document_file(
 
 
 async def require_photo(session: AsyncSession, a: AdmissionApplication) -> None:
-    """ADR-064: no review, assessment, interview or offer of an application keyed in by the
+    """ADR-065: no review, assessment, interview or offer of an application keyed in by the
     school or made online without a passport photograph. Entrance placements and transfers are
     the State's and the sending school's decisions; their photos follow at enrolment."""
     if a.channel not in ("school", "online"):
@@ -1185,7 +1185,7 @@ async def carry_photo(
 
 async def erase_for(session: AsyncSession, a: AdmissionApplication) -> None:
     """Retention when an application is rejected or withdrawn: its photo and, for an online
-    application, its documents are deleted (ADR-064)."""
+    application, its documents are deleted (ADR-065)."""
     await photos.erase(session, "application", a.id)
     oa = await session.scalar(
         select(OnlineApplication).where(OnlineApplication.application_id == a.id)
