@@ -54,6 +54,7 @@ interface Invoice {
   lines: Line[];
   payments: { receipt_number: string; amount_minor: number; at: string }[];
   credit_notes: { number: string; amount_minor: number; reason: string }[];
+  credit_requests?: { id: string; amount_minor: number; reason: string; requested_at: string }[];
   instalments: { due_on: string; amount_minor: number }[] | null;
 }
 
@@ -240,7 +241,7 @@ export function FeesPage() {
     ["payments", "Payments", s.can("payment:record")],
     ["deposits", "Deposits to authorise", s.can("payment:record")],
     ["reconciliation", "Reconciliation", s.can("payment:record")],
-    ["account", "Payment account", s.can("payment:record", "fee_rules:publish")],
+    ["account", "Payment account", s.can("payment:record", "fee_rules:publish", "finance:approve")],
     ["rules", "Fee rules", s.can("fee_rules:publish", "payment:record")],
   ];
   return (
@@ -343,11 +344,22 @@ function InvoiceDetail({ id, changed }: { id: string; changed: () => void }) {
   const d = useLoad(() => api<Invoice>(`/v1/invoices/${id}`), [id]);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  // A write-off waits for a second officer's approval (ADR-062).
   const credit = useAction(
-    () => api<Invoice>(`/v1/invoices/${id}/credit-notes`, { json: { amount_minor: toMinor(amount), reason } }),
+    () => api(`/v1/invoices/${id}/credit-notes`, { json: { amount_minor: toMinor(amount), reason } }),
     () => {
       setAmount("");
       setReason("");
+      d.reload();
+      changed();
+    },
+  );
+  const [note, setNote] = useState("");
+  const decide = useAction(
+    (requestId: string, approve: boolean) =>
+      api(`/v1/credit-requests/${requestId}/decide`, { json: { approve, note: note.trim() || null } }),
+    () => {
+      setNote("");
       d.reload();
       changed();
     },
@@ -390,6 +402,34 @@ function InvoiceDetail({ id, changed }: { id: string; changed: () => void }) {
       {i.credit_notes.length > 0 && (
         <p className="small muted">Credit notes: {i.credit_notes.map((c) => `${c.number} (${naira(c.amount_minor)}): ${c.reason}`).join("; ")}</p>
       )}
+      {(i.credit_requests ?? []).length > 0 && (
+        <div className="stack" role="region" aria-label="Write-offs waiting for approval">
+          <h3>Write-offs waiting for approval</h3>
+          {(i.credit_requests ?? []).map((r) => (
+            <div key={r.id} className="row wrap">
+              <span>
+                {naira(r.amount_minor)}: {r.reason}
+              </span>
+              {s.can("finance:approve") ? (
+                <>
+                  <Button busy={decide.busy} onClick={() => void decide.run(r.id, true)} aria-label={`Approve write-off of ${naira(r.amount_minor)}`}>
+                    Approve
+                  </Button>
+                  <Button kind="danger" busy={decide.busy} disabled={note.trim().length < 5} onClick={() => void decide.run(r.id, false)} aria-label={`Reject write-off of ${naira(r.amount_minor)}`}>
+                    Reject
+                  </Button>
+                </>
+              ) : (
+                <span className="small muted">waiting for the head</span>
+              )}
+            </div>
+          ))}
+          {s.can("finance:approve") && (
+            <Field label="Note (needed to reject)">{(fid) => <input id={fid} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />}</Field>
+          )}
+          <ErrorNote error={decide.error} />
+        </div>
+      )}
       {i.instalments && <p className="small muted">Plan: {i.instalments.map((x) => `${naira(x.amount_minor)} by ${date(x.due_on)}`).join(", ")}</p>}
       {s.can("payment:record") && i.status === "open" && (
         <form
@@ -402,7 +442,7 @@ function InvoiceDetail({ id, changed }: { id: string; changed: () => void }) {
           <Field label="Credit note (₦)">{(fid) => <input id={fid} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}</Field>
           <Field label="Reason">{(fid) => <input id={fid} value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
           <Button kind="secondary" busy={credit.busy} disabled={toMinor(amount) === null || reason.trim().length < 5}>
-            Reduce invoice
+            Ask to reduce invoice
           </Button>
         </form>
       )}

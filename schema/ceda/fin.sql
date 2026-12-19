@@ -137,6 +137,36 @@ CREATE TABLE fin.payment_account (
 	CONSTRAINT ck_payment_account_gateway CHECK (gateway IN ('paystack'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE fin.payment_account_change (
+	channels JSON NOT NULL, 
+	secret_enc VARBINARY(512), 
+	secret_hint VARCHAR(8), 
+	bank_name VARCHAR(80), 
+	account_name VARCHAR(120), 
+	account_number VARCHAR(10), 
+	instructions VARCHAR(500), 
+	status VARCHAR(10) NOT NULL, 
+	requested_by BINARY(16), 
+	requested_at DATETIME(6) NOT NULL, 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_note VARCHAR(300), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_payment_account_change PRIMARY KEY (id), 
+	CONSTRAINT ck_payment_account_change_status CHECK (status IN ('pending','approved','rejected'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_payment_account_change_tenant_id_scope_node_id_status ON fin.payment_account_change (tenant_id, scope_node_id, status);
+
 CREATE TABLE fin.remittance (
 	period_name VARCHAR(60) NOT NULL, 
 	snapshot JSON NOT NULL, 
@@ -400,6 +430,35 @@ CREATE TABLE fin.credit_note (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_credit_note_tenant_id_invoice_id ON fin.credit_note (tenant_id, invoice_id);
+
+CREATE TABLE fin.credit_note_request (
+	invoice_id BINARY(16) NOT NULL, 
+	amount_minor BIGINT NOT NULL, 
+	reason VARCHAR(200) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	requested_by BINARY(16), 
+	requested_at DATETIME(6) NOT NULL, 
+	decided_by BINARY(16), 
+	decided_at DATETIME(6), 
+	decision_note VARCHAR(300), 
+	credit_note_id BINARY(16), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_credit_note_request PRIMARY KEY (id), 
+	CONSTRAINT ck_credit_note_request_status CHECK (status IN ('pending','approved','rejected')), 
+	CONSTRAINT ck_credit_note_request_amount CHECK (amount_minor > 0), 
+	CONSTRAINT fk_credit_note_request_invoice_id_invoice FOREIGN KEY(invoice_id) REFERENCES fin.invoice (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_credit_note_request_tenant_id_invoice_id_status ON fin.credit_note_request (tenant_id, invoice_id, status);
 
 CREATE TABLE fin.instalment_plan (
 	invoice_id BINARY(16) NOT NULL, 

@@ -246,11 +246,12 @@ export interface PublicStatus {
   information_requested?: boolean;
 }
 
+// The address goes in the body, never the URL, so it stays out of proxy and access logs.
 export async function publicStatus(jurisdiction: string, reference: string, email: string): Promise<PublicStatus> {
-  const q = new URLSearchParams({ email: email.trim() });
-  const r = await fetch(`/v1/public/${J(jurisdiction)}/private-school-applications/${encodeURIComponent(reference.trim().toUpperCase())}?${q}`);
-  if (!r.ok) throw await toError(r);
-  return (await r.json()) as PublicStatus;
+  return post<PublicStatus>(
+    `/v1/public/${J(jurisdiction)}/private-school-applications/${encodeURIComponent(reference.trim().toUpperCase())}/status`,
+    { email: email.trim() },
+  );
 }
 
 // --------------------------------------------------------------------------- portal calls

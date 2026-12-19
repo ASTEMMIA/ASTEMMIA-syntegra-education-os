@@ -215,6 +215,9 @@ async def rotate_refresh(
     if user is None or user.status != "active":
         await _revoke(session, auth, "user_inactive")
         return RefreshRejected("revoked")
+    if not await _parent_live(session, auth):
+        await _revoke(session, auth, "parent_ended")
+        return RefreshRejected("revoked")
     root = await governance.tenant_root_scope(session, auth.tenant_id)
     with use_context(RequestContext(auth.tenant_id, root, auth.user_id, purpose="token-refresh")):
         raw, new_row = _new_refresh(session, auth, policy)
@@ -232,6 +235,34 @@ async def sign_out(session: AsyncSession, session_id: uuid.UUID) -> None:
     auth = await session.get(AuthSession, session_id)
     if auth is not None:
         await _revoke(session, auth, "signed_out")
+
+
+async def _parent_live(session: AsyncSession, auth: AuthSession) -> bool:
+    """A session opened from another lives only while that one does and its user is active:
+    a removed provider administrator's school workspace ends with their own (ADR-062)."""
+    if auth.parent_session_id is None:
+        return True
+    parent = await session.get(AuthSession, auth.parent_session_id)
+    if parent is None or parent.revoked_at is not None or parent.absolute_expires_at <= utcnow():
+        return False
+    owner = await session.get(AppUser, parent.user_id)
+    return owner is not None and owner.status == "active"
+
+
+async def revoke_user_sessions(session: AsyncSession, user_id: uuid.UUID, reason: str) -> int:
+    """End every live session of a user (and so every workspace opened from them)."""
+    rows = (
+        await session.execute(
+            select(AuthSession).where(
+                AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None)
+            )
+        )
+    ).scalars()
+    n = 0
+    for auth in rows:
+        await _revoke(session, auth, reason)
+        n += 1
+    return n
 
 
 async def check_session(session: AsyncSession, claims: AccessClaims) -> None:
@@ -252,6 +283,8 @@ async def check_session(session: AsyncSession, claims: AccessClaims) -> None:
         raise Unauthenticated(
             "your account is not active", next_action="Contact your administrator."
         )
+    if not await _parent_live(session, auth):
+        raise Unauthenticated("your session has ended", next_action="Sign in again.")
 
 
 # --------------------------------------------------------------------------- email one-time code
@@ -492,6 +525,7 @@ async def _check_code(
             )
             .order_by(EmailSignInCode.created_at.desc())
             .limit(1)
+            .with_for_update()  # guesses in parallel count one by one (ADR-062)
         )
     ).scalar_one_or_none()
     if row is None:
@@ -592,6 +626,7 @@ async def check_provider_code(
             )
             .order_by(EmailSignInCode.created_at.desc())
             .limit(1)
+            .with_for_update()  # guesses in parallel count one by one (ADR-062)
         )
     ).scalar_one_or_none()
     if row is None:
@@ -642,5 +677,6 @@ async def open_linked_session(
         linked = await session.get(AuthSession, pair.session_id)
         assert linked is not None
         linked.absolute_expires_at = min(linked.absolute_expires_at, parent.absolute_expires_at)
+        linked.parent_session_id = parent.id
         await session.flush()
     return pair

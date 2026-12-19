@@ -172,7 +172,7 @@ async def test_the_rules_behind_the_screens(client, sm, world):
     import pytest
 
     from syntegra.core.context import RequestContext, use_context
-    from syntegra.core.errors import Conflict, ValidationFailed
+    from syntegra.core.errors import ValidationFailed
     from syntegra.iam import api as iam
     from syntegra.institutions.models import PrivateProvider
 
@@ -193,10 +193,13 @@ async def test_the_rules_behind_the_screens(client, sm, world):
                 s, tenant_id=tenant.id, login="taken@example.ng", display_name="T"
             )
             assert u.id
-            with pytest.raises(Conflict, match="already has an account"):
-                await prov.invite_administrator(
-                    s, p, name="Taken Person", email="taken@example.ng", public_base_url=base
-                )
+            # An address with an account answers like any other (ADR-062): only its owner
+            # learns, by email, that it cannot be used; the invitation can never be accepted.
+            taken = await prov.invite_administrator(
+                s, p, name="Taken Person", email="taken@example.ng", public_base_url=base
+            )
+            assert taken.status == "invited" and taken.email == "taken@example.ng"
+            await prov.remove_administrator(s, p, taken.id, "Wrong address")
             first = await prov.invite_administrator(
                 s, p, name="First Person", email="first@example.ng", public_base_url=base
             )

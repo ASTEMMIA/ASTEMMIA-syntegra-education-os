@@ -12,10 +12,10 @@ still sit in front in production.
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Any, Literal
+from typing import Any, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import Field
 
@@ -217,20 +217,23 @@ async def resend(jurisdiction: str, reference: str, body: Resend, request: Reque
     )
 
 
-@public.get(
-    "/{jurisdiction}/private-school-applications/{reference}",
+class StatusBody(Model):
+    email: str = Field(min_length=5, max_length=254)
+
+
+@public.post(
+    "/{jurisdiction}/private-school-applications/{reference}/status",
     summary="Check an application's status (reference and proprietor email)",
 )
 async def status(
-    jurisdiction: str,
-    reference: str,
-    request: Request,
-    email: Annotated[str, Query(min_length=5, max_length=254)],
+    jurisdiction: str, reference: str, body: StatusBody, request: Request
 ) -> JSONResponse:
-    limit(request, "psr-status", per_minute=PUBLIC_PER_MINUTE)
+    # A POST body, not a query string: the address never lands in proxy or access logs
+    # (ADR-062). Limited per caller, and per caller and address.
+    limit(request, "psr-status", per_minute=PUBLIC_PER_MINUTE, email=body.email)
     async with request.app.state.sessionmaker() as session:
         with use_context(await _public_context(request, session, jurisdiction)):
-            out = await registration.application_status(session, reference, email)
+            out = await registration.application_status(session, reference, body.email)
     return JSONResponse(out, headers={"Cache-Control": "no-store"})
 
 

@@ -85,7 +85,9 @@ describe("providers portal", () => {
     expect((calls[0]!.init!.headers as Record<string, string>).Authorization).toBeUndefined();
     await expect(askCode("NG-AB", "a@b.ng")).rejects.toMatchObject({ status: 429, nextAction: "Wait" });
     await expect(publicStatus("NG-AB", "psr-2026-000001", "a@b.ng")).rejects.toMatchObject({ status: 404 });
-    expect(calls[2]!.url).toContain("/PSR-2026-000001?email=a%40b.ng");
+    expect(calls[2]!.url).toBe("/v1/public/NG-AB/private-school-applications/PSR-2026-000001/status");
+    expect(calls[2]!.url).not.toContain("a%40b.ng");
+    expect(JSON.parse(String(calls[2]!.init!.body))).toEqual({ email: "a@b.ng" });
   });
 
   it("uploads documents as a form, with the provider's token and an idempotency key", async () => {

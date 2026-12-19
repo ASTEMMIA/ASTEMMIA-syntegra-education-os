@@ -98,6 +98,21 @@ await as("bursar@central.example", async (p) => {
   await p.getByLabel("Account name").fill("Central School Aba");
   await p.getByLabel("Account number (NUBAN)").fill("0123456789");
   await p.getByRole("button", { name: "Save" }).click();
+  // Where the money goes is a two-person change (ADR-062): it waits for the head.
+  await p.getByText(/Saved for approval/).waitFor();
+  await p.getByRole("region", { name: "Payment account change waiting for approval" }).waitFor();
+  assert.equal(await p.getByRole("button", { name: "Approve change" }).count(), 0, "the bursar cannot approve");
+  assert.equal(await p.getByText("sk_test_").count(), 0, "the secret is never shown again");
+  await shot(p, "bursar-payment-account-waiting");
+});
+
+// 3c. The head checks the details and approves; only now does the money go there.
+await as("head@central.example", async (p) => {
+  await p.getByRole("link", { name: "Fees", exact: true }).click();
+  await p.getByRole("tab", { name: "Payment account" }).click();
+  await p.getByRole("region", { name: "Payment account change waiting for approval" }).waitFor();
+  await shot(p, "head-approves-payment-account");
+  await p.getByRole("button", { name: "Approve change" }).click();
   await p.getByText(/Stored \(ends /).waitFor();
   assert.equal(await p.getByText("sk_test_").count(), 0, "the secret is never shown again");
   await shot(p, "bursar-payment-account");

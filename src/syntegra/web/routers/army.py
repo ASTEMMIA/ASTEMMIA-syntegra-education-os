@@ -22,7 +22,7 @@ from syntegra.platform.crypto import FieldCrypto
 from syntegra.web.deps import UowDep
 from syntegra.web.routers.common import dump, is_parent_only, require_any
 from syntegra.web.routers.learners import Relationship, Sex
-from syntegra.web.schemas import Model
+from syntegra.web.schemas import MAX_MINOR, Model
 
 router = APIRouter(prefix="/v1/defence", tags=["Army personnel and courses"])
 
@@ -68,7 +68,7 @@ class RuleBody(Model):
     name: str = Field(min_length=3, max_length=120)
     basis: Literal["serving", "retired", "deceased", "discharged", "killed_in_service"]
     percent_bp: int | None = Field(default=None, ge=1, le=10_000)
-    amount_minor: int | None = Field(default=None, gt=0)
+    amount_minor: int | None = Field(default=None, gt=0, le=MAX_MINOR)
     charges: list[str] | None = Field(default=None, max_length=20)
     verification: Verification = "confirmed"
 

@@ -141,3 +141,9 @@ class AuditEventOut(Model):
     actor_id: uuid.UUID | None
     action: str
     changed_fields: list[str] | None
+
+
+# The most any single amount may be, in kobo: ₦100 billion. Far above any school fee or
+# expense, and well inside a 64-bit column, so a typo or a crafted number is a 422, not a
+# 500 or an absurd ledger entry (ADR-062).
+MAX_MINOR = 10**13

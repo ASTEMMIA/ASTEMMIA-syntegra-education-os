@@ -5,12 +5,13 @@
  * Families see how each invoice can be paid (card, bank transfer, cash or teller deposit) and
  * tell the school about a transfer or deposit; it stays pending until a finance officer who did
  * not record it authorises it. The bursary sets where the money goes: the gateway secret is
- * written here and never shown again.
+ * written here and never shown again. A change that moves money (a new secret, a new bank
+ * account, the first set-up) waits for a second officer's approval (ADR-062).
  */
 import { useState } from "react";
 import { api, download, saveBlob } from "../api";
 import { Button, Dl, Empty, ErrorNote, Field, Loading, Status, useAction } from "../components/ui";
-import { useLoad } from "../session";
+import { useLoad, useSession } from "../session";
 
 export interface Option {
   channel: "card" | "bank_transfer" | "cash_deposit";
@@ -270,14 +271,79 @@ function DepositRow({ c, done }: { c: Claim; done: () => void }) {
   );
 }
 
-export function AccountTab() {
-  const a = useLoad(() => api<{ account: Account | null }>("/v1/payment-account"), []);
-  if (a.loading && !a.data) return <Loading />;
-  if (a.error || !a.data) return <ErrorNote error={a.error} />;
-  return <AccountForm account={a.data.account} done={a.reload} />;
+export interface AccountChange {
+  id: string;
+  status: string;
+  channels: string[];
+  new_secret_hint: string | null;
+  bank_name: string | null;
+  account_name: string | null;
+  account_number: string | null;
+  requested_at: string;
+  first_set_up: boolean;
 }
 
-function AccountForm({ account, done }: { account: Account | null; done: () => void }) {
+export function AccountTab() {
+  const a = useLoad(() => api<{ account: Account | null }>("/v1/payment-account"), []);
+  const c = useLoad(() => api<{ items: AccountChange[] }>("/v1/payment-account/changes"), []);
+  const reload = () => {
+    a.reload();
+    c.reload();
+  };
+  if (a.loading && !a.data) return <Loading />;
+  if (a.error || !a.data) return <ErrorNote error={a.error} />;
+  const waiting = c.data?.items ?? [];
+  return (
+    <div className="stack">
+      {waiting.map((x) => (
+        <ChangeToApprove key={x.id} change={x} done={reload} />
+      ))}
+      <AccountForm account={a.data.account} waiting={waiting.length > 0} done={reload} />
+    </div>
+  );
+}
+
+function ChangeToApprove({ change, done }: { change: AccountChange; done: () => void }) {
+  const s = useSession();
+  const [note, setNote] = useState("");
+  const decide = useAction(async (approve: boolean) => {
+    await api(`/v1/payment-account/changes/${change.id}/decide`, { json: { approve, note: note.trim() || null } });
+    done();
+  });
+  const where = [change.bank_name, change.account_name, change.account_number].filter(Boolean).join(" · ");
+  return (
+    <section className="panel stack" aria-label="Payment account change waiting for approval">
+      <h3>{change.first_set_up ? "Payment account set-up" : "Payment account change"}: waiting for approval</h3>
+      <Dl
+        rows={[
+          ["Families may pay by", change.channels.map((x) => CHANNEL_LABEL[x] ?? x).join(", ")],
+          ["New Paystack key", change.new_secret_hint ? `ends ${change.new_secret_hint}` : "unchanged"],
+          ["Bank account", where || "none"],
+          ["Proposed", new Date(change.requested_at).toLocaleString("en-NG")],
+        ]}
+      />
+      {s.can("finance:approve") ? (
+        <>
+          <p className="small">Check these details with the school's bank before approving. Money will go here once approved.</p>
+          <Field label="Note (needed to reject)">{(id) => <input id={id} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />}</Field>
+          <div className="row">
+            <Button busy={decide.busy} onClick={() => void decide.run(true)}>
+              Approve change
+            </Button>
+            <Button kind="danger" busy={decide.busy} disabled={note.trim().length < 5} onClick={() => void decide.run(false)}>
+              Reject change
+            </Button>
+          </div>
+          <ErrorNote error={decide.error} />
+        </>
+      ) : (
+        <p className="small">The head (or another approver) approves it before it takes effect.</p>
+      )}
+    </section>
+  );
+}
+
+function AccountForm({ account, waiting, done }: { account: Account | null; waiting: boolean; done: () => void }) {
   const [channels, setChannels] = useState<string[]>(account?.channels ?? []);
   const [secret, setSecret] = useState("");
   const [bank, setBank] = useState(account?.bank_name ?? "");
@@ -288,7 +354,8 @@ function AccountForm({ account, done }: { account: Account | null; done: () => v
   const save = useAction(async () => {
     if (secret && !SECRET_PATTERN.test(secret.trim())) return setProblem("The secret key looks like sk_live_… or sk_test_…");
     setProblem(null);
-    await api("/v1/payment-account", {
+    setSent(false);
+    const r = await api<{ account?: Account; change?: AccountChange }>("/v1/payment-account", {
       method: "PUT",
       json: {
         channels,
@@ -300,8 +367,10 @@ function AccountForm({ account, done }: { account: Account | null; done: () => v
       },
     });
     setSecret("");
+    setSent(Boolean(r.change));
     done();
   });
+  const [sent, setSent] = useState(false);
   const toggle = (c: string) => setChannels(channels.includes(c) ? channels.filter((x) => x !== c) : [...channels, c]);
   return (
     <form
@@ -341,8 +410,14 @@ function AccountForm({ account, done }: { account: Account | null; done: () => v
           {problem}
         </p>
       )}
+      {sent && (
+        <p className="note-info" role="status">
+          Saved for approval. It takes effect once another officer approves it.
+        </p>
+      )}
       <ErrorNote error={save.error} />
-      <Button busy={save.busy} type="submit" disabled={channels.length === 0}>
+      <p className="small muted">A new key or bank account, or the first set-up, waits for a second officer's approval.</p>
+      <Button busy={save.busy} type="submit" disabled={channels.length === 0 || waiting}>
         Save
       </Button>
     </form>

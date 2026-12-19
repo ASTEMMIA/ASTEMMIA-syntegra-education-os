@@ -31,7 +31,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from syntegra.billing import api as bil
 from syntegra.billing import events
-from syntegra.billing.models import DepositClaim, Invoice, Payment, PaymentAccount
+from syntegra.billing.models import (
+    DepositClaim,
+    Invoice,
+    Payment,
+    PaymentAccount,
+    PaymentAccountChange,
+)
 from syntegra.core.clock import today, utcnow
 from syntegra.core.context import current_context
 from syntegra.core.errors import Conflict, Forbidden, NotFound, ValidationFailed
@@ -48,6 +54,10 @@ from syntegra.platform.session import PLATFORM_BYPASS
 BYPASS: dict[str, Any] = {PLATFORM_BYPASS: True}
 CHANNELS = ("card", "bank_transfer", "cash_deposit")
 TABLE, COLUMN = "fin.payment_account", "secret_enc"
+CHANGE_TABLE = "fin.payment_account_change"
+# A school with no second officer able to approve: the one who proposed a change confirms it
+# only after this long, having been told (with every approver) when it was proposed (ADR-062).
+SOLE_OFFICER_WAIT = timedelta(hours=24)
 PROOF_TYPES: dict[str, tuple[bytes, ...]] = {
     "application/pdf": (b"%PDF-",),
     "image/jpeg": (b"\xff\xd8\xff",),
@@ -163,6 +173,213 @@ async def set_account(
     a.instructions = (data.instructions or "").strip()[:500] or None
     await session.flush()
     return _aview(a)
+
+
+# ----------------------------------------------------- changes that move money (ADR-062)
+
+
+@dataclass(frozen=True, slots=True)
+class ChangeView:
+    id: uuid.UUID
+    scope_node_id: uuid.UUID
+    status: str
+    channels: list[str]
+    new_secret_hint: str | None  # last four characters of a proposed new secret, if any
+    bank_name: str | None
+    account_name: str | None
+    account_number: str | None
+    instructions: str | None
+    requested_by: uuid.UUID | None
+    requested_at: datetime
+    decided_by: uuid.UUID | None
+    decided_at: datetime | None
+    decision_note: str | None
+    first_set_up: bool
+
+
+def _change_view(c: PaymentAccountChange, first: bool) -> ChangeView:
+    return ChangeView(
+        c.id, c.scope_node_id, c.status, list(c.channels), c.secret_hint, c.bank_name,
+        c.account_name, c.account_number, c.instructions, c.requested_by, c.requested_at,
+        c.decided_by, c.decided_at, c.decision_note, first,
+    )  # fmt: skip
+
+
+def _clean(data: AccountIn) -> AccountIn:
+    """The same checks ``set_account`` makes, before anything is stored."""
+    chosen = list(dict.fromkeys(data.channels))
+    if not chosen or any(c not in CHANNELS for c in chosen):
+        raise ValidationFailed("choose card, bank transfer or cash deposit (one or more)")
+    secret = (data.secret_key or "").strip() or None
+    if secret is not None and not SECRET.match(secret):
+        raise ValidationFailed("the gateway secret key looks like sk_live_… or sk_test_…")
+    number = (data.account_number or "").strip() or None
+    if number is not None and not NUBAN.match(number):
+        raise ValidationFailed("the account number is the bank's 10-digit NUBAN")
+    return AccountIn(
+        chosen,
+        secret,
+        (data.bank_name or "").strip() or None,
+        (data.account_name or "").strip() or None,
+        number,
+        (data.instructions or "").strip()[:500] or None,
+    )
+
+
+def moves_money(current: PaymentAccount | None, data: AccountIn) -> bool:
+    """Whether a change alters where money goes: the first set-up, a new secret, or a different
+    bank account. Choosing channels or rewording the instructions does not."""
+    if current is None or data.secret_key is not None:
+        return True
+    return (data.bank_name, data.account_name, data.account_number) != (
+        current.bank_name,
+        current.account_name,
+        current.account_number,
+    )
+
+
+async def propose_account(
+    session: AsyncSession, cipher: FieldCipher, scope_id: uuid.UUID, data: AccountIn
+) -> AccountView | ChangeView:
+    """Change the payment account. A change that moves money waits for a second officer;
+    anything else is applied at once."""
+    ctx = current_context()
+    node = await governance.get_scope_node(session, scope_id)
+    if node.tenant_id != ctx.tenant_id:
+        raise Forbidden("only the school itself sets where its money goes")
+    clean = _clean(data)
+    current = await _account_at(session, scope_id)
+    if not moves_money(current, clean):
+        return await set_account(session, cipher, scope_id, clean)
+    has_secret = clean.secret_key is not None or (current is not None and current.secret_enc)
+    if "card" in clean.channels and not has_secret:
+        raise ValidationFailed(
+            "card payments need the school's own gateway secret key",
+            next_action="Add the secret key from the school's Paystack account.",
+        )
+    if ({"bank_transfer", "cash_deposit"} & set(clean.channels)) and not (
+        clean.bank_name and clean.account_name and clean.account_number
+    ):
+        raise ValidationFailed("transfers and deposits need the bank, account name and number")
+    waiting = (
+        await session.execute(
+            select(PaymentAccountChange.id).where(
+                PaymentAccountChange.scope_node_id == scope_id,
+                PaymentAccountChange.status == "pending",
+            )
+        )
+    ).first()
+    if waiting:
+        raise Conflict(
+            "a change to this payment account is already waiting for approval",
+            next_action="Ask an approver to decide it first.",
+        )
+    c = PaymentAccountChange(
+        id=uuid7(),
+        tenant_id=ctx.tenant_id,
+        scope_node_id=scope_id,
+        channels=clean.channels,
+        bank_name=clean.bank_name,
+        account_name=clean.account_name,
+        account_number=clean.account_number,
+        instructions=clean.instructions,
+        requested_by=ctx.user_id,
+    )
+    if clean.secret_key is not None:
+        c.secret_enc = cipher.encrypt(
+            clean.secret_key, tenant_id=c.tenant_id, table=CHANGE_TABLE, column=COLUMN,
+            row_id=c.id,
+        )  # fmt: skip
+        c.secret_hint = clean.secret_key[-4:]
+    session.add(c)
+    await session.flush()
+    approvers = await iam.users_with(session, "finance:approve", scope_id)
+    what = "set up" if current is None else "changed"
+    await notifications.notify(
+        session, approvers | ({ctx.user_id} if ctx.user_id else set()), category="fees",
+        title=f"Payment account to be {what}: approval needed",
+        body="Where the school's money goes is to change. It takes effect only once approved; "
+        "if you did not expect this, reject it.",
+        link="/app/fees/channels", source=("payment_account_change", c.id),
+    )  # fmt: skip
+    return _change_view(c, current is None)
+
+
+async def account_changes(
+    session: AsyncSession, scope_id: uuid.UUID, *, waiting_only: bool = True
+) -> list[ChangeView]:
+    stmt = (
+        select(PaymentAccountChange)
+        .where(PaymentAccountChange.scope_node_id == scope_id)
+        .order_by(PaymentAccountChange.requested_at.desc())
+    )
+    if waiting_only:
+        stmt = stmt.where(PaymentAccountChange.status == "pending")
+    first = await _account_at(session, scope_id) is None
+    return [_change_view(c, first) for c in (await session.execute(stmt)).scalars()]
+
+
+async def decide_account_change(
+    session: AsyncSession,
+    cipher: FieldCipher,
+    change_id: uuid.UUID,
+    approve: bool,
+    note: str | None = None,
+) -> ChangeView:
+    """Approve or reject a proposed change. Never by the officer who proposed it. Approved, it
+    is applied; a new secret also gets a new webhook address, so notices signed with the old
+    account's secret stop arriving."""
+    ctx = current_context()
+    c = (
+        await session.execute(
+            select(PaymentAccountChange)
+            .where(PaymentAccountChange.id == change_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if c is None:
+        raise NotFound("payment account change not found")
+    if c.status != "pending":
+        raise Conflict("this change is already decided")
+    if approve and c.requested_by is not None and c.requested_by == ctx.user_id:
+        # Never one's own, unless the school has nobody else who can approve: then only after
+        # the waiting time, so a stolen session cannot redirect the money at once.
+        others = await iam.users_with(session, "finance:approve", c.scope_node_id) - {ctx.user_id}
+        if others or utcnow() - c.requested_at < SOLE_OFFICER_WAIT:
+            raise Forbidden(
+                "someone other than the officer who proposed it approves the change",
+                next_action="Ask another approver."
+                if others
+                else "With no other approver, confirm it yourself after 24 hours.",
+            )
+    why = " ".join((note or "").split()) or None
+    if not approve and (why is None or len(why) < 5):
+        raise ValidationFailed("say why the change is rejected")
+    current = await _account_at(session, c.scope_node_id)
+    first = current is None
+    secret = (
+        cipher.decrypt(
+            c.secret_enc, tenant_id=c.tenant_id, table=CHANGE_TABLE, column=COLUMN, row_id=c.id
+        )
+        if c.secret_enc is not None
+        else None
+    )
+    c.status = "approved" if approve else "rejected"
+    c.decided_by, c.decided_at, c.decision_note = ctx.user_id, utcnow(), why
+    c.secret_enc = None  # applied or dropped: never kept twice
+    if approve:
+        had_secret = current is not None and current.secret_enc is not None
+        await set_account(
+            session, cipher, c.scope_node_id,
+            AccountIn(list(c.channels), secret, c.bank_name, c.account_name, c.account_number,
+                      c.instructions),
+        )  # fmt: skip
+        if secret is not None and had_secret:
+            a = await _account_at(session, c.scope_node_id)
+            assert a is not None
+            a.webhook_key = secrets.token_urlsafe(24)
+    await session.flush()
+    return _change_view(c, first)
 
 
 def gateway_secret(cipher: FieldCipher, a: PaymentAccount) -> str | None:

@@ -174,13 +174,28 @@ seed and as `syntegra demo-providers`; refused in production.
 * **HawkScan was not run:** no HawkScan API key is available in this environment. It should be run
   against a deployment before production.
 
+## Amendments (18 and 19 December 2026)
+* **Rate limits** on the sign-in and MFA code endpoints (20 a minute per client), the portal's
+  writes and uploads, and the payment webhooks (300 a minute). uvicorn now trusts forwarded
+  addresses only from the server's own network (`FORWARDED_ALLOW_IPS`, default `172.16.0.0/12`).
+* **Up to five administrators per provider** (`org.provider_administrator`, migration 0050):
+  * Invited by an administrator; they join by confirming the emailed link, then sign in like the
+    founding account.
+  * Removed by another administrator, never by themselves, and never the founding account.
+    Removal suspends the account and withdraws its role.
+  * Every step is audited.
+* **Private schools in every section of the authority dashboard:** admissions, safeguarding,
+  wellbeing, SEND and compliance are counted across the regulatory link, as figures only.
+* **Security pass (ADR-062):**
+  * A school workspace ends with the provider session it was opened from, and when its
+    administrator is removed.
+  * Invitations are capped at ten a day and never reveal whether an address has an account.
+  * The public status check takes the email in a POST body.
+  * Sign-in code checks lock the code, so parallel guesses count one by one.
+
 ## Open
 * **WAF rate limits** across instances (infrastructure, as in ADR-014 and ADR-015).
-* **More than one administrator per provider**, and moving the account to a new email address:
-  not built. Today the provider's one administrator is its contact person.
-* **Monitoring of private schools' admissions, safeguarding, behaviour, SEND and curriculum
-  compliance:** these summaries still count only what the state tenant holds; counting them across
-  the link, as counts only, is a later step.
+* Moving a provider account to a new email address.
 * **HawkScan** against a deployment.
 
 ## Schema

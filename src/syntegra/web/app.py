@@ -44,6 +44,7 @@ from syntegra.platform.sms import build_sms_sender
 from syntegra.records.separators import build_detector
 from syntegra.web import problems
 from syntegra.web.auth import build_keys, token_policy
+from syntegra.web.headers import SecurityHeaders
 from syntegra.web.ratelimit import RateLimiter, UploadSizeLimit
 from syntegra.web.routers import (
     academic,
@@ -96,6 +97,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     if settings.env in ("staging", "prod") and settings.dev_auth:
         raise RuntimeError("dev login must be disabled outside dev/test (SYNTEGRA_DEV_AUTH=false)")
+    if settings.env in ("staging", "prod") and settings.sql_echo:
+        # Echo logs every statement with its bound values: codes, tokens, bank details.
+        raise RuntimeError("SQL echo must be off outside dev/test (SYNTEGRA_SQL_ECHO=false)")
     keys = build_keys(settings)  # refuses to start without a real key outside dev/test
     field_crypto = build_field_crypto(
         env=settings.env,
@@ -171,6 +175,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     problems.install(app)
     app.add_middleware(UploadSizeLimit)  # providers portal uploads (ADR-054)
+    app.add_middleware(SecurityHeaders)  # outermost, so refusals carry the headers too (ADR-062)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(auth.jwks_router)

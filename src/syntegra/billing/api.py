@@ -37,8 +37,10 @@ from syntegra.billing import events
 from syntegra.billing.models import (
     AccessFeeSchedule,
     Allocation,
+    BankReconciliation,
     BillingRun,
     CreditNote,
+    CreditNoteRequest,
     DiscountRule,
     FeeRule,
     FundingAward,
@@ -67,6 +69,8 @@ from syntegra.platform.sequence import next_value
 from syntegra.platform.session import PLATFORM_BYPASS
 
 BYPASS: dict[str, Any] = {PLATFORM_BYPASS: True}
+# A school with nobody else able to approve: the one who asked confirms only after this long.
+SOLE_OFFICER_WAIT = timedelta(hours=24)
 STACKING_SETTING = "billing.discount_stacking"
 OVERDUE_GRACE_DAYS = 0
 
@@ -1021,6 +1025,7 @@ class InvoiceView:
     payments: list[dict[str, Any]] = field(default_factory=list)
     credit_notes: list[dict[str, Any]] = field(default_factory=list)
     instalments: list[dict[str, Any]] | None = None
+    credit_requests: list[dict[str, Any]] = field(default_factory=list)  # waiting (ADR-062)
 
 
 def balance(i: Invoice) -> int:
@@ -1106,6 +1111,20 @@ async def _ivs(
                  "at": c.at.isoformat()}
                 for c in notes
             )  # fmt: skip
+            asks = (
+                await session.execute(
+                    select(CreditNoteRequest).where(
+                        CreditNoteRequest.invoice_id == i.id,
+                        CreditNoteRequest.status == "pending",
+                    )
+                )
+            ).scalars()
+            v.credit_requests.extend(
+                {"id": str(r.id), "amount_minor": r.amount_minor, "reason": r.reason,
+                 "requested_by": str(r.requested_by) if r.requested_by else None,
+                 "requested_at": r.requested_at.isoformat()}
+                for r in asks
+            )  # fmt: skip
             plan = (
                 await session.execute(
                     select(InstalmentPlan)
@@ -1189,38 +1208,149 @@ async def _settle(i: Invoice) -> None:
     i.status = "paid" if balance(i) <= 0 else "open"
 
 
-async def credit_note(
-    session: AsyncSession, invoice_id: uuid.UUID, amount_minor: int, reason: str
-) -> InvoiceView:
-    ctx = current_context()
-    i = await _invoice(session, invoice_id, lock=True)
+@dataclass(frozen=True, slots=True)
+class CreditRequestView:
+    id: uuid.UUID
+    invoice_id: uuid.UUID
+    invoice_number: str
+    amount_minor: int
+    reason: str
+    status: str
+    requested_by: uuid.UUID | None
+    requested_at: datetime
+    decided_by: uuid.UUID | None
+    decided_at: datetime | None
+    decision_note: str | None
+    credit_note_id: uuid.UUID | None
+
+
+def _crview(r: CreditNoteRequest, number: str) -> CreditRequestView:
+    return CreditRequestView(
+        r.id, r.invoice_id, number, r.amount_minor, r.reason, r.status, r.requested_by,
+        r.requested_at, r.decided_by, r.decided_at, r.decision_note, r.credit_note_id,
+    )  # fmt: skip
+
+
+def _check_credit(i: Invoice, amount_minor: int, reason: str, waiting: int = 0) -> str:
     why = " ".join(reason.split())
     if len(why) < 5:
         raise ValidationFailed("say why the invoice is reduced")
     if i.status == "void":
         raise Conflict("this invoice is void")
-    if not 0 < amount_minor <= balance(i):
-        raise ValidationFailed(f"a credit note is up to the balance ({naira(balance(i))})")
+    room = balance(i) - waiting
+    if not 0 < amount_minor <= room:
+        raise ValidationFailed(f"a credit note is up to the balance ({naira(max(room, 0))})")
+    return why
+
+
+async def request_credit_note(
+    session: AsyncSession, invoice_id: uuid.UUID, amount_minor: int, reason: str
+) -> CreditRequestView:
+    """Ask to write part of an invoice off (ADR-062). Nothing changes until an officer other
+    than the one asking approves it; write-offs already waiting count against the balance."""
+    ctx = current_context()
+    i = await _invoice(session, invoice_id, lock=True)
+    waiting = (
+        await session.execute(
+            select(func.coalesce(func.sum(CreditNoteRequest.amount_minor), 0)).where(
+                CreditNoteRequest.invoice_id == i.id, CreditNoteRequest.status == "pending"
+            )
+        )
+    ).scalar_one()
+    why = _check_credit(i, amount_minor, reason, int(waiting))
+    r = CreditNoteRequest(
+        id=uuid7(),
+        tenant_id=ctx.tenant_id,
+        scope_node_id=i.scope_node_id,
+        invoice_id=i.id,
+        amount_minor=amount_minor,
+        reason=why,
+        requested_by=ctx.user_id,
+    )
+    session.add(r)
+    await session.flush()
+    approvers = await iam.users_with(session, "finance:approve", i.scope_node_id)
+    await notifications.notify(
+        session, approvers - ({ctx.user_id} if ctx.user_id else set()), category="fees",
+        title=f"Write-off to approve: {i.number}",
+        body=f"{naira(amount_minor)}: {why}", link="/app/fees",
+        source=("credit_note_request", r.id),
+    )  # fmt: skip
+    return _crview(r, i.number)
+
+
+async def credit_requests(
+    session: AsyncSession, institution_id: uuid.UUID, *, waiting_only: bool = True
+) -> list[CreditRequestView]:
+    inst = await _institution(session, institution_id)
+    stmt = (
+        select(CreditNoteRequest, Invoice.number)
+        .join(Invoice, Invoice.id == CreditNoteRequest.invoice_id)
+        .where(Invoice.institution_id == inst.id)
+        .order_by(CreditNoteRequest.requested_at)
+    )
+    if waiting_only:
+        stmt = stmt.where(CreditNoteRequest.status == "pending")
+    return [_crview(r, n) for r, n in (await session.execute(stmt)).all()]
+
+
+async def decide_credit_note(
+    session: AsyncSession, request_id: uuid.UUID, approve: bool, note: str | None = None
+) -> CreditRequestView:
+    """Approve (the credit note is issued) or reject a write-off. Never by the officer who asked,
+    unless nobody else at the school can approve: then only after 24 hours."""
+    ctx = current_context()
+    r = (
+        await session.execute(
+            select(CreditNoteRequest).where(CreditNoteRequest.id == request_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if r is None:
+        raise NotFound("write-off not found")
+    if r.status != "pending":
+        raise Conflict("this write-off is already decided")
+    if approve and r.requested_by is not None and r.requested_by == ctx.user_id:
+        others = await iam.users_with(session, "finance:approve", r.scope_node_id) - {ctx.user_id}
+        if others or utcnow() - r.requested_at < SOLE_OFFICER_WAIT:
+            raise Forbidden(
+                "someone other than the officer who asked approves a write-off",
+                next_action="Ask another approver."
+                if others
+                else "With no other approver, confirm it yourself after 24 hours.",
+            )
+    why = " ".join((note or "").split()) or None
+    if not approve and (why is None or len(why) < 5):
+        raise ValidationFailed("say why the write-off is rejected")
+    i = await _invoice(session, r.invoice_id, lock=True)
+    if approve:
+        _check_credit(i, r.amount_minor, r.reason)  # the balance may have fallen since
+    r.decided_by, r.decided_at, r.decision_note = ctx.user_id, utcnow(), why
+    if not approve:
+        r.status = "rejected"
+        await session.flush()
+        return _crview(r, i.number)
     c = CreditNote(
         tenant_id=ctx.tenant_id,
         number=await _number(session, "CRN"),
         invoice_id=i.id,
-        amount_minor=amount_minor,
-        reason=why,
-        by_user=ctx.user_id,
+        amount_minor=r.amount_minor,
+        reason=r.reason,
+        by_user=r.requested_by,
     )
     session.add(c)
-    i.credited_minor += amount_minor
+    i.credited_minor += r.amount_minor
     await _settle(i)
     await _post(
         session,
         i.scope_node_id,
         f"Credit note {c.number} on {i.number}",
-        [(A_CREDIT, amount_minor, 0), (A_RECEIVABLE, 0, amount_minor)],
+        [(A_CREDIT, r.amount_minor, 0), (A_RECEIVABLE, 0, r.amount_minor)],
         invoice_id=i.id,
     )
     await session.flush()
-    return await get_invoice(session, i.id)
+    r.status, r.credit_note_id = "approved", c.id
+    await session.flush()
+    return _crview(r, i.number)
 
 
 async def set_instalments(
@@ -1335,12 +1465,19 @@ class PaymentIn:
     received_on: date | None = None
 
 
-async def _open_for(session: AsyncSession, learner_id: uuid.UUID) -> list[Invoice]:
+async def _open_for(session: AsyncSession, p: Payment, learner_id: uuid.UUID) -> list[Invoice]:
+    """The learner's open invoices at the school the money was paid to, never another's
+    (a payment at school A must not settle school B's bills: ADR-062)."""
     return list(
         (
             await session.execute(
                 select(Invoice)
-                .where(Invoice.learner_id == learner_id, Invoice.status == "open")
+                .where(
+                    Invoice.tenant_id == p.tenant_id,
+                    Invoice.scope_node_id == p.scope_node_id,
+                    Invoice.learner_id == learner_id,
+                    Invoice.status == "open",
+                )
                 .order_by(Invoice.due_on, Invoice.number)
                 .with_for_update()
                 .execution_options(**BYPASS)
@@ -1356,12 +1493,18 @@ async def _apply(session: AsyncSession, p: Payment) -> None:
     target: Invoice | None = None
     if p.invoice_id:
         target = await _invoice(session, p.invoice_id, lock=True)
+        if target.scope_node_id != p.scope_node_id:
+            raise Conflict(
+                "that invoice belongs to another school",
+                next_action="Record the payment at the school that issued the invoice.",
+            )
     elif p.reference:
         target = (
             await session.execute(
                 select(Invoice)
                 .where(
                     Invoice.tenant_id == ctx.tenant_id,
+                    Invoice.scope_node_id == p.scope_node_id,  # this school's invoices only
                     Invoice.number == p.reference.strip().upper(),
                 )
                 .with_for_update()
@@ -1374,7 +1517,7 @@ async def _apply(session: AsyncSession, p: Payment) -> None:
         queue.append(target)
     if learner:
         p.learner_id = learner
-        queue += [i for i in await _open_for(session, learner) if i not in queue]
+        queue += [i for i in await _open_for(session, p, learner) if i not in queue]
     plan = dom.allocate(p.amount_minor, [(i, balance(i)) for i in queue])
     journal: list[tuple[str, int, int]] = [(A_BANK, p.amount_minor, 0)]
     used = 0
@@ -1431,6 +1574,25 @@ async def _confirm(session: AsyncSession, p: Payment) -> None:
     )  # fmt: skip
 
 
+async def ensure_books_open(session: AsyncSession, scope_node_id: uuid.UUID, on: date) -> None:
+    """Refuse an entry dated in a month whose books are reconciled (ADR-062): a reconciliation
+    is a statement that the books for that month, and every month before it, are final."""
+    month = f"{on.year:04d}-{on.month:02d}"
+    closed = (
+        await session.execute(
+            select(func.max(BankReconciliation.month)).where(
+                BankReconciliation.scope_node_id == scope_node_id,
+                BankReconciliation.month >= month,
+            )
+        )
+    ).scalar_one_or_none()
+    if closed:
+        raise Conflict(
+            f"the books are reconciled up to {closed}: nothing more is dated on or before then",
+            next_action="Date it in the current month, with a note of when it really happened.",
+        )
+
+
 async def record_payment(
     session: AsyncSession, institution_id: uuid.UUID, data: PaymentIn
 ) -> PaymentView:
@@ -1447,6 +1609,12 @@ async def record_payment(
         await _learner(session, data.learner_id)
     if data.invoice_id:
         await _invoice(session, data.invoice_id)
+    received = data.received_on or today()
+    if received > today():
+        raise ValidationFailed("the date it was received cannot be in the future")
+    if received < today() - timedelta(days=366):
+        raise ValidationFailed("money received more than a year ago is recorded by the auditor")
+    await ensure_books_open(session, inst.scope_node_id, received)
     ref = (data.gateway_ref or f"CASH-{uuid7().hex[:16]}").strip()
     if (await session.execute(select(Payment.id).where(Payment.gateway_ref == ref))).first():
         raise Conflict("a payment with this reference is already recorded")
@@ -1562,7 +1730,8 @@ async def gateway_result(
     succeeded: bool,
 ) -> PaymentView | None:  # fmt: skip
     """Apply a verified gateway notification. Idempotent on the gateway reference: a repeat is
-    ignored. An amount that differs from the one started is refused (left pending)."""
+    ignored, and a success after a failure is applied. An amount that differs from the one
+    started is refused (left as it was)."""
     p = (
         await session.execute(
             select(Payment)
@@ -1572,7 +1741,9 @@ async def gateway_result(
     ).scalar_one_or_none()
     if p is None:
         return None
-    if p.status != "pending":
+    # A failed attempt is not final: the payer may retry on the same reference and succeed
+    # (ADR-062). Only a confirmed or refunded payment ignores what comes next.
+    if p.status not in ("pending", "failed") or (p.status == "failed" and not succeeded):
         return await _pview(session, p)
     if not succeeded:
         p.status = "failed"
@@ -1753,7 +1924,10 @@ async def request_refund(
 
 async def decide_refund(session: AsyncSession, refund_id: uuid.UUID, approve: bool) -> RefundView:
     ctx = current_context()
-    r = (await session.execute(select(Refund).where(Refund.id == refund_id))).scalar_one_or_none()
+    # Locked, so two approvals racing see one "requested" refund, not two (ADR-062).
+    r = (
+        await session.execute(select(Refund).where(Refund.id == refund_id).with_for_update())
+    ).scalar_one_or_none()
     if r is None:
         raise NotFound("refund not found")
     if r.status != "requested":

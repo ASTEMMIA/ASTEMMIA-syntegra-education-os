@@ -1,6 +1,6 @@
 # Development status
 
-Where the education platform stands on 18 December 2026. This mirrors CEDA §34.11 (v1.42). Every
+Where the education platform stands on 19 December 2026. This mirrors CEDA §34.11 (v1.43). Every
 row marked built has its ADR, a database migration, tests on MySQL that cover its new code and,
 where it has screens, a browser walk-through.
 
@@ -20,15 +20,21 @@ where it has screens, a browser walk-through.
 | Curriculum catalogue | Built (same branch) | Every year from Creche to doctorate has a framework: NERDC 2025 subject offerings, 219 NUC CCMAS programmes with course structures, placeholders where the source is not yet obtained, and 12 military institutions; source register with licences; topic templates and permission-gated loads with a record of each (ADR-059, migration 0048) |
 | Signed-in identity and signing key | Built (same branch) | Every page shows who is signed in (name and user name) in the top-right corner; opening it shows where they are working (the school's name, code and address) and the previous sign-in; one token signing key for every web worker ends the random sign-outs on the test server (ADR-060) |
 | School finances and teaching on the head's dashboard | Built (same branch) | Spending recorded by the bursar and approved by the head, monthly bank reconciliation, ledger dated when money moved; fees, spending, reconciliation and assignments on the head's dashboard; Attendance for officers; demonstration bursars (Abia, Army Depot) and a primary teacher, secondary teacher and university lecturer with assignments to the result sheet (ADR-061, migration 0049) |
+| Portal and billing hardening | Built (same branch) | Rate limits on sign-in codes, the providers portal's writes and the payment webhooks, with forwarded addresses trusted only from the server's own network; up to five administrators per provider (migration 0050); private schools counted in every section of the authority dashboard; green builds deployed to the test server from CI (ADR-054, ADR-055) |
+| Security pass across the portal and billing | Built (same branch) | Two people for any change to where a school's money goes and for every write-off (`finance:approve`, a 24-hour wait for a sole proprietor); payments never settle another school's invoices; refunds pay out once; card retries receipted; amount ceilings; nothing dated into a reconciled month; school workspaces end with the provider session and when an administrator is removed; invitations capped and never revealing an address; status checks without the email in the URL; notices kept in the school's own tenant; security headers on every response (ADR-062, migration 0051) |
 
 ## Open for the deployment
 * The Army's crest image and records to confirm; Army C reference data (ADR-049, ADR-051).
 * The video service and recording storage; plagiarism checks; compliance thresholds (ADR-048, ADR-050, ADR-052).
 * Textract region, the records Terraform and scanning hardware (ADR-053).
-* WAF rate limits across instances on public endpoints; more than one administrator per provider;
-  counting private schools' admissions, safeguarding, behaviour, SEND and compliance across the
-  regulatory link; a HawkScan run against a deployment (ADR-054). HawkScan could not run in the
-  build environment: no API key was available there.
+* WAF rate limits across instances on public endpoints (each process limits on its own today);
+  a HawkScan run against a deployment (ADR-054, ADR-062). HawkScan could not run in the build
+  environment: no API key was available there.
+* Verifying a school's Paystack key with Paystack before its approval; maker-checker on the
+  regulator's registration decisions; a pending provider's re-sign-up replacing unconfirmed
+  details (ADR-062).
+* The one-time AWS set-up for deploys from CI: run `deploy/aws-free-tier/setup-github-deploy.sh`
+  and set the repository variable `AWS_DEPLOY_ROLE_ARN`.
 * Paystack accounts, secret keys and Dedicated Virtual Accounts for each school and the regulator;
   the registration fee amount; Flutterwave, Remita and Monnify (ADR-055).
 * Where each State's works department sits (granting WRK); ClamAV `StreamMaxLength` of at least

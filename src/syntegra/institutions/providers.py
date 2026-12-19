@@ -33,6 +33,7 @@ from syntegra.core.events import EventEnvelope
 from syntegra.core.ids import uuid7
 from syntegra.governance import api as governance
 from syntegra.iam import api as iam
+from syntegra.iam import auth as iam_auth
 from syntegra.iam.models import AppUser
 from syntegra.institutions import events, registration
 from syntegra.institutions.models import (
@@ -772,6 +773,10 @@ async def register(
 
 MAX_ADMINS = 5  # founding account included
 INVITE_TTL = timedelta(hours=72)
+# Invitations a provider may send in a day, whatever became of them: removing one does not free
+# another email (ADR-062), so the portal cannot be used to flood or phish an address.
+INVITES_PER_DAY = 10
+ADMIN_NOTICE_PURPOSE = "provider-admin-notice"
 ADMIN_PURPOSE = "provider-administrator-invitation"
 
 
@@ -871,15 +876,23 @@ async def invite_administrator(
         raise Conflict(f"a provider has at most {MAX_ADMINS} administrators")
     if address == p.email or any(a.email == address for a in live):
         raise Conflict("this address is already an administrator or invited")
-    if (
+    today_sent = sum(1 for a in rows if a.invited_at > utcnow() - timedelta(days=1))
+    if today_sent >= INVITES_PER_DAY:
+        raise Conflict(
+            f"a provider sends at most {INVITES_PER_DAY} invitations a day",
+            next_action="Try again tomorrow.",
+        )
+    # Whether the address already has an account is never said (ADR-062): the answer is the same
+    # either way, and only the address's owner learns, by email, that it cannot be used.
+    taken = (
         await iam.user_by_login(session, ctx.tenant_id, address) is not None
         or (
             await session.execute(
                 select(PrivateProvider.id).where(PrivateProvider.email == address)
             )
         ).first()
-    ):
-        raise Conflict("this address already has an account here; use another address")
+        is not None
+    )
     token = secrets.token_urlsafe(32)
     a = ProviderAdministrator(
         tenant_id=p.tenant_id,
@@ -895,6 +908,25 @@ async def invite_administrator(
     )
     session.add(a)
     await session.flush()
+    if taken:
+        a.invite_token_hash = _hash(secrets.token_urlsafe(32))  # never sent: it cannot be used
+        queue_email(
+            session,
+            tenant_id=ctx.tenant_id,
+            purpose=ADMIN_NOTICE_PURPOSE,
+            to=address,
+            subject="An invitation to the providers portal could not be used",
+            body=(
+                f"Someone at {p.name} ({p.reference}) tried to add this address as an "
+                "administrator on the private education providers portal. It already has an "
+                "account there, so it cannot be used for this.\n\nIf you are their colleague, "
+                "ask them to invite another address. If you did not expect this, ignore this "
+                "email: nothing has changed.\n"
+            ),
+        )
+        _event(session, p, events.PROVIDER_ADMIN_INVITED, administrator_id=str(a.id))
+        await session.flush()
+        return next(v for v in await administrators(session, p) if v.id == a.id)
     queue_email(
         session,
         tenant_id=ctx.tenant_id,
@@ -967,6 +999,8 @@ async def remove_administrator(
             user.status = "suspended"  # every request checks this: the sessions end at once
         for g in await iam.grants_for(session, a.user_id):
             await iam.revoke_grant(session, g.grant_id, reason="provider administrator removed")
+        # And their sessions are revoked, so any school workspace opened from them ends too.
+        await iam_auth.revoke_user_sessions(session, a.user_id, "administrator_removed")
     _event(session, p, events.PROVIDER_ADMIN_REMOVED, administrator_id=str(a.id), reason=why)
     await session.flush()
     return next(v for v in await administrators(session, p) if v.id == a.id)
