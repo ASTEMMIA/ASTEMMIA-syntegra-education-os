@@ -547,7 +547,7 @@ async def load_activity(
             out.days = sorted(set(out.days) | taken_days)
             # The first two tests of the current term, for every core subject of each class.
             for c in [] if missing_only else classes:
-                term = await attendance.term_on(session, c.session_id, today_local)
+                term = await attendance.latest_term(session, c.session_id, today_local)
                 if term is None:
                     continue
                 offerings = (

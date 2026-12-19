@@ -92,6 +92,26 @@ async def term_on(session: AsyncSession, session_id: uuid.UUID, on: date) -> Aca
     ).scalar_one_or_none()
 
 
+async def latest_term(
+    session: AsyncSession, session_id: uuid.UUID, on: date
+) -> AcademicPeriod | None:
+    """The term containing the date, or in a holiday the most recent term already begun: the
+    term whose work is current (demonstration data loaded over Christmas belongs to the first
+    term, not to none)."""
+    return (
+        await term_on(session, session_id, on)
+        or (
+            await session.execute(
+                select(AcademicPeriod)
+                .where(AcademicPeriod.parent_id == session_id, AcademicPeriod.starts_on <= on)
+                .order_by(AcademicPeriod.starts_on.desc())
+                .limit(1)
+                .execution_options(**BYPASS)
+            )
+        ).scalar_one_or_none()
+    )
+
+
 async def closure_on(session: AsyncSession, scope_id: uuid.UUID, on: date) -> str | None:
     """Why there is no school at this scope on this day, if a closure covers it."""
     scopes = await governance.ancestor_ids(session, scope_id) | {scope_id}
