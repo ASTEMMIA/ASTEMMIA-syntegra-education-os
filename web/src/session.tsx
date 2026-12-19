@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, clearSession, getScope, hasSession, setScope, signOut as apiSignOut, whenSignedOut, type Tokens, setSession } from "./api";
+import { termFor, translate } from "./i18n";
 import type { Institution, Items, Me } from "./types";
 
 const INST_KEY = "syn.institution";
@@ -16,6 +17,11 @@ interface Session {
   signOut: () => Promise<void>;
   switchScope: (scopeId: string) => Promise<void>;
   chooseInstitution: (id: string) => void;
+  /** The text in the user's language (ADR-068). */
+  t: (text: string) => string;
+  /** The school's own word for a platform term ("class", "head"...). */
+  term: (key: string) => string;
+  setLocale: (locale: string) => Promise<void>;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -110,6 +116,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await load();
       },
       chooseInstitution: (id) => setInstId(id),
+      t: (text) => translate(me?.locale, text),
+      term: (key) => termFor(me?.terms, me?.locale, key),
+      setLocale: async (locale) => {
+        await api("/v1/me/locale", { method: "PUT", json: { locale } });
+        if (me) setMe({ ...me, locale });
+      },
     };
   }, [status, me, institutions, instId, ended, load]);
 

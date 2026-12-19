@@ -48,6 +48,8 @@ class AppUser(Base, Audited):
     idp_subject: Mapped[str | None] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="active")
     mfa_required: Mapped[bool] = mapped_column(nullable=False, default=True)
+    # The interface language the user chose (ADR-068): en, ha, yo, ig or fr; None is English.
+    locale: Mapped[str | None] = mapped_column(String(8))
     created_at: Mapped[datetime] = mapped_column(nullable=False, default=utcnow)
 
 

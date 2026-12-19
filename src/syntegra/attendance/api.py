@@ -673,6 +673,31 @@ async def school_day(session: AsyncSession, institution_id: uuid.UUID, on: date)
     return SchoolDay(inst.id, on, reason, out)
 
 
+@dataclass(frozen=True, slots=True)
+class DayMark:
+    learner_id: uuid.UUID
+    class_id: uuid.UUID
+    session: str
+    status: str
+    code: str | None
+    minutes_late: int | None
+
+
+async def day_marks(session: AsyncSession, institution_id: uuid.UUID, on: date) -> list[DayMark]:
+    """Every learner mark on the school's registers for a day (integrations, ADR-068)."""
+    inst = await _institution(session, institution_id)
+    rows = await session.execute(
+        select(Register.class_group_id, Register.session, LearnerMark)
+        .join(LearnerMark, LearnerMark.register_id == Register.id)
+        .where(Register.institution_id == inst.id, Register.on_date == on)
+        .order_by(Register.class_group_id, Register.session)
+        .execution_options(**BYPASS)
+    )
+    return [
+        DayMark(m.learner_id, cid, sess, m.status, m.code, m.minutes_late) for cid, sess, m in rows
+    ]
+
+
 # --------------------------------------------------------------------------- staff
 
 

@@ -60,6 +60,8 @@ async def test_three_teachers_from_assignment_to_result_sheet(sm, world):
     assert all(x.startswith("Mathematics, JSS") for x in sec.subjects)
     assert lec.institution == "TEST Pilot University" and len(lec.subjects) == 2
     assert out.courses_offered >= 5 and out.registrations == 10
+    # School set-up (ADR-068): each demonstration school's learners are in houses, once.
+    assert prim.houses > 0 and sec.houses > 0 and lec.houses == 0
     for t in out.teachers:
         assert t.assignments == 3 and t.submissions > t.marked > t.posted > 0
     async with sm() as s, as_(a, scope=a.tenant.root_scope_node_id):
@@ -73,7 +75,7 @@ async def test_three_teachers_from_assignment_to_result_sheet(sm, world):
         again = await teaching_demo.load_teachers(
             s, a.tenant.id, "abia.example", prefix="TEST Pilot"
         )
-    assert [(t.assignments, t.submissions) for t in again.teachers] == [(0, 0)] * 3
+    assert [(t.assignments, t.submissions, t.houses) for t in again.teachers] == [(0, 0, 0)] * 3
     assert again.courses_offered == 0 and again.registrations == 0
     # The school's summary, for the head's dashboard.
     async with sm() as s, s.begin(), as_(a, scope=a.tenant.root_scope_node_id):

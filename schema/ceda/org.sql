@@ -183,6 +183,36 @@ CREATE TABLE org.service_person (
 
 CREATE INDEX ix_service_person_tenant_id_person_id ON org.service_person (tenant_id, person_id);
 
+CREATE TABLE org.custom_field (
+	institution_id BINARY(16) NOT NULL, 
+	entity VARCHAR(8) NOT NULL, 
+	code VARCHAR(40) NOT NULL, 
+	label VARCHAR(80) NOT NULL, 
+	kind VARCHAR(8) NOT NULL, 
+	choices JSON, 
+	required BOOL NOT NULL, 
+	`sensitive` BOOL NOT NULL, 
+	position INTEGER NOT NULL, 
+	active BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_custom_field PRIMARY KEY (id), 
+	CONSTRAINT uq_custom_field_institution_id_entity_code UNIQUE (institution_id, entity, code), 
+	CONSTRAINT ck_custom_field_entity CHECK (entity IN ('learner','staff')), 
+	CONSTRAINT ck_custom_field_kind CHECK (kind IN ('text','number','date','yesno','choice')), 
+	CONSTRAINT fk_custom_field_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_custom_field_tenant_id_institution_id_entity_active ON org.custom_field (tenant_id, institution_id, entity, active);
+
 CREATE TABLE org.institution_body_link (
 	institution_id BINARY(16) NOT NULL, 
 	body_id BINARY(16) NOT NULL, 
@@ -431,6 +461,49 @@ CREATE INDEX ix_registration_application_tenant_id_location_key_name_key ON org.
 
 CREATE INDEX ix_registration_application_tenant_id_status ON org.registration_application (tenant_id, status);
 
+CREATE TABLE org.saved_list (
+	institution_id BINARY(16) NOT NULL, 
+	owner_user_id BINARY(16) NOT NULL, 
+	name VARCHAR(80) NOT NULL, 
+	kind VARCHAR(8) NOT NULL, 
+	criteria JSON, 
+	shared BOOL NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_saved_list PRIMARY KEY (id), 
+	CONSTRAINT ck_saved_list_kind CHECK (kind IN ('static','filter')), 
+	CONSTRAINT fk_saved_list_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_saved_list_tenant_id_institution_id_owner_user_id ON org.saved_list (tenant_id, institution_id, owner_user_id);
+
+CREATE TABLE org.terminology (
+	institution_id BINARY(16) NOT NULL, 
+	term VARCHAR(24) NOT NULL, 
+	label VARCHAR(40) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_terminology PRIMARY KEY (id), 
+	CONSTRAINT uq_terminology_institution_id_term UNIQUE (institution_id, term), 
+	CONSTRAINT fk_terminology_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE org.application_document (
 	application_id BINARY(16) NOT NULL, 
 	kind VARCHAR(16) NOT NULL, 
@@ -457,6 +530,27 @@ CREATE TABLE org.application_document (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_application_document_tenant_id_application_id ON org.application_document (tenant_id, application_id);
+
+CREATE TABLE org.custom_value (
+	field_id BINARY(16) NOT NULL, 
+	subject_id BINARY(16) NOT NULL, 
+	value VARCHAR(500) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_custom_value PRIMARY KEY (id), 
+	CONSTRAINT uq_custom_value_field_id_subject_id UNIQUE (field_id, subject_id), 
+	CONSTRAINT fk_custom_value_field_id_custom_field FOREIGN KEY(field_id) REFERENCES org.custom_field (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_custom_value_tenant_id_subject_id ON org.custom_value (tenant_id, subject_id);
 
 CREATE TABLE org.nacoe_intake (
 	programme_id BINARY(16) NOT NULL, 
@@ -509,3 +603,22 @@ CREATE TABLE org.naec_enrolment (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE INDEX ix_naec_enrolment_tenant_id_person_id ON org.naec_enrolment (tenant_id, person_id);
+
+CREATE TABLE org.saved_list_member (
+	list_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_saved_list_member PRIMARY KEY (id), 
+	CONSTRAINT uq_saved_list_member_list_id_learner_id UNIQUE (list_id, learner_id), 
+	CONSTRAINT fk_saved_list_member_list_id_saved_list FOREIGN KEY(list_id) REFERENCES org.saved_list (id), 
+	CONSTRAINT fk_saved_list_member_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

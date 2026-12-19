@@ -90,6 +90,7 @@ from syntegra.web.routers import (
     records_capture,
     reissue,
     safeguarding,
+    school_setup,
     spa,
     staff,
     wellbeing,
@@ -222,6 +223,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(infrastructure.telemetry)
     app.include_router(inspection.router)
     app.include_router(safeguarding.router)
+    app.include_router(school_setup.router)
+    app.include_router(school_setup.integration)
     app.include_router(wellbeing.router)
     app.include_router(inclusion.router)
     app.include_router(entrance.router)

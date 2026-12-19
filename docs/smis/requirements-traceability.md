@@ -98,10 +98,10 @@ attendance are built first, as the owner asked.
 | SMIS-PLT-003 | Secure, cloud-hosted, role-based access | Covered | ADR-006, ADR-016, ADR-057 |
 | SMIS-PLT-004 | RESTful API for integrations | Covered | FastAPI with OpenAPI (ADR-001) |
 | SMIS-PLT-005 | Integration with Wonde and SEQTA | Out of scope | UK/AU products; the API serves the same purpose |
-| SMIS-PLT-006 | Custom fields on records, and school terminology | Missing | Structure files rename levels (ADR-011); no custom fields |
-| SMIS-PLT-007 | Multi-lingual interface | Missing | English only |
+| SMIS-PLT-006 | Custom fields on records, and school terminology | Covered | ADR-068: text, number, date, yes/no and choice fields on learner and staff records (required, sensitive); the school's own words for twelve terms |
+| SMIS-PLT-007 | Multi-lingual interface | Partial | ADR-068: each user picks English, Hausa, Yorùbá, Igbo or French; the navigation and page frame are translated (first drafts for native-speaker review); screens move into the packs page by page |
 | SMIS-PLT-008 | Multi-site groups with group-wide reporting | Covered | Scopes and the monitoring dashboard (ADR-010, ADR-031); providers' several schools (ADR-054) |
-| SMIS-PLT-009 | Export of group reporting to BI tools such as Power BI | Missing | — |
+| SMIS-PLT-009 | Export of group reporting to BI tools such as Power BI | Partial | ADR-068: read-only API keys give a school's roll, staff, attendance and approved results as JSON or CSV for BI tools; group-wide (State) keys open |
 | SMIS-PLT-010 | Alerts module: configurable alerts to staff | Partial | Notifications (ADR-034); no school-defined alert rules |
 | SMIS-PLT-011 | Standard surveys and consent forms | Missing | See SMIS-BEH-012 (forms) |
 
@@ -112,7 +112,7 @@ attendance are built first, as the owner asked.
 | SMIS-SIS-001 | Central pupil record built up over time (academic, attendance, behaviour) | Covered | Learner 360 (ADR-046) |
 | SMIS-SIS-002 | Status categories: prospective, new intake, current, leavers, past | Partial | Enrolment statuses; "prospective" arrives with enquiries (SMIS-ADM-001) |
 | SMIS-SIS-003 | Search pupils by year, form, house and user-defined parameters | Partial | Search by name, LRN, admission number; no houses or filters |
-| SMIS-SIS-004 | Houses and user-defined custom groups (teams, trips) | Missing | — |
+| SMIS-SIS-004 | Houses and user-defined custom groups (teams, trips) | Covered | ADR-068: a house is a choice field on learner records; teams and trips are saved lists, picked by hand or kept as a filter |
 | SMIS-SIS-005 | Medical, dietary/catering, transport and care information | Missing | SEND holds needs (ADR-043); no medical record |
 | SMIS-SIS-006 | Unlimited contacts per pupil with priority, relationship and communication preferences | Covered | Guardians with priority, parental responsibility, court order (ADR-029); preferences in ADR-034 |
 | SMIS-SIS-007 | Organisation contacts (other schools, doctors, suppliers) | Missing | — |
@@ -367,7 +367,7 @@ Requirements found by the phase-one research, each marked "research" and assesse
 | SMIS-PLT-R01 | Multi-level tenant hierarchy (State, LGA or zone, school; Army directorate, command school) with roll-up (research) | Covered | Governance scope tree and roll-ups (ADR-009, ADR-049) |
 | SMIS-PLT-R02 | Configurable session and term calendar (three terms, mid-term breaks, public holidays) per tenant and school (research) | Partial | Sessions and terms; holidays and breaks per school open |
 | SMIS-PLT-R03 | Provider-neutral messaging (Termii, Africa's Talking, Infobip, WhatsApp Cloud) with failover (research) | Partial | SMS sender abstraction; WhatsApp and failover open |
-| SMIS-PLT-R04 | Locale packs for en-NG, Hausa, Yoruba, Igbo and French, including subject names and attendance codes (research) | Missing | Phase one, multilingual labels |
+| SMIS-PLT-R04 | Locale packs for en-NG, Hausa, Yoruba, Igbo and French, including subject names and attendance codes (research) | Partial | ADR-068: the five packs exist for the navigation and page frame; subject names and attendance codes not yet in them |
 | SMIS-PLT-R05 | Page-weight budget (under 200 KB per register screen) and a data-saver mode (research) | Missing | Phase one |
 | SMIS-SIS-R01 | Learner NIN, state of origin, LGA, religion and NECO special-needs category (research) | Partial | NIN and origin in the person record; religion and NECO category open |
 | SMIS-SIS-R02 | Medical-centre log: visits, medication given, allergies, conditions (research) | Partial | Health records (health router); visit log open |
@@ -402,8 +402,8 @@ Requirements found by the phase-one research, each marked "research" and assesse
 |------|---|---|---|---|---|
 | ADM | 32 | 4 | 0 | 0 | 36 |
 | ATT | 20 | 4 | 0 | 0 | 24 |
-| PLT | 6 | 3 | 6 | 1 | 16 |
-| SIS | 5 | 7 | 4 | 0 | 16 |
+| PLT | 7 | 6 | 2 | 1 | 16 |
+| SIS | 6 | 7 | 3 | 0 | 16 |
 | DMS | 2 | 4 | 0 | 0 | 6 |
 | COM | 3 | 3 | 11 | 1 | 18 |
 | RPT | 0 | 3 | 3 | 0 | 6 |
@@ -423,7 +423,7 @@ Requirements found by the phase-one research, each marked "research" and assesse
 | EST | 0 | 5 | 9 | 0 | 14 |
 | SEC | 0 | 4 | 5 | 0 | 9 |
 | A11Y | 0 | 2 | 0 | 0 | 2 |
-| **All** | **102** | **71** | **81** | **5** | **259** |
+| **All** | **104** | **74** | **76** | **5** | **259** |
 
 ## Phased build plan
 

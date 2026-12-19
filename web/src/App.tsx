@@ -1,4 +1,8 @@
 import type { Me } from "./types";
+import { useEffect, useState } from "react";
+import { LOCALES } from "./i18n";
+import { SchoolSetupPage } from "./pages/SchoolSetup";
+import { ListsPage, ListPage } from "./pages/Lists";
 import { ExamSeriesPage, ExternalExamsPage } from "./pages/ExternalExams";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router";
 import { useSession } from "./session";
@@ -78,6 +82,10 @@ function Shell({ children }: { children: React.ReactNode }) {
   const loc = useLocation();
   const unread = useUnread();
   const notices = useNotificationCount();
+  // The page's language for screen readers and spell-checkers (WCAG 3.1.1).
+  useEffect(() => {
+    document.documentElement.lang = me.locale && me.locale !== "en" ? me.locale : "en-NG";
+  }, [me.locale]);
   const { familyOnly: parentOnly, parent, student } = family(me.grants);
   const inRecords = !parentOnly && RECORDS.some((p) => (p === "/" ? loc.pathname === "/" : loc.pathname.startsWith(p)));
   const teacher = me.grants.some((g) => g.role === "TCH");
@@ -109,6 +117,8 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/learners", label: "Learners", show: s.can("learner:register") || (s.can("learner:view") && s.cell("learner:view") !== "C") },
     { to: "/admissions", label: "Admissions", show: s.can("learner:register", "admission:decide") },
     { to: "/photos", label: "Photos", show: s.can("learner:register", "staff:edit", "staff:view") },
+    { to: "/lists", label: "Lists", show: s.can("learner:view", "learner:register") },
+    { to: "/school-setup", label: "School set-up", show: s.can("school_setup:manage", "integration:manage") },
     { to: "/classes", label: "Classes", show: s.can("class:manage", "teaching:assign", "learner:register") },
     { to: "/my-classes", label: "My classes", show: me.grants.some((g) => g.role === "TCH") },
     { to: "/courses", label: "Courses and lectures", show: teacher },
@@ -145,52 +155,52 @@ function Shell({ children }: { children: React.ReactNode }) {
             </span>
           </span>
           <nav aria-label="Main">
-            {parentOnly && student && <NavLink to="/my-record">My record</NavLink>}
-            {parentOnly && student && <NavLink to="/learning">My learning</NavLink>}
-            {parentOnly && <NavLink to="/courses">Courses and lectures</NavLink>}
-            {parentOnly && parent && <NavLink to="/children">My children</NavLink>}
-            {parentOnly && parent && <NavLink to="/fees">Fees</NavLink>}
-            {parentOnly && <NavLink to="/my-behaviour">{student ? "Behaviour and check-in" : "Behaviour"}</NavLink>}
-            {parentOnly && <NavLink to="/my-send">{student ? "My support" : "Support"}</NavLink>}
-            {parentOnly && parent && <NavLink to="/my-entrance">Entrance exams</NavLink>}
-            {parentOnly && parent && me.tenant_code === "NG-ARMY" && <NavLink to="/army/wards">Army sponsor</NavLink>}
-            {parentOnly && <NavLink to="/certificates/mine">Certificates</NavLink>}
+            {parentOnly && student && <NavLink to="/my-record">{s.t("My record")}</NavLink>}
+            {parentOnly && student && <NavLink to="/learning">{s.t("My learning")}</NavLink>}
+            {parentOnly && <NavLink to="/courses">{s.t("Courses and lectures")}</NavLink>}
+            {parentOnly && parent && <NavLink to="/children">{s.t("My children")}</NavLink>}
+            {parentOnly && parent && <NavLink to="/fees">{s.t("Fees")}</NavLink>}
+            {parentOnly && <NavLink to="/my-behaviour">{s.t(student ? "Behaviour and check-in" : "Behaviour")}</NavLink>}
+            {parentOnly && <NavLink to="/my-send">{s.t(student ? "My support" : "Support")}</NavLink>}
+            {parentOnly && parent && <NavLink to="/my-entrance">{s.t("Entrance exams")}</NavLink>}
+            {parentOnly && parent && me.tenant_code === "NG-ARMY" && <NavLink to="/army/wards">{s.t("Army sponsor")}</NavLink>}
+            {parentOnly && <NavLink to="/certificates/mine">{s.t("Certificates")}</NavLink>}
             <NavLink to="/messages">
-              Messages
+              {s.t("Messages")}
               {unread > 0 && (
                 <span className="nav-count" aria-label={`${unread} unread`}>
                   {unread > 99 ? "99+" : unread}
                 </span>
               )}
             </NavLink>
-            {s.can("monitoring:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army" end>Army education</NavLink>}
-            {s.can("monitoring:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/performance">Army dashboard</NavLink>}
-            {!parentOnly && s.can("army_ward:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/wards">Wards of personnel</NavLink>}
-            {!parentOnly && s.can("army_posting:manage") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/postings">Postings</NavLink>}
-            {!parentOnly && s.can("naec_course:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/courses">NAEC courses</NavLink>}
+            {s.can("monitoring:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army" end>{s.t("Army education")}</NavLink>}
+            {s.can("monitoring:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/performance">{s.t("Army dashboard")}</NavLink>}
+            {!parentOnly && s.can("army_ward:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/wards">{s.t("Wards of personnel")}</NavLink>}
+            {!parentOnly && s.can("army_posting:manage") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/postings">{s.t("Postings")}</NavLink>}
+            {!parentOnly && s.can("naec_course:view") && me.tenant_code === "NG-ARMY" && <NavLink to="/army/courses">{s.t("NAEC courses")}</NavLink>}
             {!parentOnly && s.can("nacoe:manage") && me.tenant_code === "NG-ARMY" &&
-              (s.institution?.level_codes.includes("nce") || s.can("naec_course:view")) && <NavLink to="/army/nacoe">NACOE</NavLink>}
-            {s.can("monitoring:view") && <NavLink to="/monitoring">Monitoring</NavLink>}
-            {!parentOnly && s.cell("institution:edit") === "Y" && <NavLink to="/registrations">Private schools</NavLink>}
-            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure" end>Infrastructure</NavLink>}
-            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure/repairs">Repairs</NavLink>}
-            {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">Inspections</NavLink>}
-            {s.can("message:moderate") && <NavLink to="/moderation">Reports</NavLink>}
+              (s.institution?.level_codes.includes("nce") || s.can("naec_course:view")) && <NavLink to="/army/nacoe">{s.t("NACOE")}</NavLink>}
+            {s.can("monitoring:view") && <NavLink to="/monitoring">{s.t("Monitoring")}</NavLink>}
+            {!parentOnly && s.cell("institution:edit") === "Y" && <NavLink to="/registrations">{s.t("Private schools")}</NavLink>}
+            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure" end>{s.t("Infrastructure")}</NavLink>}
+            {!parentOnly && s.can("infrastructure:view") && <NavLink to="/infrastructure/repairs">{s.t("Repairs")}</NavLink>}
+            {!parentOnly && s.can("inspection:view", "inspection:configure") && <NavLink to="/inspections">{s.t("Inspections")}</NavLink>}
+            {s.can("message:moderate") && <NavLink to="/moderation">{s.t("Reports")}</NavLink>}
             {!parentOnly &&
               school.filter((n) => n.show).map((n) => (
                 <NavLink key={n.to} to={n.to}>
-                  {n.label}
+                  {s.t(n.label)}
                 </NavLink>
               ))}
             {!parentOnly && (
               <Link to="/" className={inRecords ? "active" : ""} aria-current={inRecords ? "page" : undefined}>
-                Records
+                {s.t("Records")}
               </Link>
             )}
           </nav>
           <div className="who">
             <label className="sr" htmlFor="scope">
-              Working at
+              {s.t("Working at")}
             </label>
             <div className="who-row">
               <select id="scope" value={me.active_scope_id} onChange={(e) => void s.switchScope(e.target.value)}>
@@ -200,7 +210,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                   </option>
                 ))}
               </select>
-              <NavLink to="/notifications" className="bell" aria-label={notices > 0 ? `Notifications, ${notices} unread` : "Notifications"}>
+              <NavLink to="/notifications" className="bell" aria-label={notices > 0 ? `${s.t("Notifications")}, ${notices} unread` : s.t("Notifications")}>
                 <span aria-hidden="true">🔔</span>
                 {notices > 0 && (
                   <span className="nav-count" aria-hidden="true">
@@ -211,8 +221,9 @@ function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="who-row">
               <IdentityMenu me={me} />
+              <LanguagePicker />
               <button className="link" onClick={() => void s.signOut()}>
-                Sign out
+                {s.t("Sign out")}
               </button>
             </div>
           </div>
@@ -223,7 +234,7 @@ function Shell({ children }: { children: React.ReactNode }) {
           <div className="subnav-inner">
             {records.filter((n) => n.show).map((n) => (
               <NavLink key={n.to} to={n.to} end={n.to === "/"}>
-                {n.label}
+                {s.t(n.label)}
               </NavLink>
             ))}
           </div>
@@ -237,13 +248,41 @@ function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
+function LanguagePicker() {
+  const s = useSession();
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <label className="sr" htmlFor="language">
+        {s.t("Language")}
+      </label>
+      <select
+        id="language"
+        className="lang"
+        value={s.me?.locale ?? "en"}
+        disabled={busy}
+        onChange={(e) => {
+          setBusy(true);
+          void s.setLocale(e.target.value).finally(() => setBusy(false));
+        }}
+      >
+        {LOCALES.map((l) => (
+          <option key={l.code} value={l.code} lang={l.code}>
+            {l.name}
+          </option>
+        ))}
+      </select>
+    </>
+  );
+}
+
 function InstitutionBar() {
   const s = useSession();
   if (s.institutions.length <= 1) {
     return s.institution ? (
       <div className="inst-bar">
         <Emblem code={s.me?.tenant_code} size={48} />
-        <span className="eyebrow">Institution</span> <strong>{s.institution.name}</strong>{" "}
+        <span className="eyebrow">{s.t("Institution")}</span> <strong>{s.institution.name}</strong>{" "}
         <span className="muted mono">{s.institution.institution_code}</span>
       </div>
     ) : null;
@@ -252,10 +291,10 @@ function InstitutionBar() {
     <div className="inst-bar">
       <Emblem code={s.me?.tenant_code} size={48} />
       <label className="eyebrow" htmlFor="inst">
-        Institution
+        {s.t("Institution")}
       </label>
       <select id="inst" value={s.institution?.id ?? ""} onChange={(e) => s.chooseInstitution(e.target.value)}>
-        <option value="">All institutions in scope (search only)</option>
+        <option value="">{s.t("All institutions in scope (search only)")}</option>
         {s.institutions.map((i) => (
           <option key={i.id} value={i.id}>
             {i.name} · {i.lga}
@@ -326,6 +365,9 @@ export function App() {
         <Route path="/results" element={<ResultsPage />} />
         <Route path="/exam-timetable" element={<ExamTimetablePage />} />
         <Route path="/exam-papers/:id/marks" element={<PaperMarksPage />} />
+        <Route path="/school-setup" element={<SchoolSetupPage />} />
+        <Route path="/lists" element={<ListsPage />} />
+        <Route path="/lists/:id" element={<ListPage />} />
         <Route path="/external-exams" element={<ExternalExamsPage />} />
         <Route path="/external-exams/:id" element={<ExamSeriesPage />} />
         <Route path="/entrance" element={<EntrancePage />} />

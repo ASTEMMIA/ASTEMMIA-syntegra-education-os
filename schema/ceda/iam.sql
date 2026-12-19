@@ -10,6 +10,7 @@ CREATE TABLE iam.app_user (
 	idp_subject VARCHAR(255), 
 	status VARCHAR(16) NOT NULL, 
 	mfa_required BOOL NOT NULL, 
+	locale VARCHAR(8), 
 	created_at DATETIME(6) NOT NULL, 
 	CONSTRAINT pk_app_user PRIMARY KEY (id), 
 	CONSTRAINT uq_app_user_tenant_id_login UNIQUE (tenant_id, login), 
@@ -165,6 +166,34 @@ CREATE TABLE iam.role_permission (
 	CONSTRAINT ck_role_permission_cell CHECK (cell IN ('Y','P','C','A')), 
 	CONSTRAINT fk_role_permission_role_id_role FOREIGN KEY(role_id) REFERENCES iam.`role` (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE iam.api_key (
+	institution_id BINARY(16) NOT NULL, 
+	name VARCHAR(80) NOT NULL, 
+	prefix VARCHAR(16) NOT NULL, 
+	secret_hash VARCHAR(64) NOT NULL, 
+	scopes JSON NOT NULL, 
+	expires_at DATETIME(6) NOT NULL, 
+	revoked_at DATETIME(6), 
+	revoked_by BINARY(16), 
+	last_used_at DATETIME(6), 
+	uses INTEGER NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_api_key PRIMARY KEY (id), 
+	CONSTRAINT uq_api_key_prefix UNIQUE (prefix), 
+	CONSTRAINT fk_api_key_institution_id_institution FOREIGN KEY(institution_id) REFERENCES org.institution (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE INDEX ix_api_key_tenant_id_institution_id ON iam.api_key (tenant_id, institution_id);
 
 CREATE TABLE iam.refresh_token (
 	id BINARY(16) NOT NULL, 

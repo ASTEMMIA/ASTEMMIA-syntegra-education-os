@@ -16,6 +16,7 @@ from syntegra.iam.domain import evaluate
 from syntegra.institutions import api as institutions
 from syntegra.platform.audit_store import verify_day
 from syntegra.platform.models import AuditEvent
+from syntegra.schoolsetup import api as setup
 from syntegra.web.deps import UowDep
 from syntegra.web.schemas import AuditEventOut, AuditVerifyOut, ChainBreakOut, GrantOut, MeOut
 
@@ -68,6 +69,12 @@ async def me(uow: UowDep) -> MeOut:
             for g in grants
         ],
         permissions_here=here,
+        locale=await iam.locale_of(uow.session, uow.principal.user_id),
+        terms={
+            t.term: t.label
+            for t in (await setup.terminology(uow.session, school.id) if school else [])
+            if t.changed
+        },
     )
 
 

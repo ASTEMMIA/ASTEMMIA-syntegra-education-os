@@ -753,6 +753,64 @@ async def class_list(session: AsyncSession, class_id: uuid.UUID) -> list[MemberV
 
 
 @dataclass(frozen=True, slots=True)
+class RollLine:
+    learner_id: uuid.UUID
+    learner_number: str
+    surname: str
+    first_name: str
+    sex: str
+    date_of_birth: date | None
+    year_code: str
+    class_id: uuid.UUID | None
+    class_name: str | None
+    admission_number: str | None
+    demo: bool
+
+
+async def school_roll(session: AsyncSession, institution_id: uuid.UUID) -> list[RollLine]:
+    """Every learner on the school's roll now, with year and class. The caller must already
+    have reached the institution in its own scope; the roll is read for that school only."""
+    rows = (
+        await session.execute(
+            select(Enrolment, Learner, Person, ClassGroup)
+            .join(Learner, Learner.id == Enrolment.learner_id)
+            .join(Person, Person.id == Learner.person_id)
+            .outerjoin(
+                ClassMembership,
+                (ClassMembership.enrolment_id == Enrolment.id) & ClassMembership.valid_to.is_(None),
+            )
+            .outerjoin(ClassGroup, ClassGroup.id == ClassMembership.class_group_id)
+            .where(Enrolment.institution_id == institution_id, Enrolment.status == "active")
+            .order_by(Enrolment.year_code, Person.family_name, Person.given_name)
+            .execution_options(**_bypass())
+        )
+    ).all()
+    return [
+        RollLine(
+            ln.id,
+            ln.learner_number,
+            p.family_name,
+            p.given_name,
+            p.sex_at_registration,
+            p.date_of_birth,
+            e.year_code,
+            c.id if c else None,
+            c.name if c else None,
+            e.admission_number,
+            mdm.is_demo(p.source_system),
+        )
+        for e, ln, p, c in rows
+    ]
+
+
+async def current_institution(session: AsyncSession, learner_id: uuid.UUID) -> uuid.UUID | None:
+    """The school the learner is enrolled at now, if any. Callers check access to the learner
+    first (the enrolment is read past the scope filter)."""
+    e = await _active(session, learner_id)
+    return e.institution_id if e else None
+
+
+@dataclass(frozen=True, slots=True)
 class PromotionResult:
     promoted: int
     repeated: int

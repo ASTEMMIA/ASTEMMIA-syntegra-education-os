@@ -248,6 +248,25 @@ async def person_of_user(session: AsyncSession, user_id: uuid.UUID | None) -> uu
     ).scalar_one_or_none()
 
 
+LOCALES = ("en", "ha", "yo", "ig", "fr")
+
+
+async def set_locale(session: AsyncSession, user_id: uuid.UUID, locale: str) -> None:
+    """The language a user's screens are shown in (ADR-068)."""
+    if locale not in LOCALES:
+        raise ValidationFailed(f"the language is one of {', '.join(LOCALES)}")
+    user = (await session.execute(select(AppUser).where(AppUser.id == user_id))).scalar_one()
+    user.locale = None if locale == "en" else locale
+    await session.flush()
+
+
+async def locale_of(session: AsyncSession, user_id: uuid.UUID) -> str:
+    v = (
+        await session.execute(select(AppUser.locale).where(AppUser.id == user_id))
+    ).scalar_one_or_none()
+    return v or "en"
+
+
 async def search_users(
     session: AsyncSession, tenant_id: uuid.UUID, text: str, limit: int = 20
 ) -> list[UserView]:

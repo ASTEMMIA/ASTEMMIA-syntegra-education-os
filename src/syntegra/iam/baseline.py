@@ -232,6 +232,18 @@ PERMISSIONS: dict[str, PermissionDef] = {
             "Finance — reconcile the books with the bank statement each month",
             T.CONFIDENTIAL,
         ),
+        # School set-up and integrations (ADR-068): the school's own fields and words, and
+        # read-only API keys for its other systems.
+        PermissionDef(
+            "school_setup:manage",
+            "School set-up — custom fields on records and the school's own terminology",
+            T.INTERNAL,
+        ),
+        PermissionDef(
+            "integration:manage",
+            "Integrations — issue and revoke the school's read-only API keys",
+            T.CONFIDENTIAL,
+        ),
         # Four eyes on money (ADR-062): changing where the money goes, and writing fees off.
         PermissionDef(
             "finance:approve",
@@ -690,6 +702,10 @@ def _parse() -> dict[str, dict[str, Cell]]:
     # regulator's own account. Never the officer who asked.
     for role in ("HEAD", "IADM", "STA"):
         roles[role]["finance:approve"] = Cell.YES
+    # School set-up and integrations (ADR-068): the head and the institution administrator.
+    for role in ("HEAD", "IADM"):
+        roles[role]["school_setup:manage"] = Cell.YES
+        roles[role]["integration:manage"] = Cell.YES
     return roles
 
 

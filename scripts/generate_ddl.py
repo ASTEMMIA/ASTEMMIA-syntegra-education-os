@@ -30,6 +30,7 @@ import syntegra.inclusion.models
 import syntegra.infrastructure.models
 import syntegra.inspection.models
 import syntegra.institutions.models
+import syntegra.integrations.models
 import syntegra.learners.models
 import syntegra.lms.models
 import syntegra.mdm.models
@@ -37,6 +38,7 @@ import syntegra.messaging.models
 import syntegra.notifications.models
 import syntegra.records.models
 import syntegra.safeguarding.models
+import syntegra.schoolsetup.models
 import syntegra.wellbeing.models  # noqa: F401
 from syntegra.platform.db import SCHEMAS, Base
 

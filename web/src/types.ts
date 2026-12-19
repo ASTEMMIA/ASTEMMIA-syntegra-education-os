@@ -33,6 +33,8 @@ export interface Me {
   previous_sign_in_at?: string | null;
   previous_sign_in_method?: string | null;
   previous_sign_in_ip?: string | null;
+  locale?: string;
+  terms?: Record<string, string>;
 }
 
 export interface Institution {

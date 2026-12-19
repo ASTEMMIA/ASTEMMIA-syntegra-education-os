@@ -119,6 +119,9 @@ class MeOut(Model):
     previous_sign_in_at: datetime | None = None
     previous_sign_in_method: str | None = None
     previous_sign_in_ip: str | None = None
+    # The interface language and the school's own words for the platform's terms (ADR-068).
+    locale: str = "en"
+    terms: dict[str, str] = {}
 
 
 class ChainBreakOut(Model):

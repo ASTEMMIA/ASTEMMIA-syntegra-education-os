@@ -1,5 +1,6 @@
 import { TransferRecords } from "./Portal";
 import { SubjectPhoto } from "./Photos";
+import { CustomValues } from "./SchoolSetup";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, download, saveBlob } from "../api";
@@ -58,7 +59,7 @@ export function LearnersPage() {
             <thead>
               <tr>
                 <th>Learner</th>
-                <th>Class</th>
+                <th>{s.term("class")}</th>
                 <th>School</th>
               </tr>
             </thead>
@@ -331,6 +332,7 @@ export function LearnerPage() {
           <TransferRecords learnerId={x.id} />
         </section>
         {s.can("learner:register", "learner:view") && <SubjectPhoto kind="learners" id={x.id} name={`${x.first_name} ${x.surname}`} />}
+        {s.can("learner:register", "learner:view") && <CustomValues kind="learners" id={x.id} />}
         <section className="panel">
           <h2>Parents and guardians</h2>
           <ul className="plain">
@@ -359,7 +361,7 @@ export function LearnerPage() {
             <thead>
               <tr>
                 <th>Session</th>
-                <th>Class</th>
+                <th>{s.term("class")}</th>
                 <th>School</th>
                 <th>How</th>
                 <th>Status</th>

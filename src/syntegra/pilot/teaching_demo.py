@@ -51,6 +51,7 @@ from syntegra.lms import online_tests
 from syntegra.lms.models import Assignment, Submission
 from syntegra.mdm.models import Person
 from syntegra.platform.session import PLATFORM_BYPASS
+from syntegra.schoolsetup import api as setup
 
 BYPASS = {PLATFORM_BYPASS: True}
 PROGRAMME = ("nuc-ccmas-2023", "b-sc-computer-science")
@@ -79,6 +80,7 @@ class TeacherDone:
     submissions: int = 0
     marked: int = 0
     posted: int = 0
+    houses: int = 0  # learners given a house (School set-up demonstration)
 
 
 @dataclass
@@ -374,11 +376,37 @@ async def _school_teacher(
     for o, _s in taught:
         await _ensure_lead(session, tenant_id, inst, o.id, staff_id)
     term = await _term(session, cls.session_id)
+    ctx = RequestContext(tenant_id, inst.scope_node_id, user, purpose="demo-teaching")
     if term is not None:
-        ctx = RequestContext(tenant_id, inst.scope_node_id, user, purpose="demo-teaching")
         o, subject = taught[0]
         await _assignments(session, ctx, o.id, term, "CA2", subject, done, r)
+    done.houses = await _houses(session, ctx, inst.id)
     return done
+
+
+HOUSES = ["Red", "Blue", "Green", "Yellow"]
+
+
+async def _houses(session: AsyncSession, ctx: RequestContext, institution_id: uuid.UUID) -> int:
+    """School set-up (ADR-068): a House field on the school's learner records, every learner on
+    the roll in one of four houses. Done once: a school that has fields already is left alone."""
+    with use_context(ctx):
+        if await setup.fields(session, institution_id, "learner"):
+            return 0
+        f = await setup.add_field(
+            session, institution_id, setup.FieldIn("learner", "House", "choice", HOUSES)
+        )
+        roll = await learners.school_roll(session, institution_id)
+        for i, line in enumerate(roll):
+            await setup.set_values(
+                session,
+                institution_id,
+                "learner",
+                line.learner_id,
+                {f.id: HOUSES[i % len(HOUSES)]},
+                see_sensitive=False,
+            )
+        return len(roll)
 
 
 async def _lecturer(

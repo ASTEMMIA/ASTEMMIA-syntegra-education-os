@@ -784,6 +784,22 @@ class PostingView:
     decision_note: str | None
 
 
+async def current_institution(session: AsyncSession, staff_id: uuid.UUID) -> uuid.UUID | None:
+    """The school of the member of staff's current main post, if it is a school (read within
+    the caller's scope: a member of staff outside it is not found)."""
+    staff = await _staff(session, staff_id)
+    post = (
+        await session.execute(
+            select(StaffPost).where(
+                StaffPost.staff_id == staff.id,
+                StaffPost.is_primary.is_(True),
+                StaffPost.end_date.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    return post.institution_id if post else None
+
+
 async def _current_primary(session: AsyncSession, staff: Staff) -> StaffPost | None:
     return (
         await session.execute(

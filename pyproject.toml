@@ -73,7 +73,7 @@ packages = ["syntegra"]
 warn_unused_configs = true
 
 [[tool.mypy.overrides]]
-module = ["syntegra.core.*", "syntegra.governance.*", "syntegra.iam.*", "syntegra.mdm.*", "syntegra.institutions.*", "syntegra.workflow.*", "syntegra.hr.*", "syntegra.records.*", "syntegra.academic.*", "syntegra.learners.*", "syntegra.messaging.*", "syntegra.pilot.*", "syntegra.monitoring.*", "syntegra.attendance.*", "syntegra.assessment.*", "syntegra.compliance.*"]
+module = ["syntegra.core.*", "syntegra.governance.*", "syntegra.iam.*", "syntegra.mdm.*", "syntegra.institutions.*", "syntegra.workflow.*", "syntegra.hr.*", "syntegra.records.*", "syntegra.academic.*", "syntegra.learners.*", "syntegra.messaging.*", "syntegra.pilot.*", "syntegra.monitoring.*", "syntegra.attendance.*", "syntegra.assessment.*", "syntegra.compliance.*", "syntegra.schoolsetup.*", "syntegra.integrations.*"]
 strict = true
 
 [tool.coverage.run]
@@ -88,12 +88,12 @@ include_external_packages = true
 name = "core is the foundation and imports no domain package"
 type = "forbidden"
 source_modules = ["syntegra.core"]
-forbidden_modules = ["syntegra.governance", "syntegra.iam", "syntegra.institutions", "syntegra.mdm", "syntegra.workflow", "syntegra.hr", "syntegra.records", "syntegra.academic", "syntegra.learners", "syntegra.messaging", "syntegra.pilot", "syntegra.monitoring", "syntegra.attendance", "syntegra.assessment", "syntegra.curriculum", "syntegra.daybook", "syntegra.portal", "syntegra.infrastructure", "syntegra.inspection", "syntegra.safeguarding", "syntegra.wellbeing", "syntegra.inclusion", "syntegra.entrance", "syntegra.certificates", "syntegra.defence", "syntegra.lms", "syntegra.compliance", "syntegra.billing", "syntegra.notifications", "syntegra.platform", "syntegra.web"]
+forbidden_modules = ["syntegra.governance", "syntegra.iam", "syntegra.institutions", "syntegra.mdm", "syntegra.workflow", "syntegra.hr", "syntegra.records", "syntegra.academic", "syntegra.learners", "syntegra.messaging", "syntegra.pilot", "syntegra.monitoring", "syntegra.attendance", "syntegra.assessment", "syntegra.curriculum", "syntegra.daybook", "syntegra.portal", "syntegra.infrastructure", "syntegra.inspection", "syntegra.safeguarding", "syntegra.wellbeing", "syntegra.inclusion", "syntegra.entrance", "syntegra.certificates", "syntegra.defence", "syntegra.lms", "syntegra.compliance", "syntegra.billing", "syntegra.notifications", "syntegra.schoolsetup", "syntegra.integrations", "syntegra.platform", "syntegra.web"]
 
 [[tool.importlinter.contracts]]
 name = "Domain packages never import the web layer (P9 / §10.2)"
 type = "forbidden"
-source_modules = ["syntegra.governance", "syntegra.iam", "syntegra.institutions", "syntegra.mdm", "syntegra.workflow", "syntegra.hr", "syntegra.records", "syntegra.academic", "syntegra.learners", "syntegra.messaging", "syntegra.pilot", "syntegra.monitoring", "syntegra.attendance", "syntegra.assessment", "syntegra.curriculum", "syntegra.daybook", "syntegra.portal", "syntegra.infrastructure", "syntegra.inspection", "syntegra.safeguarding", "syntegra.wellbeing", "syntegra.inclusion", "syntegra.entrance", "syntegra.certificates", "syntegra.defence", "syntegra.lms", "syntegra.compliance", "syntegra.billing", "syntegra.notifications", "syntegra.platform"]
+source_modules = ["syntegra.governance", "syntegra.iam", "syntegra.institutions", "syntegra.mdm", "syntegra.workflow", "syntegra.hr", "syntegra.records", "syntegra.academic", "syntegra.learners", "syntegra.messaging", "syntegra.pilot", "syntegra.monitoring", "syntegra.attendance", "syntegra.assessment", "syntegra.curriculum", "syntegra.daybook", "syntegra.portal", "syntegra.infrastructure", "syntegra.inspection", "syntegra.safeguarding", "syntegra.wellbeing", "syntegra.inclusion", "syntegra.entrance", "syntegra.certificates", "syntegra.defence", "syntegra.lms", "syntegra.compliance", "syntegra.billing", "syntegra.notifications", "syntegra.schoolsetup", "syntegra.integrations", "syntegra.platform"]
 forbidden_modules = ["syntegra.web", "fastapi"]
 
 [[tool.importlinter.contracts]]
@@ -106,6 +106,6 @@ allow_indirect_imports = true
 [[tool.importlinter.contracts]]
 name = "Cross-package access only through api and events (§10.2)"
 type = "forbidden"
-source_modules = ["syntegra.iam", "syntegra.institutions", "syntegra.mdm", "syntegra.workflow", "syntegra.hr", "syntegra.records", "syntegra.academic", "syntegra.learners", "syntegra.messaging", "syntegra.pilot", "syntegra.monitoring", "syntegra.attendance", "syntegra.assessment", "syntegra.curriculum", "syntegra.daybook", "syntegra.portal", "syntegra.infrastructure", "syntegra.inspection", "syntegra.safeguarding", "syntegra.wellbeing", "syntegra.inclusion", "syntegra.entrance", "syntegra.certificates", "syntegra.defence", "syntegra.lms", "syntegra.compliance", "syntegra.billing", "syntegra.notifications"]
+source_modules = ["syntegra.iam", "syntegra.institutions", "syntegra.mdm", "syntegra.workflow", "syntegra.hr", "syntegra.records", "syntegra.academic", "syntegra.learners", "syntegra.messaging", "syntegra.pilot", "syntegra.monitoring", "syntegra.attendance", "syntegra.assessment", "syntegra.curriculum", "syntegra.daybook", "syntegra.portal", "syntegra.infrastructure", "syntegra.inspection", "syntegra.safeguarding", "syntegra.wellbeing", "syntegra.inclusion", "syntegra.entrance", "syntegra.certificates", "syntegra.defence", "syntegra.lms", "syntegra.compliance", "syntegra.billing", "syntegra.notifications", "syntegra.schoolsetup", "syntegra.integrations"]
 forbidden_modules = ["syntegra.governance.models", "syntegra.governance.policy"]
 allow_indirect_imports = true
