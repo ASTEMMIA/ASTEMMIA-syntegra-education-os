@@ -132,30 +132,41 @@ jobs:
   # Every green push to the test server's branch updates it (deploy/aws-free-tier, README "Deploy
   # from CI"): the commit's source bundle goes to the server's bucket and the server runs
   # syntegra-update. AWS trusts this repository and branch only, through GitHub's OIDC: no keys
-  # are stored. Off until the repository variable AWS_DEPLOY_ROLE_ARN is set.
+  # are stored. Off until AWS_DEPLOY_ROLE_ARN is set, as a repository variable or a secret (a job's
+  # condition cannot read secrets, so the first step decides).
   deploy-test-server:
     needs: [static, mysql, enterprise-runtime, web, web-e2e, image]
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/feat/private-providers-portal'
-      && vars.AWS_DEPLOY_ROLE_ARN != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/private-providers-portal'
     runs-on: ubuntu-latest
     concurrency: { group: deploy-test-server, cancel-in-progress: false }
     permissions: { id-token: write, contents: read }
-    env: { AWS_REGION: eu-north-1, NAME: syntegra-test }
+    env:
+      AWS_REGION: eu-north-1
+      NAME: syntegra-test
+      ROLE: ${{ vars.AWS_DEPLOY_ROLE_ARN || secrets.AWS_DEPLOY_ROLE_ARN }}
     steps:
+      - name: Is deploying set up?
+        id: cfg
+        run: |
+          if [ -n "$ROLE" ]; then echo "on=true" >> "$GITHUB_OUTPUT"
+          else echo "AWS_DEPLOY_ROLE_ARN is not set: nothing deployed"; echo "on=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.cfg.outputs.on == 'true'
       - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.cfg.outputs.on == 'true'
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ env.ROLE }}
           aws-region: eu-north-1
           role-session-name: ci-${{ github.run_id }}
       - name: Upload the source bundle
+        if: steps.cfg.outputs.on == 'true'
         run: |
           git archive --format=tar.gz -o syntegra.tar.gz HEAD
           bucket=$(aws s3api list-buckets --query "Buckets[?starts_with(Name, '$NAME-source-')].Name" --output text)
           [ "$(wc -w <<<"$bucket")" -eq 1 ] || { echo "expected one $NAME-source-* bucket, found: $bucket"; exit 1; }
           aws s3 cp syntegra.tar.gz "s3://$bucket/source/syntegra.tar.gz" --only-show-errors
       - name: Update the server and wait for it
+        if: steps.cfg.outputs.on == 'true'
         run: |
           instance=$(aws ec2 describe-instances \
             --filters "Name=tag:Name,Values=$NAME-server" "Name=instance-state-name,Values=running" \

@@ -227,8 +227,9 @@ by itself: the CI job `deploy-test-server` uploads that commit's source bundle a
    `syntegra-test-github-deploy`, which only this repository's CI on this branch can assume and
    which may only upload the bundle, find the server and run `syntegra-update` on it. No access
    key is created.
-2. In GitHub: Settings, Secrets and variables, Actions, Variables: add `AWS_DEPLOY_ROLE_ARN` with
-   the role's ARN the script prints. Without it the job is skipped.
+2. In GitHub: Settings, Secrets and variables, Actions: add `AWS_DEPLOY_ROLE_ARN` with the role's
+   ARN the script prints, as a variable or a secret (either works). Without it the job deploys
+   nothing.
 
 The server's site password, database passwords and signing key stay on the server; CI never sees
 them.
