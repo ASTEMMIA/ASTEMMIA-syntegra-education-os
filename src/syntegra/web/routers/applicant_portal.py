@@ -559,29 +559,163 @@ async def application_photo(
     return JSONResponse(dump(v), status_code=201)
 
 
+# Who may act on a photo depends on whose it is (ADR-065): the admissions office for an
+# applicant or learner, the people who manage staff for a member of staff.
+DECIDE = {"application": ("learner:register",), "learner": ("learner:register",),
+          "staff": ("staff:edit",)}  # fmt: skip
+VIEW = {
+    "application": (*STAFF, "learner:view"),
+    "learner": ("learner:register", "learner:view", "admission:decide"),
+    "staff": ("staff:edit", "staff:view"),
+}
+
+
 @staff.post("/photos/{photo_id}/decision", summary="Approve or reject a photo (not the uploader)")
 async def decide_photo(
     photo_id: uuid.UUID, body: PhotoDecision, request: Request, uow: UowDep
 ) -> JSONResponse:
-    return await _post(
-        uow,
-        request,
-        {"p": str(photo_id)} | body.model_dump(),
-        "learner:register",
-        lambda: photos.decide(uow.session, photo_id, approve=body.approve, reason=body.reason),
-        200,
-    )
+    key, digest, replayed = await replay(uow, request, {"p": str(photo_id)} | body.model_dump())
+    if replayed:
+        return replayed
+    row = await photos.get(uow.session, photo_id)
+    await require_any(uow, *DECIDE[row.subject_type])
+    v = await photos.decide(uow.session, photo_id, approve=body.approve, reason=body.reason)
+    return remember(uow, key, digest, 200, dump(v))
 
 
 @staff.get("/photos/{photo_id}/url", summary="A five-minute link to view a photo (logged)")
 async def photo_url(
     photo_id: uuid.UUID, request: Request, uow: UowDep, purpose: str = "profile"
 ) -> JSONResponse:
-    await require_any(uow, *STAFF, "learner:view")
+    row = await photos.get(uow.session, photo_id)
+    await require_any(uow, *VIEW[row.subject_type])
     url = await photos.issue_url(
         uow.session, request.app.state.field_crypto.index, photo_id, purpose
     )
     return JSONResponse({"url": url}, headers=NO_STORE)
+
+
+async def _subject_scope(uow: UowDep, kind: str, subject_id: uuid.UUID) -> uuid.UUID:
+    """The subject, found through the caller's own scope (another school's gives 404), and the
+    scope its photo is kept at."""
+    if kind == "learner":
+        from syntegra.learners import api as learners
+
+        return await learners.learner_scope(uow.session, subject_id)
+    from syntegra.hr import api as hr
+
+    return await hr.staff_scope(uow.session, subject_id)
+
+
+async def _subject_photos(t: str, subject_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    await require_any(uow, *VIEW[t])
+    await _subject_scope(uow, t, subject_id)
+    return JSONResponse(
+        {
+            "current": dump(await photos.current(uow.session, t, subject_id)),
+            "pending": dump(await photos.pending(uow.session, t, subject_id)),
+            "history": dump(await photos.history(uow.session, t, subject_id)),
+        },
+        headers=NO_STORE,
+    )
+
+
+async def _subject_photo(
+    t: str, subject_id: uuid.UUID, request: Request, uow: UowDep, file: UploadFile,
+    taken_on: date | None,
+) -> JSONResponse:  # fmt: skip
+    await require_any(uow, *DECIDE[t])
+    limit(request, "photo-upload", per_minute=30)
+    data = await file.read(photos.MAX_BYTES + 1)
+    scope = await _subject_scope(uow, t, subject_id)
+    v = await photos.store(
+        uow.session,
+        request.app.state.document_store,
+        request.app.state.scanner,
+        subject_type=t,
+        subject_id=subject_id,
+        scope_node_id=scope,
+        data=data,
+        taken_on=taken_on,
+    )
+    return JSONResponse(dump(v), status_code=201)
+
+
+@staff.get("/learners/{learner_id}/photos", summary="A learner's photo now, and its history")
+async def learner_photos(learner_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return await _subject_photos("learner", learner_id, uow)
+
+
+@staff.get("/staff/{staff_id}/photos", summary="A staff member's photo now, and its history")
+async def staff_photos(staff_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return await _subject_photos("staff", staff_id, uow)
+
+
+@staff.post(
+    "/learners/{learner_id}/photo",
+    status_code=201,
+    summary="Renew a learner's passport photo (approved by someone else)",
+)
+async def learner_photo(
+    learner_id: uuid.UUID,
+    request: Request,
+    uow: UowDep,
+    file: Annotated[UploadFile, File()],
+    taken_on: Annotated[date | None, Form()] = None,
+) -> JSONResponse:
+    return await _subject_photo("learner", learner_id, request, uow, file, taken_on)
+
+
+@staff.post(
+    "/staff/{staff_id}/photo",
+    status_code=201,
+    summary="Add or renew a staff member's passport photo (approved by someone else)",
+)
+async def staff_photo(
+    staff_id: uuid.UUID,
+    request: Request,
+    uow: UowDep,
+    file: Annotated[UploadFile, File()],
+    taken_on: Annotated[date | None, Form()] = None,
+) -> JSONResponse:
+    return await _subject_photo("staff", staff_id, request, uow, file, taken_on)
+
+
+@staff.get(
+    "/institutions/{institution_id}/photo-status",
+    summary="Passport photos at the school: missing, waiting, due for renewal, expired",
+)
+async def photo_status(institution_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    from syntegra.core.errors import Forbidden
+    from syntegra.platform import photo_care
+
+    async def holds(*perms: str) -> bool:
+        try:
+            await require_any(uow, *perms)
+            return True
+        except Forbidden:
+            return False
+
+    see_learners = await holds(*VIEW["learner"])
+    see_staff = await holds(*VIEW["staff"])
+    if not (see_learners or see_staff):
+        await require_any(uow, *VIEW["learner"], *VIEW["staff"])
+    st = await photo_care.institution_status(uow.session, institution_id)
+    return JSONResponse(
+        {
+            "institution_id": str(st.institution_id),
+            "learners": st.learners if see_learners else None,
+            "staff": st.staff if see_staff else None,
+            "rows": dump(
+                [
+                    r for r in st.rows
+                    if (r.subject_type == "learner" and see_learners)
+                    or (r.subject_type == "staff" and see_staff)
+                ]
+            ),
+        },
+        headers=NO_STORE,
+    )  # fmt: skip
 
 
 @files.get("/{photo_id}", summary="The photo file (only with an unexpired signature)")

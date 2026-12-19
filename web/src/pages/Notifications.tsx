@@ -45,6 +45,7 @@ export const CATEGORY: Record<string, string> = {
   behaviour: "Behaviour and wellbeing",
   send: "Special educational needs",
   system: "Account and system",
+  photos: "Photo renewals",
 };
 
 const CHANGED = "syn:notifications-changed";

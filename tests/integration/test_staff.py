@@ -1,5 +1,6 @@
 """Staff 360 and postings (ADR-024)."""
 
+import json
 from datetime import date, timedelta
 
 import pytest
@@ -16,6 +17,7 @@ from syntegra.mdm import api as mdm
 from syntegra.platform.crypto import build_field_crypto
 from tests.audit_helpers import verify_all_days
 from tests.integration.test_tertiary_register import _abia
+from tests.photo_helpers import jpeg
 
 CRYPTO = build_field_crypto(
     env="test", kek_b64=None, previous_keks_b64=[], blind_index_key_b64=None
@@ -391,7 +393,19 @@ async def test_api(client, sm, world):
         "step": 2,
         "salary_structure": "conpss",
     }
-    r = await client.post("/v1/staff", json=body, headers=hro | {"Idempotency-Key": "s1"})
+    # Registration needs the passport photo (ADR-065): JSON alone, or no photo, is refused.
+    r = await client.post("/v1/staff", json=body, headers=hro | {"Idempotency-Key": "s0"})
+    assert r.status_code == 422, r.text
+    r = await client.post(
+        "/v1/staff", data={"data": json.dumps(body)}, headers=hro | {"Idempotency-Key": "s0"}
+    )
+    assert r.status_code == 422 and "passport photograph is required" in r.text, r.text
+    r = await client.post(
+        "/v1/staff",
+        data={"data": json.dumps(body)},
+        files={"photo": ("ada.jpg", jpeg(), "image/jpeg")},
+        headers=hro | {"Idempotency-Key": "s1"},
+    )
     assert r.status_code == 201, r.text
     staff = r.json()
     assert staff["current_post"]["institution"]["code"] == a.aba.institution_code

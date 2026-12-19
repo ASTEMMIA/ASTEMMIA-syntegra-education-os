@@ -106,6 +106,16 @@ def process(data: bytes) -> Processed:
     return Processed(out.getvalue(), w, h)
 
 
+@dataclass(frozen=True, slots=True)
+class Upload:
+    """A photo handed to a registration (a member of staff's, at appointment)."""
+
+    blobs: BlobStore
+    scanner: Scanner
+    data: bytes
+    taken_on: date | None = None
+
+
 def demo_jpeg(label: str = "DEMO") -> bytes:
     """A placeholder head-and-shoulders silhouette for demonstration applicants: never a real
     face, and marked DEMO across the image."""

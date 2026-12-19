@@ -44,4 +44,5 @@ BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db SHOTS=${SHOTS:-$WORK/shots}/reissue 
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/catalogue node web/e2e/catalogue.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT FIXTURES=web/e2e/fixtures SHOTS=${SHOTS:-$WORK/shots}/admissions node web/e2e/admissions.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT DB=$WORK/e2e.db FIXTURES=web/e2e/fixtures SHOTS=${SHOTS:-$WORK/shots}/apply node web/e2e/apply.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
+BASE=http://127.0.0.1:$PORT FIXTURES=web/e2e/fixtures SHOTS=${SHOTS:-$WORK/shots}/photos node web/e2e/photos.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }
 BASE=http://127.0.0.1:$PORT SHOTS=${SHOTS:-$WORK/shots}/attendance-office node web/e2e/attendance-office.e2e.mjs || { tail -40 "$WORK/server.log"; exit 1; }

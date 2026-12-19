@@ -1106,6 +1106,26 @@ async def _application(session: AsyncSession, application_id: uuid.UUID) -> Admi
     return a
 
 
+async def learner_scope(session: AsyncSession, learner_id: uuid.UUID) -> uuid.UUID:
+    """The scope a learner's photo is kept at: their school's while on roll. The learner is
+    found through the caller's scope, so another school's learner is not found."""
+    lr = (
+        await session.execute(select(Learner).where(Learner.id == learner_id))
+    ).scalar_one_or_none()
+    if lr is None:
+        raise NotFound("learner not found")
+    inst_id = (
+        await session.execute(
+            select(Enrolment.institution_id).where(
+                Enrolment.learner_id == lr.id, Enrolment.status == "active"
+            )
+        )
+    ).scalar()
+    if inst_id is None:
+        return lr.scope_node_id
+    return (await academic.institution(session, inst_id)).scope_node_id
+
+
 async def get_application_row(
     session: AsyncSession, application_id: uuid.UUID
 ) -> AdmissionApplication:

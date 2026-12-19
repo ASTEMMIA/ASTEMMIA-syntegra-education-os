@@ -13,10 +13,11 @@ const STATUS_TONE: Record<string, string> = {
   captured: "warn", pending: "warn", rejected: "bad", closed: "muted", disposed: "muted",
   transferred: "muted", requested: "warn", declined: "bad", withdrawn: "muted",
   entered: "info", released: "good", withheld: "bad", results: "good",
+  current: "good", due: "warn", overdue: "bad", missing: "bad",
 };
 
-export function Status({ value }: { value: string }) {
-  return <span className={`status tone-${STATUS_TONE[value] ?? "muted"}`}>{words(value)}</span>;
+export function Status({ value, label }: { value: string; label?: string }) {
+  return <span className={`status tone-${STATUS_TONE[value] ?? "muted"}`}>{label ?? words(value)}</span>;
 }
 
 /** An error from the API, with the sentence that says what to do next. */

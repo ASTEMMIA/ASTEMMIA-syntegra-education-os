@@ -1,4 +1,5 @@
 import { TransferRecords } from "./Portal";
+import { SubjectPhoto } from "./Photos";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, api, download, saveBlob } from "../api";
@@ -329,6 +330,7 @@ export function LearnerPage() {
           )}
           <TransferRecords learnerId={x.id} />
         </section>
+        {s.can("learner:register", "learner:view") && <SubjectPhoto kind="learners" id={x.id} name={`${x.first_name} ${x.surname}`} />}
         <section className="panel">
           <h2>Parents and guardians</h2>
           <ul className="plain">

@@ -609,3 +609,4 @@ fieldset.criterion { min-inline-size: 0; min-width: 0; }
 .danger-link { color: var(--bad); }
 .apply label.check { align-items: flex-start; }
 .apply label.check input { flex: none; width: 18px; height: 18px; margin-top: 3px; }
+.small-photo { width: 84px; }

@@ -286,6 +286,36 @@ async def pilot(
     return 0
 
 
+async def photo_renewals() -> int:
+    """Remind about passport photos due for renewal within 60 days or expired, in every State
+    (ADR-065): parents for a learner; the member of staff and their HR office for staff. Each
+    photo is reminded at most once every 30 days, so it is safe to run daily."""
+    from sqlalchemy import select
+
+    from syntegra.governance.models import Tenant
+    from syntegra.platform import photo_care
+    from syntegra.platform.session import PLATFORM_BYPASS
+
+    settings = get_settings()
+    engine = make_engine(settings.database_url)
+    async with make_sessionmaker(engine)() as session, session.begin():
+        tenants = (
+            await session.execute(
+                select(Tenant.id, Tenant.root_scope_node_id).execution_options(
+                    **{PLATFORM_BYPASS: True}
+                )
+            )
+        ).all()
+        total = 0
+        for tenant_id, root in tenants:
+            with use_context(RequestContext(tenant_id, root, None, system=True, purpose="photos")):
+                out = await photo_care.renewal_sweep(session)
+            total += out.reminded
+        print(f"photo renewals: {total} reminded in {len(tenants)} tenants")
+    await engine.dispose()
+    return 0
+
+
 async def attendance_followup() -> int:
     """Open follow-ups for unexplained absences of the last five school days, at every school
     with registers (ADR-063). Safe to run again."""
@@ -1082,6 +1112,10 @@ def main() -> None:
     dad.add_argument("--tenant-code", default="NG-AB")
     dad.add_argument("--enquiries", type=int, default=60, help="per school")
     sub.add_parser(
+        "photo-renewals",
+        help="remind about passport photos due for renewal or expired (run daily)",
+    )
+    sub.add_parser(
         "attendance-followup",
         help="open follow-ups for absences with no reason, at every school (run daily)",
     )
@@ -1233,6 +1267,8 @@ def main() -> None:
         raise SystemExit(asyncio.run(demo_providers(args.tenant_code, args.learners, args.days)))
     elif args.cmd == "demo-admissions":
         raise SystemExit(asyncio.run(demo_admissions(args.tenant_code, args.enquiries)))
+    elif args.cmd == "photo-renewals":
+        raise SystemExit(asyncio.run(photo_renewals()))
     elif args.cmd == "attendance-followup":
         raise SystemExit(asyncio.run(attendance_followup()))
     elif args.cmd == "demo-attendance":

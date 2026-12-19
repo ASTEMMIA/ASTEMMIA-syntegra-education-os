@@ -54,6 +54,7 @@ from syntegra.hr.models import (
 )
 from syntegra.institutions.models import EducationBody, Institution
 from syntegra.mdm.models import Person
+from syntegra.platform import photos
 from syntegra.platform.outbox import publish
 from syntegra.platform.sequence import next_value
 from syntegra.platform.session import PLATFORM_BYPASS
@@ -199,6 +200,12 @@ async def _staff(session: AsyncSession, staff_id: uuid.UUID, *, lock: bool = Fal
     if s is None:
         raise NotFound("staff member not found in your scope")
     return s
+
+
+async def staff_scope(session: AsyncSession, staff_id: uuid.UUID) -> uuid.UUID:
+    """The scope a member of staff's photo is kept at (their place of work), found through the
+    caller's scope."""
+    return (await _staff(session, staff_id)).scope_node_id
 
 
 async def _people(session: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, Person]:
@@ -398,8 +405,14 @@ class AppointmentIn:
     reference: str | None = None
 
 
-async def appoint(session: AsyncSession, data: AppointmentIn) -> StaffView:
-    """Make a Person 360 record a staff member of this employer, in a first post."""
+async def appoint(
+    session: AsyncSession, data: AppointmentIn, photo: photos.Upload | None = None
+) -> StaffView:
+    """Make a Person 360 record a staff member of this employer, in a first post. The passport
+    photo comes with the registration (ADR-065): the HTTP route requires it; only bulk loading
+    (demonstration data, migrations) appoints without one, and those staff show as "photo
+    missing" until the office adds it. The photo waits for someone other than the uploader to
+    approve it."""
     ctx = current_context()
     errors = _check_post(data.position, data.grade_level, data.step, data.salary_structure)
     if data.category not in {c.value for c in Category}:
@@ -476,6 +489,17 @@ async def appoint(session: AsyncSession, data: AppointmentIn) -> StaffView:
     )
     _publish(session, staff, events.STAFF_APPOINTED, {"category": staff.category})
     await session.flush()
+    if photo is not None:
+        await photos.store(
+            session,
+            photo.blobs,
+            photo.scanner,
+            subject_type="staff",
+            subject_id=staff.id,
+            scope_node_id=place,
+            data=photo.data,
+            taken_on=photo.taken_on,
+        )
     return await get_staff(session, staff.id)
 
 

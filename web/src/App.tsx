@@ -20,6 +20,7 @@ import { EnquirePage } from "./pages/Enquire";
 import { ApplyPage } from "./pages/Apply";
 import { ImportPage, LearnerPage, LearnersPage } from "./pages/Learners";
 import { LearnerRecordPage, MyRecordPage } from "./pages/LearnerRecord";
+import { PhotosPage } from "./pages/Photos";
 import { CalendarPage } from "./pages/Calendar";
 import { MessagesPage, ModerationPage, useUnread } from "./pages/Messages";
 import { MonitoringPage } from "./pages/Monitoring";
@@ -107,6 +108,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/compliance", label: "Curriculum compliance", show: s.can("compliance:view") },
     { to: "/learners", label: "Learners", show: s.can("learner:register") || (s.can("learner:view") && s.cell("learner:view") !== "C") },
     { to: "/admissions", label: "Admissions", show: s.can("learner:register", "admission:decide") },
+    { to: "/photos", label: "Photos", show: s.can("learner:register", "staff:edit", "staff:view") },
     { to: "/classes", label: "Classes", show: s.can("class:manage", "teaching:assign", "learner:register") },
     { to: "/my-classes", label: "My classes", show: me.grants.some((g) => g.role === "TCH") },
     { to: "/courses", label: "Courses and lectures", show: teacher },
@@ -388,6 +390,7 @@ export function App() {
         <Route path="/archives/:id" element={<TransferPage />} />
         <Route path="/oversight" element={<OversightPage />} />
         <Route path="/learners" element={<LearnersPage />} />
+        <Route path="/photos" element={<PhotosPage />} />
         <Route path="/learners/:id" element={<LearnerPage />} />
         <Route path="/learners/:id/record" element={<LearnerRecordPage />} />
         <Route path="/my-record" element={<MyRecordPage />} />

@@ -8,7 +8,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, File, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import Field
 
@@ -308,13 +308,52 @@ async def get_one(staff_id: uuid.UUID, uow: UowDep) -> dict[str, Any]:
     return _staff(await hr.get_staff(uow.session, staff_id))
 
 
-@router.post("/staff", status_code=201, summary="Appoint: make a person a staff member")
-async def appoint(body: AppointIn, request: Request, uow: UowDep) -> JSONResponse:
-    key, digest, replayed = await replay(uow, request, body.model_dump(mode="json"))
+@router.post(
+    "/staff",
+    status_code=201,
+    summary="Appoint: make a person a staff member, with their passport photo (ADR-065)",
+    description="multipart/form-data: ``data`` (the appointment as JSON) and ``photo`` (a JPEG "
+    "or PNG passport photograph, required), with an optional ``photo_taken_on`` date.",
+)
+async def appoint(
+    request: Request,
+    uow: UowDep,
+    data: Annotated[str, Form(max_length=8000)],
+    photo: Annotated[UploadFile | None, File()] = None,
+    photo_taken_on: Annotated[date | None, Form()] = None,
+) -> JSONResponse:
+    import hashlib
+
+    from pydantic import ValidationError
+
+    from syntegra.core.errors import ValidationFailed
+    from syntegra.platform import photos
+
+    try:
+        body = AppointIn.model_validate_json(data)
+    except ValidationError as exc:
+        raise ValidationFailed(
+            "the appointment details are not valid: "
+            + "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
+        ) from exc
+    if photo is None:
+        raise ValidationFailed(
+            "a passport photograph is required to register a member of staff",
+            next_action="Add a recent head-and-shoulders photo (JPEG or PNG).",
+        )
+    raw = await photo.read(photos.MAX_BYTES + 1)
+    payload = body.model_dump(mode="json") | {"photo": hashlib.sha256(raw).hexdigest()}
+    key, digest, replayed = await replay(uow, request, payload)
     if replayed:
         return replayed
     await uow.require("staff:edit")
-    v = await hr.appoint(uow.session, hr.AppointmentIn(**body.model_dump()))
+    v = await hr.appoint(
+        uow.session,
+        hr.AppointmentIn(**body.model_dump()),
+        photos.Upload(
+            request.app.state.document_store, request.app.state.scanner, raw, photo_taken_on
+        ),
+    )
     return remember(uow, key, digest, 201, _staff(v))
 
 
