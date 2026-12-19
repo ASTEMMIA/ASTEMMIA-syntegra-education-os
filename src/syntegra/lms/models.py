@@ -182,6 +182,51 @@ class Assignment(Base, TenantScoped, Permanent):
     status: Mapped[str] = mapped_column(String(8), nullable=False, default="draft")
     set_at: Mapped[datetime | None]
     set_by: Mapped[uuid.UUID | None]
+    # An online test (SMIS-ASM-012): questions answered on screen within this many minutes,
+    # marked automatically; its grade posts to the result sheet like any assignment's.
+    time_limit_minutes: Mapped[int | None] = mapped_column(Integer)
+
+
+class TestQuestion(Base, TenantScoped):
+    """A multiple-choice question of an online test, with the index of the right option. A
+    draft test's questions can be removed; once the test is set they are fixed."""
+
+    __tablename__ = "test_question"
+    __audit_entity__ = "test_question"
+    __table_args__ = (
+        UniqueConstraint("assignment_id", "position"),
+        CheckConstraint("marks > 0", name="marks"),
+        {"schema": S},
+    )
+
+    assignment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(f"{S}.assignment.id"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    stem: Mapped[str] = mapped_column(Text_(), nullable=False)
+    options: Mapped[list[Any]] = mapped_column(JSON, nullable=False)
+    answer: Mapped[int] = mapped_column(Integer, nullable=False)
+    marks: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+
+
+class TestAttempt(Base, TenantScoped, Permanent):
+    """One learner's sitting of an online test. ``answers`` maps question id to the chosen
+    option's index in the question's own order; the learner saw them shuffled (``seed``)."""
+
+    __tablename__ = "test_attempt"
+    __audit_entity__ = "test_attempt"
+    __table_args__ = (UniqueConstraint("assignment_id", "learner_id"), {"schema": S})
+
+    assignment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey(f"{S}.assignment.id"), nullable=False
+    )
+    learner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("acad.learner.id"), nullable=False)
+    seed: Mapped[str] = mapped_column(String(32), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(nullable=False)
+    deadline: Mapped[datetime] = mapped_column(nullable=False)
+    answers: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    submitted_at: Mapped[datetime | None]
+    score: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
 
 
 class Submission(Base, TenantScoped, Permanent):

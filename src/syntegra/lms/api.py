@@ -925,6 +925,7 @@ class AssignmentIn:
     rubric_id: uuid.UUID | None = None
     term_id: uuid.UUID | None = None
     component: str | None = None
+    time_limit_minutes: int | None = None  # set: an online test (SMIS-ASM-012)
 
 
 async def _validate(session: AsyncSession, o: Offering, data: AssignmentIn) -> Decimal:
@@ -936,6 +937,11 @@ async def _validate(session: AsyncSession, o: Offering, data: AssignmentIn) -> D
         raise ValidationFailed("the maximum score must be a number") from None
     if not Decimal(0) < top <= Decimal(1000):
         raise ValidationFailed("the maximum score must be more than 0 and at most 1000")
+    if data.time_limit_minutes is not None:
+        if not 5 <= data.time_limit_minutes <= 240:
+            raise ValidationFailed("an online test lasts 5 minutes to 4 hours")
+        if data.rubric_id is not None:
+            raise ValidationFailed("an online test is marked from its answers, not a rubric")
     if data.rubric_id is not None:
         r = await _rubric_view(session, await _rubric(session, data.rubric_id, o.institution_id))
         if Decimal(r.max_points) != top:
@@ -970,6 +976,7 @@ async def create_assignment(
         term_id=data.term_id if data.component else None,
         component=data.component,
         status="draft",
+        time_limit_minutes=data.time_limit_minutes,
     )
     session.add(x)
     await session.flush()
@@ -1008,6 +1015,7 @@ async def update_assignment(
     x.title, x.instructions, x.due_at = data.title.strip(), data.instructions.strip(), data.due_at
     x.late_policy, x.rubric_id = data.late_policy, data.rubric_id
     x.term_id, x.component = (data.term_id if data.component else None), data.component
+    x.time_limit_minutes = data.time_limit_minutes
     await session.flush()
     return await get_assignment(session, x.id)
 
@@ -1018,6 +1026,10 @@ async def set_assignment(session: AsyncSession, assignment_id: uuid.UUID) -> Ass
     _teacher(a)
     if x.status != "draft":
         raise Conflict(f"the assignment is already {x.status}")
+    if x.time_limit_minutes is not None:
+        from syntegra.lms import online_tests
+
+        await online_tests.check_ready(session, x)
     x.status, x.set_at, x.set_by = "set", utcnow(), current_context().user_id
     await _event(session, x, "set")
     learners = {lid for lid, _ in await _members(session, o)}
@@ -1096,6 +1108,7 @@ class AssignmentView:
     open: bool  # still accepting work
     work: list[WorkLine]
     events: list[dict[str, Any]] = field(default_factory=list)
+    time_limit_minutes: int | None = None  # an online test
 
 
 def _sview(s: Submission) -> SubmissionView:
@@ -1254,6 +1267,7 @@ async def get_assignment(session: AsyncSession, assignment_id: uuid.UUID) -> Ass
         _open(x),
         lines,
         events,
+        x.time_limit_minutes,
     )
 
 
@@ -1273,6 +1287,8 @@ async def submit(
     x, _c, _o, a = await _assignment(session, assignment_id)
     if a.role != "learner":
         raise Forbidden("only the learner hands in their own work")
+    if x.time_limit_minutes is not None:
+        raise Conflict("this is an online test: answer it on screen")
     learner_id = next(iter(a.learners))
     text = (text or "").strip() or None
     if text is None and not files:
@@ -1356,6 +1372,8 @@ async def grade(
     _teacher(a)
     if x.status == "draft":
         raise Conflict("set the assignment before grading it")
+    if x.time_limit_minutes is not None:
+        raise Conflict("an online test is marked automatically from the learner's answers")
     await _member(session, o, learner_id)
     scores: list[dict[str, Any]] = []
     if x.rubric_id is not None:

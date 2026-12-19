@@ -17,7 +17,7 @@ from pydantic import Field
 
 from syntegra.core.errors import Forbidden, ValidationFailed
 from syntegra.lms import api as lms
-from syntegra.lms import lectures
+from syntegra.lms import lectures, online_tests
 from syntegra.platform.blobstore import BlobStore
 from syntegra.platform.scanning import Scanner
 from syntegra.web.deps import UowDep
@@ -112,6 +112,7 @@ class AssignmentBody(Model):
     rubric_id: uuid.UUID | None = None
     term_id: uuid.UUID | None = None
     component: str | None = Field(default=None, max_length=8)
+    time_limit_minutes: int | None = Field(default=None, ge=5, le=240)  # an online test
 
     def data(self) -> lms.AssignmentIn:
         return lms.AssignmentIn(
@@ -123,6 +124,7 @@ class AssignmentBody(Model):
             self.rubric_id,
             self.term_id,
             self.component or None,
+            self.time_limit_minutes,
         )
 
 
@@ -374,6 +376,83 @@ async def posting(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
 )
 async def post_to_results(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
     return _ok(await lms.post_to_results(uow.session, assignment_id))
+
+
+# --------------------------------------------------------------------------- online tests
+
+
+class QuestionBody(Model):
+    stem: str = Field(min_length=3, max_length=2000)
+    options: list[str] = Field(min_length=2, max_length=6)
+    answer: int = Field(ge=0, le=5)
+    marks: Decimal = Field(gt=0, le=100)
+
+
+class AnswerBody(Model):
+    question_id: uuid.UUID
+    option: int = Field(ge=0, le=5)  # its position as shown to the learner
+
+
+@router.get(
+    "/assignments/{assignment_id}/questions", summary="An online test's questions (its teacher)"
+)
+async def test_questions(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok({"items": await online_tests.questions(uow.session, assignment_id)})
+
+
+@router.post(
+    "/assignments/{assignment_id}/questions",
+    status_code=201,
+    summary="Add a multiple-choice question to a draft online test",
+)
+async def add_question(assignment_id: uuid.UUID, body: QuestionBody, uow: UowDep) -> JSONResponse:
+    items = await online_tests.add_question(
+        uow.session,
+        assignment_id,
+        stem=body.stem,
+        options=body.options,
+        answer=body.answer,
+        marks=body.marks,
+    )
+    return _ok({"items": items}, 201)
+
+
+@router.delete(
+    "/assignments/{assignment_id}/questions/{question_id}",
+    summary="Remove a question while the test is a draft",
+)
+async def remove_question(
+    assignment_id: uuid.UUID, question_id: uuid.UUID, uow: UowDep
+) -> JSONResponse:
+    items = await online_tests.remove_question(uow.session, assignment_id, question_id)
+    return _ok({"items": items})
+
+
+@router.post(
+    "/assignments/{assignment_id}/test", summary="Start (or carry on with) the online test"
+)
+async def start_test(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await online_tests.start(uow.session, assignment_id))
+
+
+@router.put("/assignments/{assignment_id}/test/answer", summary="Choose an option")
+async def answer_test(assignment_id: uuid.UUID, body: AnswerBody, uow: UowDep) -> JSONResponse:
+    return _ok(await online_tests.answer(uow.session, assignment_id, body.question_id, body.option))
+
+
+@router.post(
+    "/assignments/{assignment_id}/test/hand-in", summary="Hand the test in: it is marked at once"
+)
+async def hand_in_test(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok(await online_tests.hand_in(uow.session, assignment_id))
+
+
+@router.get(
+    "/assignments/{assignment_id}/test/results",
+    summary="Who has sat the test, and their marks (its teacher)",
+)
+async def test_results(assignment_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    return _ok({"items": await online_tests.results(uow.session, assignment_id)})
 
 
 # --------------------------------------------------------------------------- lectures

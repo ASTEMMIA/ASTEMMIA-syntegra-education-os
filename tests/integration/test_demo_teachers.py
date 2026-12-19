@@ -61,7 +61,7 @@ async def test_three_teachers_from_assignment_to_result_sheet(sm, world):
     assert lec.institution == "TEST Pilot University" and len(lec.subjects) == 2
     assert out.courses_offered >= 5 and out.registrations == 10
     for t in out.teachers:
-        assert t.assignments == 2 and t.submissions > t.marked > t.posted > 0
+        assert t.assignments == 3 and t.submissions > t.marked > t.posted > 0
     async with sm() as s, as_(a, scope=a.tenant.root_scope_node_id):
         users = (
             (await s.execute(select(AppUser).where(AppUser.login.in_(list(by))))).scalars().all()
@@ -87,8 +87,8 @@ async def test_three_teachers_from_assignment_to_result_sheet(sm, world):
             await s.execute(select(Institution).where(Institution.scope_node_id == scope))
         ).scalar_one()
         summary = await lms.teaching_summary(s, inst.id)
-    assert summary.courses == 1 and summary.teachers == 1 and summary.assignments_set == 2
-    assert summary.open_now == 1 and summary.submissions == sec.submissions
+    assert summary.courses == 1 and summary.teachers == 1 and summary.assignments_set == 3
+    assert summary.open_now == 2 and summary.submissions == sec.submissions
     assert summary.marked == sec.marked and summary.posted_to_results == sec.posted
     assert summary.waiting_to_mark == sec.submissions - sec.marked
     assert summary.released == sec.posted and 0 < (summary.average_percent or 0) <= 100
@@ -122,7 +122,7 @@ async def test_teaching_summary_over_http(client, sm, world):
     url = f"/v1/lms/institutions/{inst.id}/teaching-summary"
     state = await login("dps@abia.example")
     r = await client.get(url, headers=state | {"X-Scope-Node-Id": str(a.tenant.root_scope_node_id)})
-    assert r.status_code == 200 and r.json()["assignments_set"] == 2
+    assert r.status_code == 200 and r.json()["assignments_set"] == 3
     teacher = await login("teacher.primary@abia.example")
     r = await client.get(url, headers=teacher | {"X-Scope-Node-Id": str(scope)})
     assert r.status_code == 403

@@ -173,9 +173,9 @@ attendance are built first, as the owner asked.
 | SMIS-ASM-007 | Excel export and import for off-line marking | Missing | — |
 | SMIS-ASM-008 | Ad-hoc report classes (clubs, sport, music) | Missing | — |
 | SMIS-ASM-009 | Linked modules: homework and assignment grades post into the result sheet | Covered | LMS posting to a result-sheet part, scaled to its maximum (lms `_posting`, `assessment.enter_scores`) |
-| SMIS-ASM-010 | Linked modules: an examination paper on the timetable feeds its result-sheet part (marks against the paper; absent from the paper shows ABS) | Missing | Papers and sheets share the subject and term; no link from paper to part |
-| SMIS-ASM-011 | Linked modules: publishing report cards tells parents (in-app, push, email) | Missing | Report cards publish to the portal; no notification yet |
-| SMIS-ASM-012 | Linked modules: school computer-based tests score straight into the result sheet | Missing | Computer-based testing serves entrance examinations only (ADR-045) |
+| SMIS-ASM-010 | Linked modules: an examination paper on the timetable feeds its result-sheet part (marks against the paper; absent from the paper shows ABS) | Covered | ADR-067: the paper names its part; `PUT /v1/exam-papers/{id}/marks` writes to it; register absences become ABS |
+| SMIS-ASM-011 | Linked modules: publishing report cards tells parents (in-app, push, email) | Covered | ADR-067: guardians and the learner are notified (category results) when cards are published or corrected |
+| SMIS-ASM-012 | Linked modules: school computer-based tests score straight into the result sheet | Covered | ADR-067: online tests on assignments, marked on hand-in, posted to the sheet's part |
 
 ### PRF — Performance tracking (source lines 739-761, 1489-1675)
 
@@ -407,7 +407,7 @@ Requirements found by the phase-one research, each marked "research" and assesse
 | DMS | 2 | 4 | 0 | 0 | 6 |
 | COM | 3 | 3 | 11 | 1 | 18 |
 | RPT | 0 | 3 | 3 | 0 | 6 |
-| ASM | 4 | 5 | 6 | 0 | 15 |
+| ASM | 7 | 5 | 3 | 0 | 15 |
 | PRF | 0 | 2 | 4 | 0 | 6 |
 | CUR | 2 | 4 | 3 | 0 | 9 |
 | TTB | 0 | 1 | 11 | 0 | 12 |
@@ -423,7 +423,7 @@ Requirements found by the phase-one research, each marked "research" and assesse
 | EST | 0 | 5 | 9 | 0 | 14 |
 | SEC | 0 | 4 | 5 | 0 | 9 |
 | A11Y | 0 | 2 | 0 | 0 | 2 |
-| **All** | **99** | **71** | **84** | **5** | **259** |
+| **All** | **102** | **71** | **81** | **5** | **259** |
 
 ## Phased build plan
 

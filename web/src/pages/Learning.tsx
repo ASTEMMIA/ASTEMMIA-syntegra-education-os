@@ -17,7 +17,7 @@
  *
  * Rubrics are built on their own screen (Rubrics.tsx).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, download, saveBlob } from "../api";
 import { useLoad } from "../session";
@@ -186,6 +186,7 @@ interface Assignment {
   role: string;
   open: boolean;
   work: Work[];
+  time_limit_minutes: number | null;
 }
 
 interface Gradebook {
@@ -685,7 +686,8 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
   const [late, setLate] = useState("accept");
   const [rubric, setRubric] = useState("");
   const [counts, setCounts] = useState("");
-  const chosen = rubrics.data?.items.find((r) => r.id === rubric);
+  const [test, setTest] = useState("");
+  const chosen = test ? undefined : rubrics.data?.items.find((r) => r.id === rubric);
   const choices = sheetChoices(course.terms);
   const go = useAction(
     () =>
@@ -696,7 +698,8 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
           due_at: iso(due),
           max_score: chosen ? chosen.max_points : max,
           late_policy: late,
-          rubric_id: rubric || null,
+          rubric_id: test ? null : rubric || null,
+          time_limit_minutes: test ? Number(test) : null,
           ...splitChoice(counts),
         },
       }),
@@ -717,6 +720,19 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
       <Field label="Due">
         {(id) => <input id={id} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} required />}
       </Field>
+      <Field label="Online test" hint="An online test is multiple choice, sat on screen against the clock and marked at once.">
+        {(id) => (
+          <select id={id} value={test} onChange={(e) => setTest(e.target.value)}>
+            <option value="">No: learners hand work in</option>
+            {TEST_MINUTES.map((m) => (
+              <option key={m} value={m}>
+                Yes, {m} minutes to sit it
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {!test && (
       <Field label="Marked by" hint="Rubrics are built on the school's Rubrics page.">
         {(id) => (
           <select id={id} value={rubric} onChange={(e) => setRubric(e.target.value)}>
@@ -729,6 +745,7 @@ function DraftAssignment({ course, done }: { course: Course; done: (id: string) 
           </select>
         )}
       </Field>
+      )}
       {!chosen && (
         <Field label="Out of">
           {(id) => <input id={id} type="number" min="1" max="1000" value={max} onChange={(e) => setMax(e.target.value)} />}
@@ -1293,6 +1310,284 @@ function GradeForm({ a, w, done }: { a: Assignment; w: Work; done: () => void })
   );
 }
 
+// --------------------------------------------------------------------------- online tests (ADR-067)
+
+const TEST_MINUTES = [10, 15, 20, 30, 45, 60, 90, 120];
+
+interface TestQuestion {
+  id: string;
+  position: number;
+  stem: string;
+  options: string[];
+  answer: number;
+  marks: string;
+}
+
+interface TestPaper {
+  assignment_id: string;
+  title: string;
+  deadline: string;
+  submitted: boolean;
+  score: string | null;
+  out_of: string;
+  questions: { id: string; number: number; stem: string; options: string[]; marks: string; chosen: number | null }[];
+}
+
+interface TestResult {
+  learner_id: string;
+  name: string;
+  state: "not_started" | "in_progress" | "submitted";
+  score: string | null;
+  right: number | null;
+}
+
+const LETTER = "ABCDEF";
+
+/** Seconds left on the clock, as m:ss (or h:mm:ss). */
+export function clock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${r}` : `${m}:${r}`;
+}
+
+const utc = (s: string) => new Date(s.replace(" ", "T") + (s.includes("Z") || s.includes("+") ? "" : "Z")).getTime();
+
+/** The teacher writes the questions while the test is a draft; the marks must add up to its total. */
+function TestQuestions({ a }: { a: Assignment }) {
+  const qs = useLoad(() => api<{ items: TestQuestion[] }>(`/v1/lms/assignments/${a.id}/questions`), [a.id]);
+  const [stem, setStem] = useState("");
+  const [options, setOptions] = useState(["", "", "", ""]);
+  const [answer, setAnswer] = useState(0);
+  const [marks, setMarks] = useState("1");
+  const draft = a.status === "draft";
+  const add = useAction(
+    () =>
+      api(`/v1/lms/assignments/${a.id}/questions`, {
+        json: { stem, options: options.filter((o) => o.trim()), answer, marks },
+      }),
+    () => {
+      setStem("");
+      setOptions(["", "", "", ""]);
+      setAnswer(0);
+      qs.reload();
+    },
+  );
+  const drop = useAction((qid: string) => api(`/v1/lms/assignments/${a.id}/questions/${qid}`, { method: "DELETE" }), qs.reload);
+  const items = qs.data?.items ?? [];
+  const total = items.reduce((t, q) => t + Number(q.marks), 0);
+  return (
+    <section className="card" aria-label="The test's questions">
+      <h2>The test's questions</h2>
+      <p className="small muted">
+        {items.length} question{items.length === 1 ? "" : "s"}, worth {sc(String(total))} of {sc(a.max_score)} marks. Each learner sees the questions and options in a
+        different order.
+      </p>
+      <ErrorNote error={qs.error ?? drop.error} />
+      <ol className="stack">
+        {items.map((q) => (
+          <li key={q.id}>
+            <div className="row wrap between">
+              <strong>{q.stem}</strong>
+              <span className="small muted">
+                {sc(q.marks)} mark{q.marks === "1.00" ? "" : "s"}
+                {draft && (
+                  <>
+                    {" "}
+                    <button className="link bad" onClick={() => void drop.run(q.id)}>
+                      Remove
+                    </button>
+                  </>
+                )}
+              </span>
+            </div>
+            <ul className="plain small">
+              {q.options.map((o, i) => (
+                <li key={i}>
+                  {LETTER[i]}. {o} {i === q.answer && <span className="status tone-good">Right answer</span>}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ol>
+      {draft && (
+        <form
+          className="form-grid"
+          aria-label="Add a question"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add.run();
+          }}
+        >
+          <div style={{ gridColumn: "1 / -1" }}>
+            <Field label="Question">{(id) => <textarea id={id} rows={2} value={stem} onChange={(e) => setStem(e.target.value)} required />}</Field>
+          </div>
+          {options.map((o, i) => (
+            <Field key={i} label={`Option ${LETTER[i]}`}>
+              {(id) => (
+                <input
+                  id={id}
+                  value={o}
+                  required={i < 2}
+                  onChange={(e) => setOptions(options.map((v, j) => (j === i ? e.target.value : v)))}
+                />
+              )}
+            </Field>
+          ))}
+          <Field label="Right answer">
+            {(id) => (
+              <select id={id} value={answer} onChange={(e) => setAnswer(Number(e.target.value))}>
+                {options.map((o, i) =>
+                  o.trim() ? (
+                    <option key={i} value={i}>
+                      {LETTER[i]}
+                    </option>
+                  ) : null,
+                )}
+              </select>
+            )}
+          </Field>
+          <Field label="Marks">{(id) => <input id={id} type="number" min="0.5" step="0.5" value={marks} onChange={(e) => setMarks(e.target.value)} required />}</Field>
+          <div className="form-actions">
+            {options.length < 6 && (
+              <Button kind="quiet" type="button" onClick={() => setOptions([...options, ""])}>
+                Another option
+              </Button>
+            )}
+            <ErrorNote error={add.error} />
+            <Button busy={add.busy}>Add the question</Button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
+
+const TEST_STATE: Record<TestResult["state"], [string, string]> = {
+  not_started: ["Not started", "tone-muted"],
+  in_progress: ["Sitting it", "tone-info"],
+  submitted: ["Handed in", "tone-good"],
+};
+
+function TestResults({ a, reloads }: { a: Assignment; reloads: number }) {
+  const r = useLoad(() => api<{ items: TestResult[] }>(`/v1/lms/assignments/${a.id}/test/results`), [a.id, reloads]);
+  return (
+    <section className="card" aria-label="Who has sat the test">
+      <h2>Who has sat the test</h2>
+      <ErrorNote error={r.error} />
+      {r.data && (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Learner</th>
+                <th>State</th>
+                <th>Mark</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.data.items.map((l) => (
+                <tr key={l.learner_id}>
+                  <td>{l.name}</td>
+                  <td>
+                    <span className={`status ${TEST_STATE[l.state][1]}`}>{TEST_STATE[l.state][0]}</span>
+                  </td>
+                  <td>{l.score == null ? "—" : `${sc(l.score)} / ${sc(a.max_score)} (${l.right} right)`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The learner sits the test: one sitting, against the clock; it is marked when handed in. */
+function SitTest({ a, done }: { a: Assignment; done: () => void }) {
+  const [paper, setPaper] = useState<TestPaper | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const start = useAction(() => api<TestPaper>(`/v1/lms/assignments/${a.id}/test`, { json: {} }), (p) => {
+    setPaper(p);
+    if (p.submitted) done();
+  });
+  const choose = useAction(
+    (question_id: string, option: number) => api<TestPaper>(`/v1/lms/assignments/${a.id}/test/answer`, { method: "PUT", json: { question_id, option } }),
+    setPaper,
+  );
+  const handIn = useAction(() => api<TestPaper>(`/v1/lms/assignments/${a.id}/test/hand-in`, { json: {} }), (p) => {
+    setPaper(p);
+    done();
+  });
+  const sitting = paper && !paper.submitted;
+  const left = paper ? (utc(paper.deadline) - now) / 1000 : 0;
+  useEffect(() => {
+    if (!sitting) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [sitting]);
+  useEffect(() => {
+    // Time's up: asking again hands the test in on the server, which marks it.
+    if (sitting && left <= 0 && !start.busy) void start.run();
+  }, [sitting, left <= 0]);
+  const answered = paper?.questions.filter((q) => q.chosen != null).length ?? 0;
+  return (
+    <section className="card" aria-label="Sit the test">
+      <h2>Sit the test</h2>
+      {!paper && (
+        <>
+          <p>
+            You have {a.time_limit_minutes} minutes once you start, and one sitting. Your answers are saved as you choose them, and the test is handed in for you when the time is
+            up.
+          </p>
+          <ErrorNote error={start.error} />
+          <Button busy={start.busy} onClick={() => void start.run()}>
+            Start the test
+          </Button>
+        </>
+      )}
+      {paper?.submitted && (
+        <p role="status">
+          Handed in. Your mark: <strong>{sc(paper.score)}</strong> out of {sc(paper.out_of)}.
+        </p>
+      )}
+      {sitting && (
+        <div className="stack">
+          <div className="row wrap between test-clock" role="timer" aria-live="off">
+            <span>
+              {answered} of {paper.questions.length} answered
+            </span>
+            <strong className={left < 60 ? "bad" : undefined}>Time left {clock(left)}</strong>
+          </div>
+          <ErrorNote error={choose.error ?? handIn.error} />
+          <ol className="stack">
+            {paper.questions.map((q) => (
+              <li key={q.id}>
+                <fieldset>
+                  <legend>
+                    {q.stem} <span className="small muted">({sc(q.marks)})</span>
+                  </legend>
+                  {q.options.map((o, i) => (
+                    <label key={i} className="row">
+                      <input type="radio" name={q.id} checked={q.chosen === i} onChange={() => void choose.run(q.id, i)} />
+                      {LETTER[i]}. {o}
+                    </label>
+                  ))}
+                </fieldset>
+              </li>
+            ))}
+          </ol>
+          <Button busy={handIn.busy} onClick={() => void handIn.run()}>
+            Hand it in
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function AssignmentPage() {
   const { id = "" } = useParams();
   const a = useLoad(() => api<Assignment>(`/v1/lms/assignments/${id}`), [id]);
@@ -1327,6 +1622,7 @@ export function AssignmentPage() {
   const teacher = x.role === "teacher";
   const staff = teacher || x.role === "head";
   const learner = x.role === "learner";
+  const test = x.time_limit_minutes != null;
   const graded = x.work.filter((w) => w.grade).length;
   const unreleased = x.work.some((w) => w.grade && w.grade.status !== "released");
   return (
@@ -1343,7 +1639,9 @@ export function AssignmentPage() {
             ["Due", dateTime(x.due_at)],
             ["Out of", x.rubric ? `${sc(x.max_score)}, by the rubric "${x.rubric.title}"` : sc(x.max_score)],
             ["Counts towards", x.component ? `${x.component} on the term's result sheet, out of ${x.component_max}` : "Not the result sheet"],
-            ["Late work", x.late_policy === "accept" ? "Accepted, marked late" : "Not accepted after the due time"],
+            test
+              ? ["Online test", `${x.time_limit_minutes} minutes, one sitting, marked automatically`]
+              : ["Late work", x.late_policy === "accept" ? "Accepted, marked late" : "Not accepted after the due time"],
           ]}
         />
         <p style={{ whiteSpace: "pre-wrap" }}>{x.instructions}</p>
@@ -1369,7 +1667,18 @@ export function AssignmentPage() {
         )}
       </section>
 
-      {learner && x.open && (
+      {teacher && test && <TestQuestions a={x} />}
+      {staff && test && x.status !== "draft" && <TestResults a={x} reloads={reloads} />}
+      {learner && test && x.open && !x.work.some((w) => w.submissions.length) && (
+        <SitTest
+          a={x}
+          done={() => {
+            a.reload();
+          }}
+        />
+      )}
+
+      {learner && x.open && !test && (
         <section className="card" aria-label="Hand in your work">
           <h2>Hand in your work</h2>
           <form
@@ -1454,7 +1763,7 @@ export function AssignmentPage() {
                     </td>
                     {teacher && (
                       <td>
-                        {last && grading !== w.learner_id && (
+                        {last && !test && grading !== w.learner_id && (
                           <Button kind="quiet" onClick={() => setGrading(w.learner_id)}>
                             {w.grade ? "Change the grade" : "Grade"}
                           </Button>

@@ -62,7 +62,7 @@ import { AssignmentPage, CoursePage, CoursesPage, GradebookPage, LecturePage } f
 import { RubricsPage } from "./pages/Rubrics";
 import { ProvidersApp } from "./pages/Providers";
 import { ProviderEntryPage, ProvidersRegisterPage, RegistrationPage, RegistrationsPage } from "./pages/Registrations";
-import { ExamTimetablePage, MarkbookPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
+import { ExamTimetablePage, MarkbookPage, PaperMarksPage, MyChildrenPage, ReportCardPage, ResultsPage, TranscriptPage } from "./pages/Results";
 
 const RECORDS = ["/", "/documents", "/files", "/file-plan", "/capture", "/batches", "/dispositions", "/oversight", "/ocr", "/billing", "/archives"];
 
@@ -97,7 +97,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/staff-attendance", label: "Staff attendance", show: s.can("staff_attendance:record") },
     { to: "/markbook", label: "Markbook", show: teacher || s.can("markbook:edit") },
     { to: "/results", label: "Results", show: s.can("results:approve") },
-    { to: "/exam-timetable", label: "Exams", show: s.can("exam:schedule") },
+    { to: "/exam-timetable", label: "Exams", show: s.can("exam:schedule", "markbook:edit") },
     { to: "/external-exams", label: "External exams", show: s.can("exam_entry:manage") },
     { to: "/certificates", label: "Certificates", show: s.can("certificate:prepare", "certificate:issue", "certificate:revoke") },
     { to: "/entrance", label: "Entrance exams", show: s.can("entrance:manage", "entrance:register", "entrance:mark", "entrance:approve") },
@@ -325,6 +325,7 @@ export function App() {
         <Route path="/markbook" element={<MarkbookPage />} />
         <Route path="/results" element={<ResultsPage />} />
         <Route path="/exam-timetable" element={<ExamTimetablePage />} />
+        <Route path="/exam-papers/:id/marks" element={<PaperMarksPage />} />
         <Route path="/external-exams" element={<ExternalExamsPage />} />
         <Route path="/external-exams/:id" element={<ExamSeriesPage />} />
         <Route path="/entrance" element={<EntrancePage />} />

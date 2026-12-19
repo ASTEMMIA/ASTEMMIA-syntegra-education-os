@@ -864,6 +864,7 @@ class PaperView:
     invigilator: str | None
     status: str
     note: str | None
+    component: str | None = None  # the result-sheet part its marks go to
 
 
 async def _paper_view(session: AsyncSession, p: ExamPaper) -> PaperView:
@@ -911,6 +912,7 @@ async def _paper_view(session: AsyncSession, p: ExamPaper) -> PaperView:
         inv,
         p.status,
         p.note,
+        p.component,
     )
 
 
@@ -923,6 +925,13 @@ class PaperIn:
     room_id: uuid.UUID | None = None
     invigilator_staff_id: uuid.UUID | None = None
     note: str | None = None
+    component: str | None = None  # the result-sheet part (EXAM, CA2...) its marks fill
+
+
+async def _parts(session: AsyncSession, o: Offering, term: AcademicPeriod) -> dict[str, Any]:
+    sh = await _sheet(session, o, term, create=True)
+    assert sh is not None
+    return {c.code: c for c in Policy.from_json(sh.rules).components}
 
 
 async def schedule_paper(session: AsyncSession, data: PaperIn) -> PaperView:
@@ -937,6 +946,27 @@ async def schedule_paper(session: AsyncSession, data: PaperIn) -> PaperView:
         raise ValidationFailed(
             f"the paper is outside {term.name} ({term.starts_on} to {term.ends_on})"
         )
+    component = (data.component or "").strip().upper() or None
+    if component:
+        parts = await _parts(session, o, term)
+        if component not in parts:
+            raise ValidationFailed(
+                f"the result sheet has no part {component} (it has {', '.join(parts)})"
+            )
+        same = (
+            await session.execute(
+                _bypass(
+                    select(ExamPaper.id).where(
+                        ExamPaper.offering_id == o.id,
+                        ExamPaper.term_id == term.id,
+                        ExamPaper.component == component,
+                        ExamPaper.status == "scheduled",
+                    )
+                )
+            )
+        ).first()
+        if same:
+            raise Conflict(f"this subject already has a paper for {parts[component].name}")
     if data.room_id:
         room = (
             await session.execute(_bypass(select(Room).where(Room.id == data.room_id)))
@@ -987,6 +1017,7 @@ async def schedule_paper(session: AsyncSession, data: PaperIn) -> PaperView:
         room_id=data.room_id,
         invigilator_staff_id=data.invigilator_staff_id,
         note=(data.note or "").strip()[:200] or None,
+        component=component,
     )
     session.add(p)
     await session.flush()
@@ -1019,6 +1050,136 @@ async def timetable(
         )
     ).scalars()
     return [await _paper_view(session, p) for p in rows]
+
+
+# --------------------------------------------------------------------------- paper marks
+
+
+@dataclass(frozen=True, slots=True)
+class PaperMarkLine:
+    learner_id: uuid.UUID
+    name: str
+    score: str | None
+    absent: bool
+    absent_at_register: bool  # marked absent or excused at that day's register
+
+
+@dataclass(frozen=True, slots=True)
+class PaperMarks:
+    paper: PaperView
+    component: str
+    component_name: str
+    out_of: int
+    sheet_status: str
+    lines: list[PaperMarkLine]
+
+
+@dataclass(frozen=True, slots=True)
+class PaperMarkIn:
+    learner_id: uuid.UUID
+    score: Decimal | None = None
+    absent: bool = False
+
+
+async def _paper(session: AsyncSession, paper_id: uuid.UUID) -> ExamPaper:
+    p = (
+        await session.execute(select(ExamPaper).where(ExamPaper.id == paper_id))
+    ).scalar_one_or_none()
+    if p is None:
+        raise NotFound("paper not found")
+    return p
+
+
+async def _absent_at_register(
+    session: AsyncSession, p: ExamPaper, learner_ids: set[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Who the register marked absent or excused at the session the paper was sat in."""
+    from syntegra.attendance.models import LearnerMark, Register
+
+    if not learner_ids:
+        return set()
+    sess = "am" if p.starts_at.hour < 12 else "pm"
+    rows = await session.execute(
+        _bypass(
+            select(LearnerMark.learner_id)
+            .join(Register, Register.id == LearnerMark.register_id)
+            .where(
+                Register.on_date == p.starts_at.date(),
+                Register.session == sess,
+                LearnerMark.learner_id.in_(learner_ids),
+                LearnerMark.status.in_(("absent", "excused")),
+            )
+        )
+    )
+    return set(rows.scalars())
+
+
+async def paper_marks(session: AsyncSession, paper_id: uuid.UUID) -> PaperMarks:
+    """The paper's candidates with the marks on its result-sheet part (SMIS-ASM-010)."""
+    p = await _paper(session, paper_id)
+    if not p.component:
+        raise Conflict(
+            "this paper is not linked to a part of the result sheet",
+            next_action="Schedule it with the part its marks go to (for example EXAM).",
+        )
+    o = await _offering(session, p.offering_id)
+    term = await _term_of(session, o, p.term_id)
+    parts = await _parts(session, o, term)
+    sheet = await get_sheet(session, o.id, term.id)
+    on_sheet = {ln.learner_id: ln.scores.get(p.component, {}) for ln in sheet.lines}
+    names = {ln.learner_id: ln.name for ln in sheet.lines}
+    away = await _absent_at_register(session, p, set(names))
+    lines = [
+        PaperMarkLine(
+            lid,
+            names[lid],
+            on_sheet.get(lid, {}).get("score"),
+            bool(on_sheet.get(lid, {}).get("absent")),
+            lid in away,
+        )
+        for lid in names
+    ]
+    part = parts[p.component]
+    return PaperMarks(
+        await _paper_view(session, p), part.code, part.name, part.max_score, sheet.status, lines
+    )
+
+
+async def enter_paper_marks(
+    session: AsyncSession,
+    paper_id: uuid.UUID,
+    marks: list[PaperMarkIn],
+    *,
+    absent_from_register: bool = True,
+) -> PaperMarks:
+    """Marks for a paper go to its part of the result sheet. With ``absent_from_register``,
+    a candidate given no mark whom the register shows absent that session is entered ABS."""
+    p = await _paper(session, paper_id)
+    if p.status != "scheduled":
+        raise Conflict("this paper was cancelled")
+    if not p.component:
+        raise Conflict("this paper is not linked to a part of the result sheet")
+    from syntegra.attendance.api import local_now
+
+    if p.starts_at > local_now().replace(tzinfo=None):
+        raise Conflict("marks are entered after the paper has been sat")
+    entries = [ScoreIn(m.learner_id, p.component, m.score, m.absent) for m in marks]
+    if absent_from_register:
+        o = await _offering(session, p.offering_id)
+        term = await _term_of(session, o, p.term_id)
+        given = {m.learner_id for m in marks}
+        everyone = {lid for lid, _, _ in await takers(session, o, term)}
+        sheet = await get_sheet(session, o.id, term.id)
+        recorded = {
+            ln.learner_id
+            for ln in sheet.lines
+            if (sc := ln.scores.get(p.component)) and (sc.get("absent") or sc.get("score"))
+        }
+        for lid in await _absent_at_register(session, p, everyone - given - recorded):
+            entries.append(ScoreIn(lid, p.component, None, True))
+    if entries:
+        await enter_scores(session, p.offering_id, p.term_id, entries)
+    return await paper_marks(session, paper_id)
 
 
 # --------------------------------------------------------------------------- report cards
@@ -1266,6 +1427,7 @@ async def publish_reports(
     if not cards:
         raise ValidationFailed("there are no results to publish")
     issued = 0
+    new_cards: list[ReportCard] = []
     for content in cards:
         lid = uuid.UUID(content["learner"]["id"])
         latest = (
@@ -1281,25 +1443,85 @@ async def publish_reports(
         digest = _sha(content)
         if latest and latest.content_sha256 == digest:
             continue
-        session.add(
-            ReportCard(
-                tenant_id=c.tenant_id,
-                scope_node_id=c.scope_node_id,
-                learner_id=lid,
-                institution_id=c.institution_id,
-                class_group_id=c.id,
-                term_id=term.id,
-                version=(latest.version + 1) if latest else 1,
-                content=content,
-                content_sha256=digest,
-                published_by=ctx.user_id,
-            )
+        card = ReportCard(
+            tenant_id=c.tenant_id,
+            scope_node_id=c.scope_node_id,
+            learner_id=lid,
+            institution_id=c.institution_id,
+            class_group_id=c.id,
+            term_id=term.id,
+            version=(latest.version + 1) if latest else 1,
+            content=content,
+            content_sha256=digest,
+            published_by=ctx.user_id,
         )
+        session.add(card)
+        new_cards.append(card)
         issued += 1
     if not issued:
         raise Conflict("the report cards are already published and nothing has changed")
     await session.flush()
+    await _tell_families(session, new_cards, term)
     return await class_results(session, c.id, term.id)
+
+
+async def _tell_families(
+    session: AsyncSession, cards: list[ReportCard], term: AcademicPeriod
+) -> None:
+    """Publishing tells each learner's parents (with parental responsibility) and the learner's
+    own student account, in-app and as their preferences allow (SMIS-ASM-011). A corrected card
+    says so."""
+    from syntegra.iam.models import AppUser
+    from syntegra.learners.models import Learner
+    from syntegra.notifications import api as ntf
+
+    ids = {c.learner_id for c in cards}
+    parents = await ntf.guardian_users(session, ids)
+    people = dict(
+        (
+            await session.execute(
+                _bypass(select(Learner.id, Learner.person_id).where(Learner.id.in_(ids)))
+            )
+        ).all()
+    )
+    students: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for uid, pid in (
+        await session.execute(
+            _bypass(
+                select(AppUser.id, AppUser.person_id).where(
+                    AppUser.person_id.in_(set(people.values())), AppUser.status == "active"
+                )
+            )
+        )
+    ).all():
+        if pid is not None:
+            students.setdefault(pid, set()).add(uid)
+    for card in cards:
+        first = card.content.get("learner", {}).get("name", "").split(" ")[0] or "Your child"
+        what = "is ready" if card.version == 1 else "has been corrected"
+        link = f"/report-cards/{card.id}"
+        if parents.get(card.learner_id):
+            await ntf.notify(
+                session,
+                parents[card.learner_id],
+                category="results",
+                title=f"{first}'s report card for {term.name} {what}",
+                body="Open it in the parent portal.",
+                link=link,
+                source=("report_card", card.id),
+            )
+        pid = people.get(card.learner_id)
+        own = (students.get(pid, set()) if pid else set()) - parents.get(card.learner_id, set())
+        if own:
+            await ntf.notify(
+                session,
+                own,
+                category="results",
+                title=f"Your report card for {term.name} {what}",
+                body="Open it in My learning.",
+                link=link,
+                source=("report_card", card.id),
+            )
 
 
 @dataclass(frozen=True, slots=True)

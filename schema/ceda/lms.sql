@@ -79,6 +79,7 @@ CREATE TABLE lms.assignment (
 	status VARCHAR(8) NOT NULL, 
 	set_at DATETIME(6), 
 	set_by BINARY(16), 
+	time_limit_minutes INTEGER, 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 
@@ -256,6 +257,54 @@ CREATE TABLE lms.submission (
 CREATE INDEX ix_submission_scan_pending ON lms.submission (scan_pending);
 
 CREATE INDEX ix_submission_tenant_id_learner_id ON lms.submission (tenant_id, learner_id);
+
+CREATE TABLE lms.test_attempt (
+	assignment_id BINARY(16) NOT NULL, 
+	learner_id BINARY(16) NOT NULL, 
+	seed VARCHAR(32) NOT NULL, 
+	started_at DATETIME(6) NOT NULL, 
+	deadline DATETIME(6) NOT NULL, 
+	answers JSON NOT NULL, 
+	submitted_at DATETIME(6), 
+	score NUMERIC(6, 2), 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_test_attempt PRIMARY KEY (id), 
+	CONSTRAINT uq_test_attempt_assignment_id_learner_id UNIQUE (assignment_id, learner_id), 
+	CONSTRAINT fk_test_attempt_assignment_id_assignment FOREIGN KEY(assignment_id) REFERENCES lms.assignment (id), 
+	CONSTRAINT fk_test_attempt_learner_id_learner FOREIGN KEY(learner_id) REFERENCES acad.learner (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE lms.test_question (
+	assignment_id BINARY(16) NOT NULL, 
+	position INTEGER NOT NULL, 
+	stem TEXT NOT NULL, 
+	options JSON NOT NULL, 
+	answer INTEGER NOT NULL, 
+	marks NUMERIC(6, 2) NOT NULL, 
+	tenant_id BINARY(16) NOT NULL, 
+	scope_node_id BINARY(16) NOT NULL, 
+	created_at DATETIME(6) NOT NULL, 
+	updated_at DATETIME(6) NOT NULL, 
+	created_by BINARY(16), 
+	updated_by BINARY(16), 
+	row_version INTEGER NOT NULL, 
+	source_system VARCHAR(64), 
+	source_ref VARCHAR(128), 
+	id BINARY(16) NOT NULL, 
+	CONSTRAINT pk_test_question PRIMARY KEY (id), 
+	CONSTRAINT uq_test_question_assignment_id_position UNIQUE (assignment_id, position), 
+	CONSTRAINT ck_test_question_marks CHECK (marks > 0), 
+	CONSTRAINT fk_test_question_assignment_id_assignment FOREIGN KEY(assignment_id) REFERENCES lms.assignment (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 CREATE TABLE lms.grade (
 	assignment_id BINARY(16) NOT NULL, 

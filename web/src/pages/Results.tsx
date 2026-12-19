@@ -471,6 +471,8 @@ interface Paper {
   ends_at: string;
   room: string | null;
   invigilator: string | null;
+  status?: string;
+  component: string | null;
 }
 
 export function ExamTimetablePage() {
@@ -485,11 +487,22 @@ export function ExamTimetablePage() {
     () => (inst && term && s.can("exam:schedule") ? api<Items<SheetSummary>>(`/v1/institutions/${inst}/results`, { query: { term_id: term } }) : Promise.resolve({ items: [] as SheetSummary[] })),
     [inst, term],
   );
-  const [form, setForm] = useState({ offering_id: "", date: "", time: "09:00", duration: 60 });
+  const [form, setForm] = useState({ offering_id: "", date: "", time: "09:00", duration: 60, component: "" });
+  // The parts of the chosen subject's result sheet: the paper's marks go to one of them.
+  const sheet = useLoad(
+    () => (form.offering_id && term ? api<Sheet>(`/v1/offerings/${form.offering_id}/results/${term}`) : Promise.resolve(null)),
+    [form.offering_id, term],
+  );
   const add = useAction(
     () =>
       api("/v1/exam-papers", {
-        json: { offering_id: form.offering_id, term_id: term, starts_at: `${form.date}T${form.time}:00`, duration_minutes: Number(form.duration) },
+        json: {
+          offering_id: form.offering_id,
+          term_id: term,
+          starts_at: `${form.date}T${form.time}:00`,
+          duration_minutes: Number(form.duration),
+          component: form.component || null,
+        },
       }),
     papers.reload,
   );
@@ -513,7 +526,7 @@ export function ExamTimetablePage() {
         >
           <Field label="Subject">
             {(id) => (
-              <select id={id} value={form.offering_id} onChange={(e) => setForm({ ...form, offering_id: e.target.value })} required>
+              <select id={id} value={form.offering_id} onChange={(e) => setForm({ ...form, offering_id: e.target.value, component: "" })} required>
                 <option value="">Choose…</option>
                 {(subjects.data?.items ?? []).map((o) => (
                   <option key={o.offering_id} value={o.offering_id}>
@@ -527,6 +540,18 @@ export function ExamTimetablePage() {
           <Field label="Starts">{(id) => <input id={id} type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} required />}</Field>
           <Field label="Minutes">
             {(id) => <input id={id} type="number" min={10} max={360} value={form.duration} onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })} required />}
+          </Field>
+          <Field label="Marks go to" hint="The part of the subject's result sheet this paper fills.">
+            {(id) => (
+              <select id={id} value={form.component} onChange={(e) => setForm({ ...form, component: e.target.value })}>
+                <option value="">Not the result sheet</option>
+                {(sheet.data?.rules.components ?? []).map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name} ({p.code}, out of {p.max_score})
+                  </option>
+                ))}
+              </select>
+            )}
           </Field>
           <div className="form-actions">
             <ErrorNote error={add.error} />
@@ -551,17 +576,145 @@ export function ExamTimetablePage() {
                   {p.subject} · {p.class_name ?? p.year_code}
                   {p.room && <span className="small muted"> · {p.room}</span>}
                   {p.invigilator && <span className="small muted"> · {p.invigilator}</span>}
+                  {p.component && <span className="small muted"> · marks go to {p.component}</span>}
                 </span>
-                {s.can("exam:schedule") && (
-                  <button className="link bad" onClick={() => void cancel.run(p.id)}>
-                    Remove
-                  </button>
-                )}
+                <span className="row">
+                  {p.component && s.can("markbook:edit", "results:approve") && (
+                    <Link className="link" to={`/exam-papers/${p.id}/marks`}>
+                      Marks
+                    </Link>
+                  )}
+                  {s.can("exam:schedule") && (
+                    <button className="link bad" onClick={() => void cancel.run(p.id)}>
+                      Remove
+                    </button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
         </section>
       ))}
+    </div>
+  );
+}
+
+// --------------------------------------------------------------------------- a paper's marks (ADR-067)
+
+interface PaperMarks {
+  paper: Paper;
+  component: string;
+  component_name: string;
+  out_of: number;
+  sheet_status: string;
+  lines: { learner_id: string; name: string; score: string | null; absent: boolean; absent_at_register: boolean }[];
+}
+
+/** The marks to send: blank lines are left out, so the register can fill in the absent ones. */
+export function paperMarkLines(cells: Record<string, Cell>): { learner_id: string; score: string | null; absent: boolean }[] {
+  return Object.entries(cells)
+    .filter(([, c]) => c.absent || c.score !== "")
+    .map(([learner_id, c]) => ({ learner_id, score: c.absent ? null : c.score, absent: c.absent }));
+}
+
+/** Mark a sat paper: the marks go straight to its part of the subject's result sheet. */
+export function PaperMarksPage() {
+  const { id = "" } = useParams();
+  const d = useLoad(() => api<PaperMarks>(`/v1/exam-papers/${id}/marks`), [id]);
+  const [cells, setCells] = useState<Record<string, Cell>>({});
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (!d.data) return;
+    setCells(Object.fromEntries(d.data.lines.map((l) => [l.learner_id, { score: l.score ?? "", absent: l.absent }])));
+  }, [d.data]);
+  const save = useAction(
+    () =>
+      api<PaperMarks>(`/v1/exam-papers/${id}/marks`, {
+        method: "PUT",
+        json: {
+          marks: paperMarkLines(cells),
+          absent_from_register: true,
+        },
+      }),
+    () => {
+      setSaved(true);
+      d.reload();
+    },
+  );
+  if (d.loading && !d.data) return <Loading what="Loading the paper" />;
+  if (d.error && !d.data) return <ErrorNote error={d.error} />;
+  const x = d.data!;
+  const locked = x.sheet_status !== "open";
+  return (
+    <div className="page">
+      <PageHead eyebrow="Examination marks" title={`${x.paper.subject} · ${x.paper.class_name ?? x.paper.year_code}`}>
+        <Link className="btn btn-secondary" to="/exam-timetable">
+          The timetable
+        </Link>
+      </PageHead>
+      <p className="small muted">
+        Written on {new Date(`${x.paper.starts_at.slice(0, 10)}T12:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })} at{" "}
+        {x.paper.starts_at.slice(11, 16)}. The marks go to {x.component_name} ({x.component}), out
+        of {x.out_of}, on the term's result sheet. Learners absent or excused at that day's register are entered as absent (ABS) if you leave them blank.
+      </p>
+      {locked && <p className="note">The result sheet has been {x.sheet_status === "approved" ? "approved" : "handed in for approval"}; the marks can no longer be changed here.</p>}
+      <form
+        className="panel"
+        aria-label="The paper's marks"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSaved(false);
+          void save.run();
+        }}
+      >
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Learner</th>
+                <th>Mark / {x.out_of}</th>
+                <th>Absent</th>
+              </tr>
+            </thead>
+            <tbody>
+              {x.lines.map((l) => {
+                const c = cells[l.learner_id] ?? { score: "", absent: false };
+                const set = (v: Partial<Cell>) => setCells({ ...cells, [l.learner_id]: { ...c, ...v } });
+                return (
+                  <tr key={l.learner_id}>
+                    <td>
+                      {l.name}
+                      {l.absent_at_register && <div className="small muted">Absent at the register that day</div>}
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`${l.name}: mark`}
+                        type="number"
+                        min={0}
+                        max={x.out_of}
+                        step="0.5"
+                        value={c.absent ? "" : c.score}
+                        disabled={c.absent || locked}
+                        onChange={(e) => set({ score: e.target.value })}
+                      />
+                    </td>
+                    <td>
+                      <input aria-label={`${l.name}: absent`} type="checkbox" checked={c.absent} disabled={locked} onChange={(e) => set({ absent: e.target.checked })} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {!locked && (
+          <div className="form-actions">
+            <ErrorNote error={save.error} />
+            {saved && <span role="status">Saved to the result sheet.</span>}
+            <Button busy={save.busy}>Save the marks</Button>
+          </div>
+        )}
+      </form>
     </div>
   );
 }

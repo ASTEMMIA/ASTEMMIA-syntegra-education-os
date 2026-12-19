@@ -158,6 +158,7 @@ class PaperBody(Model):
     room_id: uuid.UUID | None = None
     invigilator_staff_id: uuid.UUID | None = None
     note: str | None = Field(default=None, max_length=200)
+    component: str | None = Field(default=None, max_length=8)
 
 
 @router.post("/exam-papers", summary="Put a paper on the timetable", status_code=201)
@@ -176,9 +177,46 @@ async def schedule(body: PaperBody, request: Request, uow: UowDep) -> JSONRespon
             body.room_id,
             body.invigilator_staff_id,
             body.note,
+            body.component,
         ),
     )
     return remember(uow, key, digest, 201, dump(p))
+
+
+class PaperMarkBody(Model):
+    learner_id: uuid.UUID
+    score: Decimal | None = Field(default=None, ge=0, le=100)
+    absent: bool = False
+
+
+class PaperMarksBody(Model):
+    marks: list[PaperMarkBody] = Field(default_factory=list, max_length=2000)
+    absent_from_register: bool = True
+
+
+async def _paper_offering(uow: UowDep, paper_id: uuid.UUID) -> uuid.UUID:
+    return (await ass.paper_marks(uow.session, paper_id)).paper.offering_id
+
+
+@router.get("/exam-papers/{paper_id}/marks", summary="A paper's candidates and their marks")
+async def paper_marks(paper_id: uuid.UUID, uow: UowDep) -> JSONResponse:
+    await _may_see_sheet(uow, await _paper_offering(uow, paper_id))
+    return JSONResponse(dump(await ass.paper_marks(uow.session, paper_id)))
+
+
+@router.put(
+    "/exam-papers/{paper_id}/marks",
+    summary="Enter a paper's marks: they go to its part of the result sheet (absent: ABS)",
+)
+async def enter_paper_marks(paper_id: uuid.UUID, body: PaperMarksBody, uow: UowDep) -> JSONResponse:
+    await _may_mark(uow, await _paper_offering(uow, paper_id))
+    v = await ass.enter_paper_marks(
+        uow.session,
+        paper_id,
+        [ass.PaperMarkIn(m.learner_id, m.score, m.absent) for m in body.marks],
+        absent_from_register=body.absent_from_register,
+    )
+    return JSONResponse(dump(v))
 
 
 @router.delete("/exam-papers/{paper_id}", summary="Take a paper off the timetable")

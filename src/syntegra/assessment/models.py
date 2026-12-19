@@ -133,6 +133,9 @@ class ExamPaper(Base, TenantScoped):
     invigilator_staff_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("acad.staff.id"))
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="scheduled")
     note: Mapped[str | None] = mapped_column(String(200))
+    # The result-sheet part the paper's marks go to (EXAM, CA2...): marks are entered against
+    # the paper and land on the sheet; those absent from the paper show ABS (SMIS-ASM-010).
+    component: Mapped[str | None] = mapped_column(String(8))
 
 
 class ReportComment(Base, TenantScoped):

@@ -2075,6 +2075,7 @@ CREATE TABLE acad.exam_paper (
 	invigilator_staff_id BINARY(16), 
 	status VARCHAR(10) NOT NULL, 
 	note VARCHAR(200), 
+	component VARCHAR(8), 
 	tenant_id BINARY(16) NOT NULL, 
 	scope_node_id BINARY(16) NOT NULL, 
 	created_at DATETIME(6) NOT NULL, 

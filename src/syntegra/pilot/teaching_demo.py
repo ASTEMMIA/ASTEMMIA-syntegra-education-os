@@ -14,7 +14,8 @@ For one subject of each teacher: the course is opened; a first assignment is set
 hands in (written answers, marked demonstration), the teacher marks it, releases the marks to
 learners and families and posts them to the term's result sheet (the second test at school,
 continuous assessment at university); a second assignment is open with some work handed in and
-some of it marked. Nothing is written twice.
+some of it marked; and an online test of four questions is open for learners to sit (ADR-067).
+Nothing is written twice.
 """
 
 from __future__ import annotations
@@ -46,12 +47,20 @@ from syntegra.institutions.models import Institution, InstitutionLevel
 from syntegra.learners import api as learners
 from syntegra.learners.models import Enrolment, SubjectRegistration
 from syntegra.lms import api as lms
+from syntegra.lms import online_tests
 from syntegra.lms.models import Assignment, Submission
 from syntegra.mdm.models import Person
 from syntegra.platform.session import PLATFORM_BYPASS
 
 BYPASS = {PLATFORM_BYPASS: True}
 PROGRAMME = ("nuc-ccmas-2023", "b-sc-computer-science")
+# The demonstration online test: general questions any class can sit (stem, options, right one).
+QUIZ = (
+    ("Which of these is a prime number?", ["9", "15", "17", "21"], 2),
+    ("How many minutes are there in two hours?", ["60", "100", "120", "200"], 2),
+    ("Which is the capital of Abia State?", ["Aba", "Umuahia", "Enugu", "Owerri"], 1),
+    ("What is half of 50?", ["25", "20", "30", "15"], 0),
+)
 FEEDBACK = ("Good work.", "Well done; check question 3.", "Show more working.")
 ANSWERS = (
     "I worked each question step by step and checked my answers.",
@@ -274,9 +283,25 @@ async def _assignments(
                 max_score=Decimal(10),
             ),
         )
-        for x in (first, second):
+        # An online test (ADR-067), open now: learners sit it on screen and it is marked at once.
+        quiz = await lms.create_assignment(
+            session,
+            course.id,
+            lms.AssignmentIn(
+                title=f"{subject}: online test",
+                instructions="(Demonstration) Four multiple-choice questions. You have 20 minutes.",
+                due_at=now + timedelta(days=7),
+                max_score=Decimal(4),
+                time_limit_minutes=20,
+            ),
+        )
+        for stem, options, answer in QUIZ:
+            await online_tests.add_question(
+                session, quiz.id, stem=stem, options=options, answer=answer, marks=1
+            )
+        for x in (first, second, quiz):
             await lms.set_assignment(session, x.id)
-        done.assignments += 2
+        done.assignments += 3
         for x, share, handed_before in ((first, 1.0, 16), (second, 0.6, 2)):
             row = await session.get(Assignment, x.id)
             assert row is not None
