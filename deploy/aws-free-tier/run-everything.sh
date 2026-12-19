@@ -13,7 +13,8 @@
 set -euo pipefail
 
 BRANCH=${BRANCH:-feat/private-providers-portal}
-REPO=${REPO:-astemmia/astemmia-syntegra-education-os}
+# The exact case GitHub uses: its OIDC claim is case-sensitive, and the role trusts it as written.
+REPO=${REPO:-ASTEMMIA/ASTEMMIA-syntegra-education-os}
 REPO_URL=${REPO_URL:-https://github.com/$REPO.git}
 NAME=${NAME:-syntegra-test}
 ROLE=${ROLE:-$NAME-github-deploy}
