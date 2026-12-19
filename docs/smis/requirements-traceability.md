@@ -49,6 +49,18 @@ attendance are built first, as the owner asked.
 | SMIS-ADM-018 | Pupil planning lists: projected numbers per year group for the next session | Covered | ADR-062 planning list per year, CSV |
 | SMIS-ADM-019 | Private registration of schools, providers and their admissions counted by the regulator | Partial | ADR-014/054; counting admissions across the regulatory link open in STATUS |
 | SMIS-ADM-020 | Entrance examinations and placement offered through admissions | Covered | ADR-045 |
+| SMIS-ADM-021 | Public admissions page listing a school's open intakes (years, dates, fee) | Covered | ADR-064 `/app/apply`, `GET /v1/public/{state}/institutions/{id}/intakes` |
+| SMIS-ADM-022 | Applicant account by emailed code; drafts saved and resumed | Covered | ADR-064 hashed codes (10 min, 5 tries), token in a header, whitelisted drafts |
+| SMIS-ADM-023 | Multi-step application form configurable per school and intake (child, parents, previous school, medical, SEND, questions, consent) | Covered | ADR-064 intake sections, documents and questions |
+| SMIS-ADM-024 | Document uploads validated, scanned and stored privately | Covered | ADR-064 sniffed PDF/JPEG/PNG, 10 MB, scanned, private store |
+| SMIS-ADM-025 | Application fee through billing: card, transfer, cash | Covered | ADR-064 school's Paystack account or the office's receipt (ADR-055 billing) |
+| SMIS-ADM-026 | Reference number with email and text acknowledgement | Covered | ADR-064 on submission |
+| SMIS-ADM-027 | Family tracks status from submitted to enrolled | Covered | ADR-064 status and history in plain words |
+| SMIS-ADM-028 | Family books an interview or test slot | Covered | ADR-064 intake slots with capacity, become ADR-062 interviews |
+| SMIS-ADM-029 | Family accepts or declines an offer online; enrolment without re-keying | Covered | ADR-064 respond; ADR-029 enrolment from the application |
+| SMIS-ADM-030 | Staff inbox and review of online applications, feeding dashboard and reports | Covered | ADR-064 channel `online` in the ADR-029/062 inbox, online form and documents on the application |
+| SMIS-ADM-031 | Mandatory passport photograph on every application, renewed every two years, approved maker-checker, carried to the learner at enrolment | Covered | ADR-064 `platform.photos` |
+| SMIS-ADM-032 | Photo privacy: private storage, short-lived signed links, viewing logged, deletion on rejection or withdrawal | Covered | ADR-064 |
 
 ### ATT — Attendance (source "Teaching – Attendance" lines 595-615; "Classroom attendance tracking" lines 2902-3092; Staff app 873-895)
 
@@ -331,22 +343,69 @@ attendance are built first, as the owner asked.
 | SMIS-EST-013 | Regulatory compliance documents with renewal reminders | Partial | Inspections (ADR-040); no renewals |
 | SMIS-EST-014 | Contractor check-in | Missing | — |
 
+### Research findings for phase one (source: `docs/smis/phase1-research.md`)
+
+Requirements found by the phase-one research, each marked "research" and assessed against what is built now.
+
+| ID | Capability | Status | Where today / gap |
+|----|------------|--------|-------------------|
+| SMIS-SEC-R01 | Lawful basis recorded per data category and purpose (research) | Missing | Phase one, with consent (SEC-R02) |
+| SMIS-SEC-R02 | Guardian consent per purpose (photos, marketing, WhatsApp, SMS) with time, channel, evidence; one-click withdrawal (research) | Partial | Consent to the application recorded with its time (ADR-064); per-purpose consents open |
+| SMIS-SEC-R03 | Guardian identity and child age checked at admission (NIN or birth certificate) (research) | Partial | Birth certificate required per intake (ADR-064); age checks (ADR-029); NIN check exists for reissue (ADR-058) |
+| SMIS-SEC-R04 | Breach workflow with the 72-hour NDPC notice and notices to people affected (research) | Missing | Phase one |
+| SMIS-SEC-R05 | Data-subject requests (access, rectify, erase, restrict, object, export) with a tracked deadline (research) | Missing | Phase one |
+| SMIS-SEC-R06 | Retention schedule per record type with review, deletion or archive; leaver and alumni rules (research) | Partial | Records retention (ADR-027); application photo and document erasure (ADR-064) |
+| SMIS-SEC-R07 | DPIA register, DPO contact, DCPMI tier and CAR due date per tenant (research) | Missing | Phase one |
+| SMIS-SEC-R08 | Data-residency and sub-processor register with transfer basis (research) | Missing | Phase one |
+| SMIS-SEC-R09 | Medical and religion fields classed as sensitive, with field-level permissions and access audit (research) | Partial | SEN and safeguarding ciphers and audit; medical and religion fields open |
+| SMIS-PLT-R01 | Multi-level tenant hierarchy (State, LGA or zone, school; Army directorate, command school) with roll-up (research) | Covered | Governance scope tree and roll-ups (ADR-009, ADR-049) |
+| SMIS-PLT-R02 | Configurable session and term calendar (three terms, mid-term breaks, public holidays) per tenant and school (research) | Partial | Sessions and terms; holidays and breaks per school open |
+| SMIS-PLT-R03 | Provider-neutral messaging (Termii, Africa's Talking, Infobip, WhatsApp Cloud) with failover (research) | Partial | SMS sender abstraction; WhatsApp and failover open |
+| SMIS-PLT-R04 | Locale packs for en-NG, Hausa, Yoruba, Igbo and French, including subject names and attendance codes (research) | Missing | Phase one, multilingual labels |
+| SMIS-PLT-R05 | Page-weight budget (under 200 KB per register screen) and a data-saver mode (research) | Missing | Phase one |
+| SMIS-SIS-R01 | Learner NIN, state of origin, LGA, religion and NECO special-needs category (research) | Partial | NIN and origin in the person record; religion and NECO category open |
+| SMIS-SIS-R02 | Medical-centre log: visits, medication given, allergies, conditions (research) | Partial | Health records (health router); visit log open |
+| SMIS-SIS-R03 | Wellbeing and concern log separate from behaviour (research) | Covered | Wellbeing (ADR-042) and safeguarding concerns |
+| SMIS-SIS-R04 | Parents update contact and medical details, applied after staff approval (research) | Missing | Phase one, parent portal |
+| SMIS-SIS-R05 | Staff qualification, TRCN number and sex for the census (research) | Partial | TRCN registration on staff; qualification for census open |
+| SMIS-RPT-R01 | NEMIS Annual School Census export (research) | Missing | Field specification not confirmed (research note) |
+| SMIS-RPT-R02 | Reports to Excel, CSV and PDF; every chart with a data table (research) | Partial | CSV and print across admissions and attendance; Excel and PDF open |
+| SMIS-ADM-R01 | Application fee through Paystack or Flutterwave with split settlement and webhook reconciliation (research) | Partial | Paystack per school with webhook (ADR-055, ADR-064); Flutterwave and split settlement open |
+| SMIS-ADM-R02 | Entrance exam: centres, dates, candidate numbers, scores, offer lists (research) | Covered | ADR-045 |
+| SMIS-ADM-R03 | Passport photos validated against configurable exam-body profiles (size, format, background) (research) | Partial | Size, format and proportions (ADR-064); exam-body profiles and background open |
+| SMIS-ADM-R04 | Admissions data carried to the student record without re-entry; sibling and guardian prefill (research) | Partial | No re-entry (ADR-029, ADR-064); sibling prefill open |
+| SMIS-ASM-R01 | Configurable result computation (CA weights, exam, total, grade, position, term and cumulative average) (research) | Covered | Result sheets and computation (ADR-032) |
+| SMIS-ASM-R02 | Exam-body registry (WAEC, NECO, BECE, NABTEB) exporting entries and biodata (research) | Partial | External exams (ADR-036); NABTEB and biodata export open |
+| SMIS-ASM-R03 | Marksheets filled offline with conflict resolution on sync (research) | Missing | Phase one |
+| SMIS-CUR-R01 | Curriculum versions (old and 2025 NERDC) per year group during the phase-in (research) | Missing | Phase one, curriculum slice |
+| SMIS-CUR-R02 | Subject rules: minimum and maximum per level, CRS or IS, one trade subject, SSS core and electives (research) | Missing | Phase one, curriculum slice |
+| SMIS-CUR-R03 | Teaching assignments (teacher, class, subject, room) for timetable views (research) | Partial | Teacher per class subject; rooms open |
+| SMIS-ATT-R01 | Attendance codes versioned per year and mapped to statutory categories (research) | Partial | School codes mapped to the four marks (ADR-063); versioning per year open |
+| SMIS-ATT-R02 | Registers offline (IndexedDB outbox, background sync) and automatic absence SMS (research) | Partial | Absence alerts (ADR-035); offline registers open |
+| SMIS-COM-R01 | WhatsApp templates: category, approval status, cost estimate, 24-hour window check (research) | Missing | Phase one, messaging |
+| SMIS-COM-R02 | NCC sender-ID approval state; transactional versus promotional, promotional blocked at night (research) | Missing | Phase one, messaging |
+| SMIS-COM-R03 | USSD and SMS fallback for balance, result and attendance queries (research) | Missing | Phase one, messaging |
+| SMIS-COM-R04 | Parents' evening slots allocated automatically, with reminders (research) | Missing | Phase one, parents' evening |
+| SMIS-BEH-R01 | Detentions and exclusions kept separately from Daybook entries (research) | Missing | Phase one, behaviour |
+| SMIS-A11Y-R01 | WCAG 2.2 AA, including 2.4.11, 2.5.7, 2.5.8, 3.2.6, 3.3.7, 3.3.8 (research) | Partial | Labels, roles and keyboard use throughout; an audit against 2.2 is open |
+| SMIS-A11Y-R02 | Code or link sign-in, paste and password managers allowed, no CAPTCHA puzzles (research) | Partial | Emailed codes for families (ADR-064, portal); the CAPTCHA provider must be a no-puzzle one |
+
 ## Summary
 
 | Area | Covered | Partial | Missing | Out of scope | Total |
 |------|---|---|---|---|---|
-| ADM | 19 | 1 | 0 | 0 | 20 |
-| ATT | 20 | 2 | 0 | 0 | 22 |
-| PLT | 5 | 1 | 4 | 1 | 11 |
-| SIS | 4 | 4 | 3 | 0 | 11 |
+| ADM | 32 | 4 | 0 | 0 | 36 |
+| ATT | 20 | 4 | 0 | 0 | 24 |
+| PLT | 6 | 3 | 6 | 1 | 16 |
+| SIS | 5 | 7 | 4 | 0 | 16 |
 | DMS | 2 | 4 | 0 | 0 | 6 |
-| COM | 3 | 3 | 7 | 1 | 14 |
-| RPT | 0 | 2 | 2 | 0 | 4 |
-| ASM | 2 | 4 | 2 | 0 | 8 |
+| COM | 3 | 3 | 11 | 1 | 18 |
+| RPT | 0 | 3 | 3 | 0 | 6 |
+| ASM | 3 | 5 | 3 | 0 | 11 |
 | PRF | 0 | 2 | 4 | 0 | 6 |
-| CUR | 2 | 3 | 1 | 0 | 6 |
+| CUR | 2 | 4 | 3 | 0 | 9 |
 | TTB | 0 | 1 | 11 | 0 | 12 |
-| BEH | 3 | 5 | 6 | 0 | 14 |
+| BEH | 3 | 5 | 7 | 0 | 15 |
 | WEL | 1 | 2 | 0 | 0 | 3 |
 | SAF | 2 | 1 | 2 | 1 | 6 |
 | SEN | 4 | 1 | 1 | 0 | 6 |
@@ -356,7 +415,9 @@ attendance are built first, as the owner asked.
 | FIN | 4 | 3 | 2 | 1 | 10 |
 | HR | 3 | 3 | 2 | 0 | 8 |
 | EST | 0 | 5 | 9 | 0 | 14 |
-| **All** | **80** | **52** | **64** | **5** | **201** |
+| SEC | 0 | 4 | 5 | 0 | 9 |
+| A11Y | 0 | 2 | 0 | 0 | 2 |
+| **All** | **96** | **71** | **81** | **5** | **253** |
 
 ## Phased build plan
 
