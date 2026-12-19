@@ -62,7 +62,7 @@ async def _world(sm, world):
                 CRYPTO,
                 a.sec.id,
                 pupil("Kene", "Obi", date(2011, 7, 7), guardian_phone="08035550003"),
-                lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id),
+                lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id, starts_on=a.s1.starts_on),
             )
         ).learner_id
         a.nn = a.nneka.learner_id

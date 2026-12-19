@@ -220,7 +220,7 @@ async def _secondary(sm, world):
             CRYPTO,
             a.sec.id,
             pupil("Nneka", "Agu", date(2011, 4, 4), sex="F", guardian_phone="08035550001"),
-            lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id),
+            lrn.EnrolIn(a.s1.id, "SSS1", class_id=a.ss1.id, starts_on=a.s1.starts_on),
         )
         a.offered = {o.subject.code: o.id for o in await acad.class_offerings(s, a.ss1.id)}
         await lrn.register_subjects(
@@ -231,7 +231,7 @@ async def _secondary(sm, world):
             CRYPTO,
             a.sec.id,
             pupil("Obi", "Nnaji", date(2014, 2, 2), guardian_phone="08035550002"),
-            lrn.EnrolIn(a.s1.id, "JSS1"),
+            lrn.EnrolIn(a.s1.id, "JSS1", starts_on=a.s1.starts_on),
         )
     return a
 

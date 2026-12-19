@@ -19,7 +19,7 @@ from syntegra.learners import api as lrn
 from syntegra.learners.models import ClassMembership
 from syntegra.notifications.models import Notification
 from syntegra.platform.models import OutboundSms
-from tests.integration.test_attendance_exams import _class, friday, marks  # noqa: F401
+from tests.integration.test_attendance_exams import TERM_START, _class, friday, marks  # noqa: F401
 from tests.integration.test_staff import as_
 
 FRI, THU, MON = date(2026, 11, 20), date(2026, 11, 19), date(2026, 11, 23)
@@ -49,7 +49,8 @@ async def _maths(sm, a):
     async with sm() as s, s.begin(), as_(a, a.head, a.school):
         offered = await acad.class_offerings(s, a.p4a.id)
         subjects = {o.subject.code: o.id for o in offered if o.kind == "core"}
-        await acad.assign_teacher(s, subjects["MTH"], a.t1.id)
+        # From the start of term: the tests are set on Friday 20 November (the friday fixture).
+        await acad.assign_teacher(s, subjects["MTH"], a.t1.id, starts_on=TERM_START)
     return subjects
 
 
