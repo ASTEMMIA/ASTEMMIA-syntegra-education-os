@@ -232,9 +232,15 @@ async def rotate_refresh(
 
 
 async def sign_out(session: AsyncSession, session_id: uuid.UUID) -> None:
+    """End the session; one opened from another (a provider's school workspace) ends the session
+    it was opened from too, so leaving the workspace leaves nothing signed in (ADR-062)."""
     auth = await session.get(AuthSession, session_id)
     if auth is not None:
         await _revoke(session, auth, "signed_out")
+        if auth.parent_session_id is not None:
+            parent = await session.get(AuthSession, auth.parent_session_id)
+            if parent is not None:
+                await _revoke(session, parent, "signed_out")
 
 
 async def _parent_live(session: AsyncSession, auth: AuthSession) -> bool:

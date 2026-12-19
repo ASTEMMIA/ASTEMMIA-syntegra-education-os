@@ -612,7 +612,9 @@ function Dashboard({ counts, reference }: { counts: { applications: number; open
 function OpenWorkspace({ id, name }: { id: string; name: string }) {
   const act = useAction(async () => {
     const t = await portal.workspace(id);
-    await signOut();
+    // Not signed out: the workspace lives only while the portal session it was opened from does,
+    // and signing out of the workspace ends both (ADR-062).
+    clearSession();
     setSession(t);
     setScope(null);
     window.location.assign("/app/");

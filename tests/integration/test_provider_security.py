@@ -81,9 +81,16 @@ async def test_a_removed_administrator_loses_the_school_workspace_at_once(client
     mine = await client.post(f"/v1/provider/schools/{sid}/workspace", headers=founder | _k())
     fh = {"Authorization": f"Bearer {mine.json()['access_token']}"}
     assert (await client.get("/v1/me", headers=fh)).status_code == 200
-    # Signing out of the provider portal ends the workspace opened from it, too.
+    # Signing out of the workspace ends the provider session it was opened from, too.
+    assert (await client.post("/v1/auth/logout", headers=fh)).status_code == 204
+    assert (await client.get("/v1/provider/me", headers=founder)).status_code == 401
+    # And signing out of the provider portal ends any workspace opened from it.
+    founder = await portal_headers(client, sm)
+    again = await client.post(f"/v1/provider/schools/{sid}/workspace", headers=founder | _k())
+    gh = {"Authorization": f"Bearer {again.json()['access_token']}"}
+    assert (await client.get("/v1/me", headers=gh)).status_code == 200
     assert (await client.post("/v1/auth/logout", headers=founder)).status_code == 204
-    assert (await client.get("/v1/me", headers=fh)).status_code == 401
+    assert (await client.get("/v1/me", headers=gh)).status_code == 401
 
 
 async def test_invitations_never_say_whether_an_address_has_an_account(client, sm, world):
