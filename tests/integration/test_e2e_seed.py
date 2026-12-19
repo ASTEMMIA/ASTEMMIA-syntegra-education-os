@@ -309,7 +309,7 @@ async def test_seed_for_browser_run(sm, world, engine):
         maths = next(
             o.id for o in await acad.class_offerings(s, a.p4a.id) if o.subject.code == "MTH"
         )
-        await acad.assign_teacher(s, maths, a.t1.id)
+        await acad.assign_teacher(s, maths, a.t1.id, starts_on=date(2026, 9, 14))
     # The State's curriculum authority, and a scheme of work for Primary 4 Mathematics in every
     # term, for the curriculum walk-through (ADR-037). Lesson registers then name a topic.
     from sqlalchemy import select
@@ -488,7 +488,7 @@ async def test_seed_for_browser_run(sm, world, engine):
         dad = (await lrn.get_learner(s, kene)).guardians[0].person_id
         await lrn.give_guardian_account(s, kene, dad, "parent.obi@example.com", sign_in_url="x")
     async with sm() as s, s.begin(), as_(a, head_sec, a.sec.scope_node_id):
-        await acad.assign_teacher(s, offered["MTH"], uju.id)
+        await acad.assign_teacher(s, offered["MTH"], uju.id, starts_on=day(2026, 9, 14))
     # Infrastructure and inspections (ADR-040): the State's infrastructure officer, an inspector,
     # and broadband and solar at the central school with three hours of telemetry.
     from datetime import timedelta
