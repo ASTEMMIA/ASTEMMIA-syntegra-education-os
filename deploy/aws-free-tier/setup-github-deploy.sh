@@ -10,7 +10,8 @@
 # through Session Manager. No access key is created or stored anywhere. Safe to run again.
 set -euo pipefail
 
-REPO=${REPO:-astemmia/astemmia-syntegra-education-os}
+# GitHub puts the exact owner/repo name (case-sensitive) in the token's sub claim.
+REPO=${REPO:-ASTEMMIA/ASTEMMIA-syntegra-education-os}
 BRANCH=${BRANCH:-feat/private-providers-portal}
 REGION=${REGION:-eu-north-1}
 NAME=${NAME:-syntegra-test}
