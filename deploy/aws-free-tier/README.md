@@ -235,6 +235,10 @@ them.
 
 ## Update to a newer commit
 
+**Everything in one go:** `bash run-everything.sh`. It gets the newest code, does the one-time
+set-up for deploys from CI (safe to repeat), sets or tells you the GitHub variable
+`AWS_DEPLOY_ROLE_ARN`, then updates the server and waits for the result.
+
 The simplest way, from any computer (or AWS CloudShell) signed in to the project, with no
 Terraform: `bash update-server.sh`. It pulls the branch, packs it, uploads it to the source
 bucket, tells the server to run `syntegra-update` and waits for the result. With Terraform:
